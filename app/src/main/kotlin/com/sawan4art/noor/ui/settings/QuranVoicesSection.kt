@@ -51,7 +51,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * قسم «أصوات الشيخ» في الإعدادات — توجيه المالك ٢٠٢٦-١١-٠٦:
+ * قسم «أصوات الشيوخ» في الإعدادات — v1.86 بلاغ المالك: «عايز اغير
+ * اسم قسم اصوات الشيخ الى اصوات الشيوخ … تشيل الشرح العلوي ده كله و
+ * تشيل عنوان المصريون التشعه و غير المصريين عايزهم فقط مرتبين
+ * المصرين اولا ثم الغير مصريين بدون تلميح او تعليمات» — قائمةٌ واحدةٌ
+ * بلا شرحٍ بترتيب القائمة، والسابق: توجيه المالك ٢٠٢٦-١١-٠٦:
  * «اضف عشرين مقرء يتم تحميل اصواتهم من قبل المستخدم نفسه … مع امكانيه
  * تحميل كل سوره على حده او تحميل المصحف كامل لصوت الشيخ المحدد وذالك
  * سيكون في قسم جديد في صفحه الاعدادات خاص باصوات الشيوخ».
@@ -94,16 +98,6 @@ fun QuranVoicesSection(
     val accent = MaterialTheme.colorScheme.primary
 
     Column {
-        Text(
-            text = "اثنا عشر شيخاً — السبعة المصريون (بالمجودين) ثم الخمسة من غيرهم. " +
-                "اضغط على الشيخ ليصير صوتَ التلاوة في المصحف، وزر التنزيل " +
-                "يحفظ صوته في الجهاز: سورةً سورة أو المصحف كاملاً — والتلاوة " +
-                "من المحمَّل على جهازك فقط فحمّل السورة قبل الاستماع إليها.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(bottom = 14.dp),
-        )
-
         val counts = surahCounts
         if (counts == null) {
             Box(
@@ -117,19 +111,11 @@ fun QuranVoicesSection(
                 )
             }
         } else {
+            // القائمة واحدةٌ بلا عناوين مجموعاتٍ ولا شرحٍ — المصريون
+            // أولاً ثم غيرهم بترتيب القائمة نفسها (بلاغ المالك v1.86)
             ReciterGroup(
-                title = "المصريون — التسعة",
-                reciters = QuranReciters.ALL.filter { it.origin == QuranReciters.Origin.EGYPTIAN },
-                reciterId = reciterId,
-                counts = counts,
-                tick = diskTick,
-                onSelect = onSetReciter,
-                onManage = { managerFor = it },
-            )
-            Spacer(Modifier.height(14.dp))
-            ReciterGroup(
-                title = "من غير المصريين — العشرة",
-                reciters = QuranReciters.ALL.filter { it.origin == QuranReciters.Origin.OTHER },
+                title = "",
+                reciters = QuranReciters.ALL,
                 reciterId = reciterId,
                 counts = counts,
                 tick = diskTick,
@@ -161,13 +147,15 @@ private fun ReciterGroup(
     onManage: (QuranReciters.Reciter) -> Unit,
 ) {
     val context = LocalContext.current
-    Text(
-        text = title,
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(bottom = 6.dp),
-    )
+    if (title.isNotBlank()) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(bottom = 6.dp),
+        )
+    }
     reciters.forEach { reciter ->
         val selected = reciter.id == reciterId
         val downloaded = remember(reciter.id, tick) {

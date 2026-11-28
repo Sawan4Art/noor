@@ -33,9 +33,13 @@ class ChangelogFormatterTest {
     }
 
     @Test
-    fun `العناوين تنزع الرموز والمقتبس ينزع السهم`() {
-        val lines = ChangelogFormatter.bodyToLines("## ما الجديد\n> صدقة جارية")
-        assertEquals(listOf("ما الجديد", "صدقة جارية"), lines)
+    fun `عنوان ما الجديد علامةُ قصٍّ لا سطراً معروضا`() {
+        // v1.86 بلاغ المالك: «صيغه ما الجديد بشكل مختصر و مرتب … اي
+        // الجديد في التطبيق و خلاص بدون مقدمات» — فكل ما قبل العنوان
+        // (الترويسة والصدقة) والعنوانُ نفسُه لا يُعرض في شاشة التطبيق،
+        // والمقتبس يبقى بنزع السهم
+        val lines = ChangelogFormatter.bodyToLines("## نور المسلم v1.86\n> صدقة جارية\n\n## ما الجديد\n> صدقة جارية")
+        assertEquals(listOf("صدقة جارية"), lines)
     }
 
     @Test
@@ -47,7 +51,7 @@ class ChangelogFormatterTest {
     @Test
     fun `ملاحظات GitHub الآلية تُخفى من سطر عنوانها`() {
         val body = "## ما الجديد\n- ميزة أ\n\n## What's Changed\n* commit abc by @dev\n\n## New Contributors\n* @dev"
-        assertEquals(listOf("ما الجديد", "• ميزة أ"), ChangelogFormatter.bodyToLines(body))
+        assertEquals(listOf("• ميزة أ"), ChangelogFormatter.bodyToLines(body))
     }
 
     @Test

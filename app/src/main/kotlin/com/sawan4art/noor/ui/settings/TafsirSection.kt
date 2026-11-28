@@ -41,13 +41,7 @@ fun TafsirSection(
     val scheme = MaterialTheme.colorScheme
 
     Column {
-        Text(
-            text = "الطبعات الست كلها مدمجةٌ داخل التطبيق فتعمل فوراً بلا إنترنت ولا تنزيل — اختر الطبعة الافتراضية للوحة التفسير في المصحف، أو بدّل بينها أثناء القراءة من لوحة التفسير نفسها.",
-            style = MaterialTheme.typography.bodySmall,
-            color = scheme.onSurfaceVariant,
-            modifier = Modifier.padding(bottom = 12.dp),
-        )
-
+        // v1.86 بلاغ المالك: «وقسم التفاسير شيل منه الشرح العلوي كله برضو»
         TafsirEditions.ALL.forEach { ed ->
             val selected = currentEdition == ed.id
             Row(

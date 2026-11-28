@@ -600,11 +600,12 @@ object QuranAudioLibrary {
         QuranReciters.cdnAyahUrl(reciter, global)?.let { url ->
             if (downloadTo(url, target)) return true
         }
-        // (٢) jsDelivr على فرع الاستضافة — لمن لا طريقَ CDN إطلاقاً
-        QuranReciters.hostedAyahUrl(reciter, sura, ayah)?.let { url ->
+        // (٢) شبكات jsDelivr الأربع على فرع الاستضافة — كلٌّ بنيةٌ
+        //     مستقلةٌ (Cloudflare وFastly وGcore ومخدم التجربة) — v1.86
+        for (url in QuranReciters.hostedAyahUrls(reciter, sura, ayah)) {
             if (downloadTo(url, target)) return true
         }
-        // (٣) raw على الفرع نفسه — أصلٌ ثانٍ مستقلٌّ عن jsDelivr
+        // (٣) raw على الفرع نفسه — أصلٌ خامسٌ مستقلٌّ عن jsDelivr
         QuranReciters.hostedAyahRawUrl(reciter, sura, ayah)?.let { url ->
             if (downloadTo(url, target)) return true
         }

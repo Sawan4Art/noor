@@ -25,6 +25,12 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 PART_BYTES = 48 * 1024 * 1024  # أجزاءٌ أصغر أوفى لمتانة الشبكات المحمولة: فشلٌ جزئيّ يعاد لجزءٍ صغيرٍ لا لكلفةٍ ثقيلة، والذاكرة أهدأ (درس بلاغ «نسبة وهمية ثم صفحة جت هب»)
+# v1.86 — بلاغ المالك: «تحميل التحديث بقا بطئ شويه»: الأجزاء كانت تُخدَم
+# من raw.githubusercontent وحدها (مخنوقةٌ للملفات الثنائية الكبيرة) بينما
+# تطبيق الأندرويد ما استهلكها أصلاً — فصارت الصفحة الأساسية على GitHub
+# Pages (سحابة Fastly القياسُ الحيُّ أثبت وصولها) والمرآة على raw،
+# والتطبيق يستهلكها بأجزاءٍ موازيةٍ مستأنفةٍ مع بصمة SHA-256.
+PAGES_BASE = "https://sawan4art.github.io/noor/parts"
 RAW_BASE = "https://raw.githubusercontent.com/Sawan4Art/noor/site-assets/parts"
 
 
@@ -48,7 +54,11 @@ def main() -> int:
         name = f"noor-almuslim-{version}.part-{index:02d}"
         chunk = data[start:start + PART_BYTES]
         (out_dir / "parts" / name).write_bytes(chunk)
-        parts.append({"url": f"{RAW_BASE}/{name}", "bytes": len(chunk)})
+        parts.append({
+            "url": f"{PAGES_BASE}/{name}",       # Pages (Fastly) — الأساسي
+            "mirror": f"{RAW_BASE}/{name}",      # raw — المرآة الاحتياطية
+            "bytes": len(chunk),
+        })
         index += 1
 
     doc = {

@@ -60,6 +60,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -140,7 +141,7 @@ fun SettingsScreen(
     onDownloadUpdate: () -> Unit,
     /** معرّف الشيخ المختار لتلاوة المصحف (alpha54) */
     reciterId: String,
-    /** تغيير الشيخ المختار — قسم «أصوات الشيخ» */
+    /** تغيير الشيخ المختار — قسم «أصوات الشيوخ» */
     onSetReciter: (String) -> Unit,
     /** تغيير طبعة التفسير الافتراضية — قسم «التفاسير» (v1.81) */
     onSetTafsirEdition: (String) -> Unit,
@@ -263,8 +264,8 @@ fun SettingsScreen(
                 )
             }
         }
-        // قسم أصوات الشيخ — عشرون شيخاً وتنزيل صوت كلٍّ منهم (alpha54)
-        "voices" -> SectionPage(title = "أصوات الشيخ", onBack = { section = "home" }) {
+        // قسم أصوات الشيوخ — القائمة الواحدة بلا شرح (v1.86)
+        "voices" -> SectionPage(title = "أصوات الشيوخ", onBack = { section = "home" }) {
             SectionCard {
                 QuranVoicesSection(
                     reciterId = reciterId,
@@ -394,7 +395,7 @@ private fun SettingsHome(
         )
         SectionRow(
             icon = NoorIcons.QuranVoice,
-            title = "أصوات الشيخ",
+            title = "أصوات الشيوخ",
             summary = reciterSummary(reciterId),
             onOpen = { onOpen("voices") },
         )
@@ -511,7 +512,7 @@ private fun updatesSummary(state: UpdateUiState): String = when (state) {
     else -> "أنت على أحدث نسخة — والفحص تلقائي عند فتح التطبيق"
 }
 
-/** ملخص قسم أصوات الشيخ — اسم الشيخ المختار وعلامة الصوت المحمَّل */
+/** ملخص قسم أصوات الشيوخ — اسم الشيخ المختار وعلامة الصوت المحمَّل */
 private fun reciterSummary(reciterId: String): String {
     val name = QuranReciters.byId(reciterId).name
     return "تلاوة المصحف بصوت: $name — والتنزيل للجهاز من القسم"
@@ -960,6 +961,38 @@ private fun GeneralSection(
     onSetQuickTile: (Boolean) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val repo = remember { com.sawan4art.noor.data.SettingsRepository(context) }
+    // حالة تذكير النبي من مخزن الإعدادات مباشرةً — ومحرِّرُه هنا كي لا
+    // يُثقِل تعديلُه سلسلةَ الواجهة بالبارامترات
+    var prophetEnabled by remember { mutableStateOf(false) }
+    var prophetMinutes by remember { androidx.compose.runtime.mutableIntStateOf(60) }
+    var prophetUnitHours by remember { mutableStateOf(true) }
+    var prophetText by remember { mutableStateOf("1") }
+    LaunchedEffect(Unit) {
+        repo.settings.collect { st ->
+            prophetEnabled = st.prophetReminderEnabled
+            prophetMinutes = st.prophetReminderMinutes
+            prophetUnitHours = st.prophetReminderMinutes % 60 == 0
+            prophetText = if (prophetUnitHours) {
+                (st.prophetReminderMinutes / 60).toString()
+            } else {
+                st.prophetReminderMinutes.toString()
+            }
+        }
+    }
+
+    /** حفظ الفاصل من الحقل: الساعات ×٦٠ والدقائق كما هي — محصورٌ ١..١٤٤٠ */
+    fun saveProphet(enabled: Boolean, text: String, hours: Boolean) {
+        val n = text.trim().toIntOrNull() ?: return
+        val minutes = if (hours) (n * 60).coerceIn(1, 1440) else n.coerceIn(1, 1440)
+        scope.launch {
+            repo.setProphetReminder(enabled, minutes)
+            com.sawan4art.noor.alarm.AlarmScheduler.reschedule(context)
+        }
+    }
+
     Column {
         SettingLabel("التشغيل السريع")
         // مفتاحان مستقلان تماماً (v1.82 بلاغ المالك: «اقدر افعل ميزه
@@ -973,10 +1006,70 @@ private fun GeneralSection(
         Spacer(Modifier.height(10.dp))
         QuickToggleRow(
             title = "بلاطة الإعدادات السريعة",
-            summary = "بلاطةٌ في شريط الإشعارات بعد السحب تعرض الوقت المتبقي لحظة سحبها — ضغطتها تفتح التطبيق فوراً",
+            summary = "بلاطةٌ في شريط الإشعارات بعد السحب تعرض وقت الصلاة القادمة لحظة سحبها — ضغطتها تفتح التطبيق فوراً",
             checked = quickTile,
             onChange = onSetQuickTile,
         )
+
+        Spacer(Modifier.height(22.dp))
+        SettingLabel("تذكير الصلاة على النبي ﷺ")
+        QuickToggleRow(
+            title = "تفعيل تذكير الصلاة على النبي",
+            summary = "يُصدَر صوت «اللهم صلِّ وسلِّم على سيدنا محمد» كل فاصلٍ زمنيٍّ تحدده ولو التطبيق مغلق",
+            checked = prophetEnabled,
+            onChange = { on -> saveProphet(on, prophetText, prophetUnitHours) },
+        )
+        if (prophetEnabled) {
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = "كل",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurface,
+                )
+                Spacer(Modifier.width(10.dp))
+                OutlinedTextField(
+                    value = prophetText,
+                    onValueChange = { v ->
+                        // أرقامٌ فقط لا غير
+                        prophetText = v.filter { it.isDigit() }.take(4)
+                    },
+                    modifier = Modifier.width(110.dp),
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium,
+                )
+                Spacer(Modifier.width(10.dp))
+                // الوحدة: ساعة أو دقيقة — النقر عليها يبدّل ويحفظ
+                listOf(true to "ساعة", false to "دقيقة").forEach { (hours, label) ->
+                    val selected = prophetUnitHours == hours
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                        color = if (selected) scheme.primary else scheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable {
+                                prophetUnitHours = hours
+                                saveProphet(prophetEnabled, prophetText, hours)
+                            }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = "يُصدَر الصوت",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurface,
+                )
+            }
+            Text(
+                text = "مثال: كل ساعة — اكتب العدد واختر الوحدة فيُطبَّق فوراً على المنبه القادم",
+                style = MaterialTheme.typography.labelSmall,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+        }
     }
 }
 

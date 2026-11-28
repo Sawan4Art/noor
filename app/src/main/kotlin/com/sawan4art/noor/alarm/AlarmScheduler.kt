@@ -128,6 +128,17 @@ object AlarmScheduler {
         // رقمُه خارج نطاق الأحداث كي لا يُلغى بغيره
         scheduleQuickRefresh(context, am, events)
 
+        // v1.86 — بلاغ المالك: «عايز التطبيق يعرض اشعار على الهاتف قبل
+        // الاذان ب واحد ثانيه حان وقت صلاه الظهر مثلا الاسم طبعا هيتغير
+        // مع اسم الصلاه» — إشعارٌ صامتٌ «حان الآن وقت صلاة الفلان» قبل
+        // الأذان بثانيةٍ واحدةٍ بالضبط، وباسم الصلاة القادمة نفسها
+        scheduleComing(context, am, events)
+
+        // v1.86 — تذكير الصلاة على النبي ﷺ: صوتٌ كل فاصلٍ زمنيٍّ يحدده
+        // المستخدم ولو التطبيق مغلق — يعاد جدولته مع كل reschedule
+        // (فتح التطبيق وتغيير الإعدادات والتجديد اليومي والإقلاع)
+        scheduleProphetReminder(context, am, settings)
+
         // التجديد اليومي قرب منتصف الليل: يعيد بناء الأحداث لل أيام القادمة
         var refresh = now.toLocalDate().plusDays(1).atTime(0, 7).atZone(zone)
         if (!refresh.isAfter(now)) refresh = refresh.plusDays(1)
@@ -171,6 +182,77 @@ object AlarmScheduler {
         }
     }
 
+    /** منبه «حان وقت الصلاة» قبل الأذان بثانية — خارج كل النطاقات */
+    private const val COMING_REQUEST_CODE = 2700
+
+    /** منبه تذكير الصلاة على النبي — خارج كل النطاقات كذلك */
+    const val PROPHET_REMINDER_REQUEST_CODE = 2600
+
+    /**
+     * جدولة إشعار «حان الآن وقت صلاة …» قبل كل أذانٍ بثانيةٍ واحدةٍ
+     * بالضبط (v1.86 بلاغ المالك) — منبهٌ دقيقٌ كالأذان نفسه ولو الشاشة
+     * مطفأة، وإشعارُه صامتٌ لا صوتَ فيه فالأذان وراءه بثانيةٍ يصدر صوته.
+     */
+    private fun scheduleComing(
+        context: Context,
+        am: AlarmManager,
+        events: List<com.sawan4art.noor.domain.adhan.AdhanEvent>,
+    ) {
+        runCatching {
+            val adhanTimes = events
+                .filter { it.kind == AdhanEventKind.ADHAN }
+                .map { it.at.toInstant().toEpochMilli() }
+                .distinct()
+                .sorted()
+            val now = System.currentTimeMillis()
+            for (adhanAt in adhanTimes) {
+                // قبل الأذان بثانيةٍ واحدةٍ بالضبط — والماضي يُتخطى
+                val at = adhanAt - 1_000L
+                if (at <= now) continue
+                val first = events.first { it.kind == AdhanEventKind.ADHAN && it.at.toInstant().toEpochMilli() == adhanAt }
+                val pi = PendingIntent.getBroadcast(
+                    context,
+                    COMING_REQUEST_CODE,
+                    Intent(context, AdhanAlarmReceiver::class.java)
+                        .setAction("com.sawan4art.noor.COMING")
+                        .putExtra(AdhanAlarmReceiver.EXTRA_KIND, "COMING")
+                        .putExtra(AdhanAlarmReceiver.EXTRA_NAME, first.name),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+                setExactSafely(am, at, pi)
+            }
+        }
+    }
+
+    /**
+     * جدولة تذكير الصلاة على النبي ﷺ (v1.86) — منبهٌ ذاتيُّ التجديد:
+     * كل دقةٍ تشغّل الصوت وتجدول ما بعدها بالفاصل الزمني المختار،
+     * والمفتاحُ مطفأٌ أو الفاصلُ غير سليمٍ يُلغى ما علق.
+     */
+    private fun scheduleProphetReminder(
+        context: Context,
+        am: AlarmManager,
+        settings: com.sawan4art.noor.data.NoorSettingsState,
+    ) {
+        val pi = prophetPendingIntent(context)
+        if (!settings.prophetReminderEnabled || settings.prophetReminderMinutes <= 0) {
+            am.cancel(pi)
+            return
+        }
+        val at = System.currentTimeMillis() + settings.prophetReminderMinutes * 60_000L
+        setExactSafely(am, at, pi)
+    }
+
+    /** حمل منبه التذكير — رقمٌ ثابتٌ فالجدولةُ الجديدةُ تستبدل القديمة */
+    fun prophetPendingIntent(context: Context): PendingIntent =
+        PendingIntent.getBroadcast(
+            context,
+            PROPHET_REMINDER_REQUEST_CODE,
+            Intent(context, com.sawan4art.noor.alarm.ProphetReminderReceiver::class.java)
+                .setAction("com.sawan4art.noor.PROPHET_REMINDER"),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
     /** إلغاء كل منبهات الأذان — النطاق كله وليس القديم فقط (درس النطاقات) */
     fun cancelAll(context: Context) {
         val am = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
@@ -182,7 +264,20 @@ object AlarmScheduler {
             buildEventPendingIntent(context, code, null)?.let { am.cancel(it) }
         }
         am.cancel(buildRefreshPendingIntent(context))
-        // منبهات تجديد عدّاد الإشعار (v1.80) — تلغى مع البقية
+        // منبهات تجديد عدّاد الإشعار (v1.80) والحان (v1.86) وتذكير النبي
+        // (v1.86) — تلغى مع البقية
+        runCatching {
+            am.cancel(
+                PendingIntent.getBroadcast(
+                    context,
+                    COMING_REQUEST_CODE,
+                    Intent(context, AdhanAlarmReceiver::class.java)
+                        .setAction("com.sawan4art.noor.COMING"),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                ),
+            )
+        }
+        runCatching { am.cancel(prophetPendingIntent(context)) }
         runCatching {
             am.cancel(
                 PendingIntent.getBroadcast(
@@ -196,6 +291,10 @@ object AlarmScheduler {
             )
         }
     }
+
+    /** نسخةٌ عامةٌ للضبط الدقيق — لتجديد تذكير النبي ذاتياً (v1.86) */
+    fun setExactSafelyPublic(am: AlarmManager, atMillis: Long, pi: PendingIntent) =
+        setExactSafely(am, atMillis, pi)
 
     /** إعداد منبه دقيق — وبغير الإذن يعمل شبه دقيق (فرق ثوانٍ) بدل الانهيار */
     private fun setExactSafely(am: AlarmManager, atMillis: Long, pi: PendingIntent) {

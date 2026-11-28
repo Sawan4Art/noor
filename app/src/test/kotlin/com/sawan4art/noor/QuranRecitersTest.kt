@@ -313,6 +313,22 @@ class QuranAudioRouteTest {
         // بلاغ المالك: «الدوسري و القاطمي و البنا و الطبلاوي» — فرعٌ
         // لكل واحدٍ بآياته الـ٦٢٣٦ تخدمها شبكة jsDelivr العالمية
         val dossary = QuranReciters.byId("dossary")
+        // v1.86 بلاغ المالك: «شوف المشكله المره دي من كل الزوايا» —
+        // أربع شبكات jsDelivr مستقلة (Cloudflare وFastly وGcore ومخدم
+        // التجربة) تخدم الفرع نفسه فإذا أُغلق أحدها عن شبكةٍ نجت الأخرى
+        assertEquals(
+            listOf(
+                "https://cdn.jsdelivr.net/gh/Sawan4Art/noor-audio@ayah-dossary/" +
+                    "Yasser_Ad-Dussary_128kbps/002255.mp3",
+                "https://fastly.jsdelivr.net/gh/Sawan4Art/noor-audio@ayah-dossary/" +
+                    "Yasser_Ad-Dussary_128kbps/002255.mp3",
+                "https://gcore.jsdelivr.net/gh/Sawan4Art/noor-audio@ayah-dossary/" +
+                    "Yasser_Ad-Dussary_128kbps/002255.mp3",
+                "https://testingcf.jsdelivr.net/gh/Sawan4Art/noor-audio@ayah-dossary/" +
+                    "Yasser_Ad-Dussary_128kbps/002255.mp3",
+            ),
+            QuranReciters.hostedAyahUrls(dossary, 2, 255),
+        )
         assertEquals(
             "https://cdn.jsdelivr.net/gh/Sawan4Art/noor-audio@ayah-dossary/" +
                 "Yasser_Ad-Dussary_128kbps/002255.mp3",

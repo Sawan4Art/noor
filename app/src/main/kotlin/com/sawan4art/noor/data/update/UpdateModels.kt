@@ -15,6 +15,22 @@ data class ReleaseSummary(
     val apkSizeBytes: Long,
 )
 
+/**
+ * جزءٌ واحد من نسخة التحديث — v1.86 (بلاغ المالك: «تحميل التحديث بقا
+ * بطئ شويه»): النسخة مقتطعةٌ على GitHub Pages (سحابة Fastly أسرع من
+ * raw للملفات الثنائية الكبيرة) مع مرآةٍ على raw — كل جزءٍ يُجرَّب
+ * على أساسه ثم مرآته، والاستئناف لكل جزءٍ مستقلٌّ ففشلٌ جزئيّ يعاد
+ * لجزءٍ صغيرٍ لا للنسخة كلها.
+ */
+data class UpdatePart(
+    /** الرابط الأساسي — Pages (Fastly) */
+    val url: String,
+    /** المرآة الاحتياطية — raw.githubusercontent */
+    val mirror: String,
+    /** حجم الجزء بالبايت — الاكتمال يُحكم به */
+    val bytes: Long,
+)
+
 /** بيانات تحديث متاح — ما تظهره الواجهة وتحتاجه سلسلة التنزيل/التثبيت */
 data class UpdateInfo(
     val tag: String,
@@ -26,6 +42,10 @@ data class UpdateInfo(
     val apkSizeBytes: Long,
     val releaseUrl: String,
     val publishedAt: String,
+    /** أجزاء النسخة المقتطعة — إن حضرت يُنزَّل بها لا بأصلٍ واحد */
+    val parts: List<UpdatePart> = emptyList(),
+    /** بصمة SHA-256 للنسخة الكاملة — تُتحقق قبل فتح المثبّت */
+    val sha256: String = "",
 ) {
     /** نص الحجم: «7.1 م.ب» */
     val sizeText: String

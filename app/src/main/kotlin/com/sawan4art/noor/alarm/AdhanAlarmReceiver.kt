@@ -46,6 +46,16 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
             return
         }
 
+        if (kind == "COMING") {
+            // v1.86 — بلاغ المالك: «عايز التطبيق يعرض اشعار على الهاتف
+            // قبل الاذان ب واحد ثانيه حان وقت صلاه الظهر مثلا الاسم
+            // طبعا هيتغير مع اسم الصلاه» — إشعارٌ صامتٌ باسم الصلاة،
+            // والأذان وراءه بثانيةٍ فيصدر صوته بعد ظهوره بلا فاصل
+            val name = intent.getStringExtra(EXTRA_NAME) ?: ""
+            AlarmService.postSilentPrayerNotice(context, "صلاة $name")
+            return
+        }
+
         if (kind == "QUICK_REFRESH") {
             // v1.80 — تجديد عدّاد «الوقت المتبقي» بإشعار التشغيل السريع
             // (بلاغ المالك: «اضف ايقونه داخل شريط الاشعارات لعرض الوقت

@@ -169,6 +169,21 @@
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 
+        <!-- مستقبِل تذكير الصلاة على النبي ﷺ — v1.86: صوتٌ كل فاصلٍ
+             زمنيٍّ يحدده المستخدم ولو التطبيق مغلق -->
+        <receiver
+            android:name=".alarm.ProphetReminderReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
+        <!-- خدمة تشغيل صوت التذكير — أماميةٌ بنوع mediaPlayback كي لا
+             يُنمَت النظامُ مشغّلَ الصوتِ ولو الجهاز نائم -->
+        <service
+            android:name=".alarm.ProphetReminderService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
         <!-- خدمة التلاوة بإشعارٍ تفاعليٍّ ثابتٍ — v1.83 بلاغ المالك:
              «اشعار تفاعلي ثابت … قفل الصوت مع ايقاف التطبيق» -->
         <service

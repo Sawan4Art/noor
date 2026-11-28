@@ -588,7 +588,7 @@ class AlarmService : Service() {
     companion object {
         private const val TAG = "NoorAlarm"
         private const val CHANNEL_ID = "noor_adhan_channel"
-        private const val NOTIFY_CHANNEL_ID = "noor_notify_channel"
+        internal const val NOTIFY_CHANNEL_ID = "noor_notify_channel"
         private const val NOTIFICATION_ID = 4001
         private const val CALL_REMINDER_ID = 4003
 

@@ -108,15 +108,28 @@ object UpdateInstaller {
         part.delete()
 
         return try {
+            // (٠) v1.86 — **الأجزاء أولاً**: النسخة مقتطعةٌ على GitHub
+            // Pages (سحابة Fastly أسرع من مخزن أصول الإصدارات — بلاغ
+            // المالك: «تحميل التحديث بقا بطئ شويه») وكل جزءٍ بمرآةٍ
+            // على raw واستئنافٍ مستقلٍّ وبصمةِ SHA-256 للنسخة الكاملة
+            // قبل فتح المثبّت. تعذُّر الأجزاء كلياً يسقط للأصل الواحد
+            // كما كان — فلا طريقٌ يموت لموتِ طريقٍ فوقه.
+            val viaParts = if (info.parts.isNotEmpty()) {
+                runCatching { downloadViaParts(info, dir, onProgress) }.getOrNull()
+            } else null
+            if (viaParts != null) return viaParts
+            // السقوط للأصل الواحد: ما بقي من لمٍّ ناقصٍ يُمسح كي لا يختلط
+            part.delete()
+
             // (١) استطلاع: الحجم الكلي وهل يخدم المخدم نطاقات Range؟
-            val probe = probe(info.apkUrl)
+            val probe = probe(listOf(info.apkUrl))
             val total = probe.total.takeIf { it > 0 } ?: info.apkSizeBytes
             val parallel = probe.ranges && total >= PARALLEL_MIN_BYTES
 
             val result = if (parallel && total > 0) {
-                downloadParallel(info.apkUrl, dir, total, onProgress)
+                downloadParallel(listOf(info.apkUrl), dir, PART_FILE, total, onProgress)
             } else {
-                downloadSingle(info.apkUrl, part, total, onProgress)
+                downloadSingle(listOf(info.apkUrl), part, total, onProgress)
             }
             if (result != null) return result
 
@@ -139,6 +152,111 @@ object UpdateInstaller {
         }
     }
 
+    /**
+     * التنزيل بالأجزاء — v1.86: كل جزءٍ على أساسه ثم مرآته باتصالاتٍ
+     * متوازيةٍ مستأنفةٍ (المحرك نفسه)، وجزءٌ مكتملٌ من محاولةٍ سابقة
+     * يُتخطى، ثم اللمُّ بالترتيب مع حَسْبِ SHA-256 أثناء اللمّ فيُتحقق
+     * سلامةُ النسخة قبل فتح المثبّت. الإرجاع: Done نجاح، Failed فشلٌ
+     * معروض، وnull تعذُّرٌ يستدعي السقوطَ للطريق الواحد.
+     */
+    private fun downloadViaParts(
+        info: UpdateInfo,
+        dir: File,
+        onProgress: (Int) -> Unit,
+    ): DownloadState? {
+        val partBytes = info.parts.map { it.bytes }
+        val totalBytes = partBytes.sum().takeIf { it > 0 } ?: info.apkSizeBytes
+        if (totalBytes <= 0L) return null
+
+        val lastReport = AtomicInteger(-1)
+        fun reportGlobal(doneBytes: Long) {
+            if (totalBytes <= 0L) return
+            val pct = ((doneBytes * 100) / totalBytes).toInt().coerceIn(0, 99)
+            if (pct != lastReport.get()) {
+                lastReport.set(pct)
+                onProgress(pct)
+            }
+        }
+
+        // الأجزاء واحداً تلو الآخر — كلٌّ مكتملٌ لا يُمسّ والفاشلُ يُستأنف
+        for ((index, part) in info.parts.withIndex()) {
+            val partName = "$PART_FILE.src$index"
+            val urls = listOf(part.url, part.mirror).filter { it.isNotBlank() }
+            if (urls.isEmpty()) return null
+            val doneBefore = partBytes.take(index).sum()
+            val pf = File(dir, partName)
+            if (pf.length() != part.bytes) {
+                val result = try {
+                    val probe = probe(urls)
+                    val total = probe.total.takeIf { it > 0 } ?: part.bytes
+                    if (probe.total > 0 && probe.total != part.bytes) {
+                        // حجمٌ غير متوقع — البيان والمخدم يختلفان فالمرآةُ أولاً
+                        return null
+                    }
+                    val parallel = probe.ranges && total >= PARALLEL_MIN_BYTES
+                    if (parallel && total > 0) {
+                        downloadParallel(urls, dir, partName, total) { pct ->
+                            reportGlobal(doneBefore + (pct.toLong() * part.bytes) / 100L)
+                        }
+                    } else {
+                        downloadSingle(urls, pf, total) { pct ->
+                            reportGlobal(doneBefore + (pct.toLong() * part.bytes) / 100L)
+                        }
+                    }
+                } catch (_: IOException) {
+                    null // فشل الجزء — سقوطٌ للأصل الواحد والأجزاءُ المكتملة باقية
+                }
+                // فشلُ أي جزءٍ كلياً يسقط للطريق الواحد — الأصلُ الواحدُ
+                // أبطأ لكنه مجرَّب، والمحاولةُ القادمة تُكمل الأجزاء أولاً
+                if (result != null || pf.length() != part.bytes) return null
+            }
+            reportGlobal(doneBefore + part.bytes)
+        }
+
+        // اللمّ بالترتيب مع حَسْبِ البصمة أثناء الكتابة
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        val part = File(dir, PART_FILE)
+        BufferedOutputStream(FileOutputStream(part)).use { out ->
+            for (index in info.parts.indices) {
+                val pf = File(dir, "$PART_FILE.src$index")
+                BufferedInputStream(FileInputStream(pf)).use { input ->
+                    val buffer = ByteArray(512 * 1024)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read <= 0) break
+                        out.write(buffer, 0, read)
+                        digest.update(buffer, 0, read)
+                    }
+                }
+            }
+            out.flush()
+        }
+        for (index in info.parts.indices) File(dir, "$PART_FILE.src$index").delete()
+
+        // بصمةُ السلامة قبل فتح المثبّت — أصلٌ تالفٌ لا يُعرض على المثبّت أبداً
+        if (info.sha256.isNotBlank()) {
+            val actual = digest.digest().joinToString("") { "%02x".format(it) }
+            if (!actual.equals(info.sha256, ignoreCase = true)) {
+                // كل الأجزاء تُمسح — فجزءٌ تالفٌ بالحجم الصحيح لا يعاد
+                // تركه ليعاد إنتاج التلف في كل محاولةٍ بعده
+                part.delete()
+                for (index in info.parts.indices) File(dir, "$PART_FILE.src$index").delete()
+                return DownloadState.Failed(
+                    "النسخة نزلت تالفةً من الشبكة — أعد المحاولة وسيُنزَّل سليماً",
+                )
+            }
+        }
+        // نجاحٌ بالأجزاء: التسمية النهائية هنا — ولا رجوعٌ للطريق الواحد
+        onProgress(99)
+        val final = File(dir, APK_FILE)
+        final.delete()
+        if (!part.renameTo(final)) {
+            part.delete()
+            return DownloadState.Failed("تعذّر تجهيز ملف التحديث على الجهاز — حاول من جديد")
+        }
+        return DownloadState.Done
+    }
+
     /** نتيجة الاستطلاع — الحجم الكلي وهل النطاقات مدعومة */
     private class Probe(val total: Long, val ranges: Boolean)
 
@@ -147,7 +265,21 @@ object UpdateInstaller {
      * والحجم من رأس Content-Range، و٢٠٠ يعني دعماً بلا نطاقات والحجم
      * من Content-Length. التحويلات تُتابَع يدوياً.
      */
-    private fun probe(url: String): Probe {
+    private fun probe(urls: List<String>): Probe {
+        var lastError: IOException = IOException("لا روابط")
+        for (url in urls) {
+            try {
+                val found = probeSingle(url) ?: continue
+                return found
+            } catch (e: IOException) {
+                lastError = e
+            }
+        }
+        throw lastError
+    }
+
+    /** استطلاع رابطٍ واحد — التحويلات تُتابَع يدوياً كي يبقى نطاق الطلب */
+    private fun probeSingle(url: String): Probe? {
         var current = url
         repeat(MAX_REDIRECTS) {
             val conn = open(current, from = 0L, to = 0L)
@@ -183,13 +315,14 @@ object UpdateInstaller {
      * null يعني النجاح (الملف .part جاهز)، وغير null حالة فشلٍ جاهزة العرض.
      */
     private fun downloadParallel(
-        url: String,
+        urls: List<String>,
         dir: File,
+        partName: String,
         total: Long,
         onProgress: (Int) -> Unit,
     ): DownloadState? {
         val chunks = UpdateDownloadPlan.plan(total, PARALLEL_MIN_BYTES, MAX_CONNECTIONS)
-        val parts = chunks.map { File(dir, "$PART_FILE.p${it.index}") }
+        val parts = chunks.map { File(dir, "$partName.p${it.index}") }
         val written = AtomicLong(0L)
 
         // v1.80 — آخر نسبةٍ مُبلَّغة: ذرّية كي تُقرأ وتُكتب من خيوط القطع
@@ -224,6 +357,8 @@ object UpdateInstaller {
                     val part = parts[chunk.index]
                     for (attempt in 1..CHUNK_ATTEMPTS) {
                         try {
+                            // تبديل الروابط بين المحاولات — كل محاولةٍ أصلٌ آخر
+                            val url = urls[(attempt - 1) % urls.size]
                             if (downloadChunk(url, chunk, part, written, ::reportProgress)) {
                                 return@submit true
                             }
@@ -252,7 +387,7 @@ object UpdateInstaller {
         }
 
         // اللمّ: القطع بترتيبها في ملف التثبيت المؤقت
-        val part = File(dir, PART_FILE)
+        val part = File(dir, partName)
         BufferedOutputStream(FileOutputStream(part)).use { out ->
             for (p in parts) {
                 BufferedInputStream(FileInputStream(p)).use { input ->
@@ -334,7 +469,7 @@ object UpdateInstaller {
      * من الموجود كذلك. null نجاح، غيرها حالة فشل.
      */
     private fun downloadSingle(
-        url: String,
+        urls: List<String>,
         part: File,
         total: Long,
         onProgress: (Int) -> Unit,
@@ -348,6 +483,20 @@ object UpdateInstaller {
                 onProgress(pct)
             }
         }
+        for (url in urls) {
+            runCatching { downloadSingleUrl(url, part, total, ::report) }
+                .getOrNull()?.let { return it }
+        }
+        return DownloadState.Failed("تعذّر الوصول للنسخة من كل مصادرها — أعد المحاولة")
+    }
+
+    /** رابطٌ واحد للطريق الواحد — الاستئناف من موجده */
+    private fun downloadSingleUrl(
+        url: String,
+        part: File,
+        total: Long,
+        report: () -> Unit,
+    ): DownloadState? {
         var from = part.length()
         var current = url
         repeat(MAX_REDIRECTS) {

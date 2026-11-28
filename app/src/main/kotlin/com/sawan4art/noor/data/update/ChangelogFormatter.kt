@@ -7,14 +7,22 @@ package com.sawan4art.noor.data.update
  */
 object ChangelogFormatter {
 
-    /** جسم الإصدار → أسطر جاهزة للعرض (بلا وسوم، بلا صور، بلا أسطر فارغة متتالية) */
+    /**
+     * جسم الإصدار → أسطر «ما الجديد» وحدها — v1.86 بلاغ المالك: «صيغه
+     * ما الجديد بشكل مختصر و مرتب … اي الجديد في التطبيق و خلاص بدون
+     * مقدمات» — فكلُّ ما قبل عنوان «## ما الجديد» (الترويسة والصدقة)
+     * يُستبعد من الشاشة، ويبقى على جت هب كاملاً لمن قرأ صفحة الإصدار.
+     */
     fun bodyToLines(body: String?): List<String> {
         if (body.isNullOrBlank()) return emptyList()
+        // القص عند «ما الجديد» — بلا ترويسةٍ ولا مقدماتٍ في شاشة التطبيق
+        val whatsNewAt = Regex("(?im)^#{1,6}\\s*ما الجديد\\s*$").find(body)
+        val scoped = if (whatsNewAt != null) body.substring(whatsNewAt.range.last + 1) else body
         val lines = mutableListOf<String>()
         var inHiddenSection = false
         var inHtmlComment = false
 
-        for (rawLine in body.lines()) {
+        for (rawLine in scoped.lines()) {
             var line = rawLine.trim()
 
             if (inHtmlComment) {

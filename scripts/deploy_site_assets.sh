@@ -36,6 +36,15 @@ echo "نُشرت الأجزاء على ${BRANCH} (${COMMIT})"
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 cd "$GIT_DIR_ABS/.."
 
+# ١٥٠ v1.86 — الأجزاء نفسها تُنشر على docs/parts فيُخدمها GitHub Pages
+# (سحابة Fastly — أسرعُ من raw للملفات الثنائية وبلاغ المالك: «تحميل
+# التحديث بقا بطئ شويه») — نسخةٌ واحدةٌ حيّة فقط: القديم يُمسح كي لا
+# يتضخم المستودع بأجزاءٍ كل إصدار
+mkdir -p docs/parts
+rm -rf docs/parts && mkdir -p docs/parts
+cp "$OUT"/parts/* docs/parts/
+git add docs/parts
+
 [ "$MODE" = "parts-only" ] && exit 0
 
 # ٢) نسخة الصفحة على main — مع إعادة محاولةٍ لو تقدّم main أثناء البناء
@@ -43,7 +52,7 @@ for i in 1 2 3; do
   git fetch origin main
   git checkout -B main origin/main
   cp "$OUT/version.json" docs/version.json
-  git add docs/version.json
+  git add docs/version.json docs/parts
   if git diff --cached --quiet; then
     echo "نسخة الموقع محدَّثةٌ أصلاً — لا تغيير"
     exit 0

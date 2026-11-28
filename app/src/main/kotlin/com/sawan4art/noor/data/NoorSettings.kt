@@ -243,6 +243,17 @@ data class NoorSettingsState(
      * والمواقيت بلا فتحٍ للتطبيق، مطفأٌ افتراضياً.
      */
     val autoLocation: Boolean = false,
+    /**
+     * **تذكير الصلاة على النبي ﷺ** — v1.86 (بلاغ المالك: «في قسم عام
+     * هنظيف زر تفعيل تذكير الصلاه على النبي الزر ده هيصدر صوت صلي على
+     * محمد المشهور و عند تفعيل الزر يمكن للمستخدم كتابه اي وقت مثلا
+     * كل ساعه يتم اصدار الصوت و هكذا حريه المستخدم في تغيير الفاصل
+     * الزمني») — حين تفعيله يُصدَر صوت الصلاة على النبي كل فاصلٍ
+     * زمنيٍّ يحدده المستخدم بالدقائق (٦٠ = كل ساعة) ولو التطبيق مغلق.
+     */
+    val prophetReminderEnabled: Boolean = false,
+    /** الفاصل الزمني بين كل صدورٍ للصوت بالدقائق — محصورٌ ١..١٤٤٠ */
+    val prophetReminderMinutes: Int = 60,
 )
 
 class SettingsRepository(private val context: Context) {
@@ -280,6 +291,8 @@ class SettingsRepository(private val context: Context) {
         // بلاطة الإعدادات السريعة — مفتاحٌ مستقلٌّ عن الإشعار (v1.82)
         val QUICK_TILE = booleanPreferencesKey("quick_tile")
         val AUTO_LOCATION = booleanPreferencesKey("auto_location")
+        val PROPHET_REMINDER_ENABLED = booleanPreferencesKey("prophet_reminder_enabled")
+        val PROPHET_REMINDER_MINUTES = intPreferencesKey("prophet_reminder_minutes")
         val UPDATE_LAST_CHECK = longPreferencesKey("update_last_check_at")
         val UPDATE_NOTIFIED = stringPreferencesKey("update_notified_tag")
         val UPDATE_NOTIFIED_AT = longPreferencesKey("update_notified_at")
@@ -370,6 +383,9 @@ class SettingsRepository(private val context: Context) {
             tafsirEdition = p[Keys.TAFSIR_EDITION] ?: "ar.muyassar",
             quickTile = p[Keys.QUICK_TILE] ?: true,
             autoLocation = p[Keys.AUTO_LOCATION] ?: false,
+            prophetReminderEnabled = p[Keys.PROPHET_REMINDER_ENABLED] ?: false,
+            prophetReminderMinutes = (p[Keys.PROPHET_REMINDER_MINUTES] ?: 60)
+                .coerceIn(1, 1440),
         )
     }
 
@@ -570,6 +586,14 @@ class SettingsRepository(private val context: Context) {
     /** التحديد التلقائي للموقع في الخلفية — عملٌ دوريٌّ بقيود الشبكة */
     suspend fun setAutoLocation(on: Boolean) {
         context.noorDataStore.edit { it[Keys.AUTO_LOCATION] = on }
+    }
+
+    /** تذكير الصلاة على النبي — تفعيله وفاصله الزمني بالدقائق (v1.86) */
+    suspend fun setProphetReminder(enabled: Boolean, minutes: Int = 60) {
+        context.noorDataStore.edit {
+            it[Keys.PROPHET_REMINDER_ENABLED] = enabled
+            it[Keys.PROPHET_REMINDER_MINUTES] = minutes.coerceIn(1, 1440)
+        }
     }
 
     /** قراءة فورية لمفتاح التحديد التلقائي — لجدولة العمل الدوري خارج دورة الواجهة */

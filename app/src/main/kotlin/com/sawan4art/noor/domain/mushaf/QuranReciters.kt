@@ -219,14 +219,40 @@ object QuranReciters {
         else -> null
     }
 
-    /** أصل شبكة jsDelivr العالمية لفروع المستودع — بنيةٌ مستقلةٌ تماماً */
+    /**
+     * **شبكات jsDelivr المستقلة لفروع المستودع** — v1.86 بلاغ المالك:
+     * «شوف المشكله المره دي من كل الزوايا» بعد أن بقي تنزيل الأربعة
+     * معطلاً على شبكته رغم استضافة الآيات — فالدراسة الحية أثبتت أن
+     * الواجهات الأربع كلها حيّةٌ تخدم الفروع نفسها: الواجهة الرئيسية
+     * على سحابة Cloudflare وfastly على Fastly وgcore على Gcore
+     * وtestingcf على مخدم تجريبي لـCloudflare — كلٌّ منها بنيةٌ
+     * مستقلةٌ تماماً فإذا أُغلقتُ واحدةٌ عن شبكةٍ ما نجت الأخرى،
+     * والأصل الخامس raw.githubusercontent والسادس everyayah —
+     * ستة مصادرٍ مستقلةٍ للآية الواحدة لا يُعقل إغلاقها جميعاً.
+     */
+    val HOST_AYAH_BASE_URLS: List<String> = listOf(
+        "https://cdn.jsdelivr.net/gh/Sawan4Art/noor-audio@",
+        "https://fastly.jsdelivr.net/gh/Sawan4Art/noor-audio@",
+        "https://gcore.jsdelivr.net/gh/Sawan4Art/noor-audio@",
+        "https://testingcf.jsdelivr.net/gh/Sawan4Art/noor-audio@",
+    )
+
+    /** أصل شبكة jsDelivr الرئيسي — للاختبارات والعرض */
     const val HOST_AYAH_BASE_URL = "https://cdn.jsdelivr.net/gh/Sawan4Art/noor-audio@"
 
-    /** رابط آية من فرع استضافة الآيات على jsDelivr — والفراغ لمن بلا فرع */
+    /**
+     * روابط آيةٍ من فرع استضافة الآيات على كل شبكات jsDelivr — القائمة
+     * كلها تُجرَّب بالترتيب، والفراغ لمن بلا فرع.
+     */
+    fun hostedAyahUrls(reciter: Reciter, sura: Int, ayah: Int): List<String> {
+        val branch = hostAyahBranch(reciter) ?: return emptyList()
+        val file = "${reciter.folder}/${QuranAudioMath.ayahFileName(sura, ayah)}"
+        return HOST_AYAH_BASE_URLS.map { "$it$branch/$file" }
+    }
+
+    /** رابط آية على الواجهة الرئيسية — والفراغ لمن بلا فرع */
     fun hostedAyahUrl(reciter: Reciter, sura: Int, ayah: Int): String? =
-        hostAyahBranch(reciter)?.let {
-            "$HOST_AYAH_BASE_URL$it/${reciter.folder}/${QuranAudioMath.ayahFileName(sura, ayah)}"
-        }
+        hostedAyahUrls(reciter, sura, ayah).firstOrNull()
 
     /** أصل raw.githubusercontent — الطريق الثاني المستقلّ للفرع نفسه */
     const val HOST_AYAH_RAW_BASE_URL = "https://raw.githubusercontent.com/Sawan4Art/noor-audio/refs/heads"
