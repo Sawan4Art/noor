@@ -1,26 +1,30 @@
 {
-  "version": "1.85",
-  "code": 50085,
-  "apk": "noor-almuslim-v1.85.apk",
-  "size": 156636393,
-  "sha256": "5c4109b5f91b47275182f4628cb195888ff0b1570a40bef8d0fae149fdbb49a7",
+  "version": "1.86",
+  "code": 50086,
+  "apk": "noor-almuslim-v1.86.apk",
+  "size": 156654973,
+  "sha256": "3f6fc0870af5d4dd662cd144cc4fea38515a0d7763142e85a46e500ebd562fee",
   "parts": [
     {
-      "url": "https://raw.githubusercontent.com/Sawan4Art/noor/site-assets/parts/noor-almuslim-1.85.part-00",
+      "url": "https://sawan4art.github.io/noor/parts/noor-almuslim-1.86.part-00",
+      "mirror": "https://raw.githubusercontent.com/Sawan4Art/noor/site-assets/parts/noor-almuslim-1.86.part-00",
       "bytes": 50331648
     },
     {
-      "url": "https://raw.githubusercontent.com/Sawan4Art/noor/site-assets/parts/noor-almuslim-1.85.part-01",
+      "url": "https://sawan4art.github.io/noor/parts/noor-almuslim-1.86.part-01",
+      "mirror": "https://raw.githubusercontent.com/Sawan4Art/noor/site-assets/parts/noor-almuslim-1.86.part-01",
       "bytes": 50331648
     },
     {
-      "url": "https://raw.githubusercontent.com/Sawan4Art/noor/site-assets/parts/noor-almuslim-1.85.part-02",
+      "url": "https://sawan4art.github.io/noor/parts/noor-almuslim-1.86.part-02",
+      "mirror": "https://raw.githubusercontent.com/Sawan4Art/noor/site-assets/parts/noor-almuslim-1.86.part-02",
       "bytes": 50331648
     },
     {
-      "url": "https://raw.githubusercontent.com/Sawan4Art/noor/site-assets/parts/noor-almuslim-1.85.part-03",
-      "bytes": 5641449
+      "url": "https://sawan4art.github.io/noor/parts/noor-almuslim-1.86.part-03",
+      "mirror": "https://raw.githubusercontent.com/Sawan4Art/noor/site-assets/parts/noor-almuslim-1.86.part-03",
+      "bytes": 5660029
     }
   ],
-  "updated": "2026-11-24T22:55:40Z"
+  "updated": "2026-11-28T20:13:15Z"
 }
