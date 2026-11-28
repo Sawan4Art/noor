@@ -22,12 +22,17 @@ class ProphetReminderService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // قناة الإشعارات مضمونة — الخدمة قد تعمل قبل أي أذانٍ فالقناة
+        // غير موجودةٍ بعد فيتجراهل الإشعار (v1.87)
+        AlarmService.ensureChannels(this)
         startForeground(NOTIFICATION_ID, buildNotification())
         runCatching {
             player = MediaPlayer().apply {
                 setAudioAttributes(
                     AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                        // ستريم الإنذار كالأذان — يُسمع ولو الوضع صامتٌ
+                        // أو اهتزاز (v1.87 بلاغ «الصوت لا يعمل»)
+                        .setUsage(AudioAttributes.USAGE_ALARM)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                         .build(),
                 )

@@ -254,6 +254,14 @@ data class NoorSettingsState(
     val prophetReminderEnabled: Boolean = false,
     /** الفاصل الزمني بين كل صدورٍ للصوت بالدقائق — محصورٌ ١..١٤٤٠ */
     val prophetReminderMinutes: Int = 60,
+    /**
+     * **موعد الدقة القادمة للتذكير بالمللي** — v1.87 درسٌ من بلاغ
+     * «الصوت لا يعمل»: كل rescheduleٍ كان يصفّر العدّاد إلى «الآن +
+     * الفاصل» فيُدفع المنبهُ للأمام بلا نهايةٍ ما دام المستخدم يفتح
+     * التطبيق — فصار الموعدُ محفوظاً هنا: موجودٌ في المستقبل يُبقى
+     * كما هو مهما تكرر الجدولة، وانقضى أو غاب يُحسب من جديد.
+     */
+    val prophetNextAt: Long = 0,
 )
 
 class SettingsRepository(private val context: Context) {
@@ -293,6 +301,7 @@ class SettingsRepository(private val context: Context) {
         val AUTO_LOCATION = booleanPreferencesKey("auto_location")
         val PROPHET_REMINDER_ENABLED = booleanPreferencesKey("prophet_reminder_enabled")
         val PROPHET_REMINDER_MINUTES = intPreferencesKey("prophet_reminder_minutes")
+        val PROPHET_NEXT_AT = longPreferencesKey("prophet_next_at")
         val UPDATE_LAST_CHECK = longPreferencesKey("update_last_check_at")
         val UPDATE_NOTIFIED = stringPreferencesKey("update_notified_tag")
         val UPDATE_NOTIFIED_AT = longPreferencesKey("update_notified_at")
@@ -386,6 +395,7 @@ class SettingsRepository(private val context: Context) {
             prophetReminderEnabled = p[Keys.PROPHET_REMINDER_ENABLED] ?: false,
             prophetReminderMinutes = (p[Keys.PROPHET_REMINDER_MINUTES] ?: 60)
                 .coerceIn(1, 1440),
+            prophetNextAt = p[Keys.PROPHET_NEXT_AT] ?: 0L,
         )
     }
 
@@ -593,7 +603,14 @@ class SettingsRepository(private val context: Context) {
         context.noorDataStore.edit {
             it[Keys.PROPHET_REMINDER_ENABLED] = enabled
             it[Keys.PROPHET_REMINDER_MINUTES] = minutes.coerceIn(1, 1440)
+            // تفعيلٌ جديد يبدأ عدّه من الآن، والتعطيل يمحو الموعد المحفوظ
+            it[Keys.PROPHET_NEXT_AT] = if (enabled) System.currentTimeMillis() else 0L
         }
+    }
+
+    /** حفظ موعد الدقة القادمة للتذكير — بعد كل دقةٍ أو جدولةٍ جديدة */
+    suspend fun setProphetNextAt(atMillis: Long) {
+        context.noorDataStore.edit { it[Keys.PROPHET_NEXT_AT] = atMillis }
     }
 
     /** قراءة فورية لمفتاح التحديد التلقائي — لجدولة العمل الدوري خارج دورة الواجهة */

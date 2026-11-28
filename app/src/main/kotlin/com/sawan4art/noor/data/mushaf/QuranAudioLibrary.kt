@@ -432,10 +432,26 @@ object QuranAudioLibrary {
             if (cancelled) break@outer
             failed += count - surahDownloadedCount(context, reciterId, s, count)
         }
-        val message = when {
-            cancelled -> ""
-            failed > 0 -> "اكتمل مع تعذّر ${MushafSurahs.arabicDigits(failed)} آية — أعد المحاولة لتكملتها، والمحمّل باقٍ بلا مس"
-            else -> ""
+        val message = if (cancelled || failed <= 0) {
+            ""
+        } else {
+            // التشخيص الحي (v1.87): أسأل كل طريقٍ عن حيويته على شبكة
+            // المستخدم فأعرضها في رسالة الفشل نفسها — بلا تخمينٍ أعمى
+            withContext(Dispatchers.IO) {
+                val probeSura = surahs.last()
+                val probeAyah = missingAyahs(context, reciterId, probeSura, 1)
+                    .firstOrNull() ?: 1
+                val global = MushafDb.globalAyah(context, probeSura, probeAyah)
+                runCatching {
+                    failureWithDiagnosis(
+                        failed,
+                        diagnoseSources(reciter, probeSura, probeAyah, global),
+                    )
+                }.getOrDefault(
+                    "اكتمل مع تعذُّر ${MushafSurahs.arabicDigits(failed)} آية" +
+                        " — أعد المحاولة لتكملتها، والمحمّل باقٍ بلا مس",
+                )
+            }
         }
         publish(active = false, error = message)
         return !cancelled
@@ -609,6 +625,11 @@ object QuranAudioLibrary {
         QuranReciters.hostedAyahRawUrl(reciter, sura, ayah)?.let { url ->
             if (downloadTo(url, target)) return true
         }
+        // (٣ب) githack بنطاقٍ مختلفٍ كلياً — حجبُ نطاق jsdelivr.net
+        // بالكامل على شبكةٍ ما لا يميته، والقياس الحي أثبت حيويته (v1.87)
+        QuranReciters.hostedAyahGithackUrl(reciter, sura, ayah)?.let { url ->
+            if (downloadTo(url, target)) return true
+        }
         // (٤) everyayah — الشامل لكل الشيوخ
         if (downloadTo(QuranReciters.ayahUrl(reciter, sura, ayah), target)) return true
         // (٥) CDN ٦٤ — للشيخ صاحب الإصدار النظير
@@ -636,6 +657,82 @@ object QuranAudioLibrary {
         }
 
     /** تنزيل رابطٍ إلى الملف الهدف — false لأي عطلٍ أو ردٍّ غير سليم */
+    /**
+     * فحص مصدرٍ حيٍّ بطلبٍ مقطعيٍّ قصيرٍ — للتشخيص لا للتنزيل: عند فشل
+     * سورةٍ كاملةٍ يُسأل كل طريقٍ من طرق الشيخ عن حيويته فيُعرض الناتج
+     * للمستخدم في رسالة الفشل، فتُعرف شبكةُ المالك الحقيقية من بلاغه
+     * بلا تخمينٍ أعمى (v1.87 — ستة إصداراتٍ من التخمين كافية).
+     */
+    internal fun probeSource(url: String): Boolean = runCatching {
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 8_000
+            readTimeout = 8_000
+            instanceFollowRedirects = true
+            setRequestProperty("Range", "bytes=0-1023")
+            setRequestProperty("User-Agent", "NoorAlMuslim/0.5 (Android)")
+        }
+        val ok = conn.responseCode in 200..299
+        if (ok) conn.inputStream.use { it.read(ByteArray(16)) }
+        conn.disconnect()
+        ok
+    }.getOrDefault(false)
+
+    /**
+     * تشخيص طرق الشيخ كلها لآيةٍ واحدةٍ غائبة — قائمة (الاسم، حي؟)
+     * بترتيب السلسلة نفسها، والمرآة تُفحص برأسِ ضغطتها.
+     */
+    internal fun diagnoseSources(
+        reciter: QuranReciters.Reciter,
+        sura: Int,
+        ayah: Int,
+        global: Int,
+    ): List<Pair<String, Boolean>> {
+        val probes = mutableListOf<Pair<String, Boolean>>()
+        QuranReciters.mirrorSurahUrl(reciter, sura)?.let {
+            probes += "المرآة" to probeSource(it)
+        }
+        QuranReciters.cdnAyahUrl(reciter, global)?.let {
+            probes += "الشبكة الأساسية" to probeSource(it)
+        }
+        if (QuranReciters.hostAyahBranch(reciter) != null) {
+            val jsdelivrAlive = QuranReciters.hostedAyahUrls(reciter, sura, ayah)
+                .any { probeSource(it) }
+            probes += "شبكات jsDelivr" to jsdelivrAlive
+        }
+        QuranReciters.hostedAyahRawUrl(reciter, sura, ayah)?.let {
+            probes += "raw جت هب" to probeSource(it)
+        }
+        QuranReciters.hostedAyahGithackUrl(reciter, sura, ayah)?.let {
+            probes += "githack" to probeSource(it)
+        }
+        probes += "everyayah" to probeSource(QuranReciters.ayahUrl(reciter, sura, ayah))
+        QuranReciters.fallbackUrl(reciter, global)?.let {
+            probes += "الشبكة النظيرة" to probeSource(it)
+        }
+        return probes
+    }
+
+    /**
+     * رسالة الفشل بالتشخيص — نقيةٌ للاختبار: «اكتمل مع تعذُّر N آية»
+     * ثم حالة كل طريقٍ حيٌّ أو ميتٌ على شبكة المستخدم بعلامةٍ واضحة،
+     * ونصيحةٌ واحدةٌ عمليةٌ بحسب ما حيَّ من الطرق.
+     */
+    internal fun failureWithDiagnosis(
+        failedCount: Int,
+        probes: List<Pair<String, Boolean>>,
+    ): String {
+        val states = probes.joinToString(" • ") { (name, alive) ->
+            "$name ${if (alive) "✓" else "✗"}"
+        }
+        val aliveCount = probes.count { it.second }
+        val advice = when {
+            aliveCount == 0 -> " — كل الطرق ميتة على شبكتك الحالية، جرّب شبكةً أخرى (واي فاي أو بيانات) ثم أعد المحاولة"
+            aliveCount < probes.size -> " — أعد المحاولة وسيجري التنزيل من الطرق الحية، أو بدّل الشبكة لسرعةٍ أعلى"
+            else -> " — أعد المحاولة لتكملتها، والمحمّل باقٍ بلا مس"
+        }
+        return "اكتمل مع تعذُّر ${MushafSurahs.arabicDigits(failedCount)} آية — حالة الطرق على شبكتك: $states$advice"
+    }
+
     private fun downloadTo(url: String, target: File): Boolean = runCatching {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 12_000

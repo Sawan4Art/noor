@@ -334,6 +334,14 @@ class QuranAudioRouteTest {
                 "Yasser_Ad-Dussary_128kbps/002255.mp3",
             QuranReciters.hostedAyahUrl(dossary, 2, 255),
         )
+        // v1.87 — المصدر السابع githack بنطاقٍ مختلفٍ كلياً عن jsDelivr
+        // فحجبُ النطاقِ الواحدِ لا يميته، والفراغ لمن بلا فرع
+        assertEquals(
+            "https://raw.githack.com/Sawan4Art/noor-audio/ayah-dossary/" +
+                "Yasser_Ad-Dussary_128kbps/002255.mp3",
+            QuranReciters.hostedAyahGithackUrl(dossary, 2, 255),
+        )
+        assertEquals(null, QuranReciters.hostedAyahGithackUrl(QuranReciters.byId("alafasy"), 2, 255))
         assertEquals(
             "https://raw.githubusercontent.com/Sawan4Art/noor-audio/refs/heads/" +
                 "ayah-qatami/Nasser_Alqatami_128kbps/001001.mp3",

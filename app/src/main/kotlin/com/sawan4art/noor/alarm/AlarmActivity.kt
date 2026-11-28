@@ -1,6 +1,7 @@
 package com.sawan4art.noor.alarm
 
 import android.os.Build
+import com.sawan4art.noor.BaseActivity
 import android.os.Bundle
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -50,7 +51,7 @@ import com.sawan4art.noor.ui.theme.NoorTheme
  *   الشاشة نفسها تلقائياً فلا تسخّن الجهاز ولا تستنزف البطارية —
  *   والزر اليدوي قائم كالسابق لمن استعجل.
  */
-class AlarmActivity : ComponentActivity() {
+class AlarmActivity : BaseActivity() {
 
     /** مستقبِل نهاية الصوت من الخدمة — الشاشة تنتهي مع نهاية الأذان/الإقامة */
     private val playbackEndedReceiver = object : BroadcastReceiver() {

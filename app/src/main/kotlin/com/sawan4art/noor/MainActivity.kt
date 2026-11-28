@@ -24,7 +24,7 @@ import com.sawan4art.noor.ui.NoorApp
 import com.sawan4art.noor.ui.home.HomeViewModel
 import kotlinx.coroutines.launch
 
-class MainActivity : ComponentActivity() {
+class MainActivity : BaseActivity() {
 
     /**
      * الأذونات تُطلب في حوارات منفصلة بالتتابع — درس v0.4.2:
@@ -195,8 +195,19 @@ class MainActivity : ComponentActivity() {
             -1
         }
         setContent {
-            val viewModel: HomeViewModel = viewModel()
-            NoorApp(viewModel, openWidgetSettings, openWidgetId)
+            // ثبات كثافة Compose (v1.87 بلاغ المالك): الكثافة الافتراضية
+            // الثابتة للجهاز لا تتأثر بتغيير «حجم العرض» من إعدادات
+            // النظام — فلا أيقونة تكبر ولا صندوق ينزاح أبداً
+            androidx.compose.runtime.CompositionLocalProvider(
+                androidx.compose.ui.platform.LocalDensity provides
+                    androidx.compose.ui.unit.Density(
+                        density = BaseActivity.STABLE_DENSITY,
+                        fontScale = BaseActivity.NOOR_FONT_SCALE,
+                    ),
+            ) {
+                val viewModel: HomeViewModel = viewModel()
+                NoorApp(viewModel, openWidgetSettings, openWidgetId)
+            }
         }
     }
 

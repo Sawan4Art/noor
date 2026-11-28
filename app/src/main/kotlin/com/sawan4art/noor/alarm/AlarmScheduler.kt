@@ -239,7 +239,20 @@ object AlarmScheduler {
             am.cancel(pi)
             return
         }
-        val at = System.currentTimeMillis() + settings.prophetReminderMinutes * 60_000L
+        // درس v1.87 من بلاغ «الصوت لا يعمل»: كل فتحٍ للتطبيق كان يجدول
+        // «الآن + الفاصل» من جديد فيُدفع المنبه للأمام بلا نهايةٍ ما دام
+        // المستخدم في التطبيق — فالموعدُ المحفوظ في المستقبل يُبقى كما
+        // هو مهما تكررت الجدولة، وما مضى أو غاب يُحسب من الآن فقط
+        val now = System.currentTimeMillis()
+        val at = settings.prophetNextAt
+            .takeIf { it > now + 30_000L }
+            ?: (now + settings.prophetReminderMinutes * 60_000L)
+        kotlinx.coroutines.runBlocking {
+            runCatching {
+                com.sawan4art.noor.data.SettingsRepository(context)
+                    .setProphetNextAt(at)
+            }
+        }
         setExactSafely(am, at, pi)
     }
 

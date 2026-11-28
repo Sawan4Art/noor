@@ -250,6 +250,21 @@ object QuranReciters {
         return HOST_AYAH_BASE_URLS.map { "$it$branch/$file" }
     }
 
+    /**
+     * **المصدر السابع — githack بنطاقٍ مختلفٍ كلياً** (v1.87 بلاغ المالك:
+     * «مازال الشيوخ الاربعه السابقين لا يتم تنزيلهم»): كل شبكات
+     * jsDelivr تجتمع تحت نطاقٍ واحدٍ jsdelivr.net فحجبُ النطاقِ بالكامل
+     * على شبكةٍ ما يميتها معاً — فأضفنا raw.githack.com الذي يخدم
+     * المحتوىَ نفسَه بنطاقٍ آخرَ لا علاقةَ له بـjsDelivr ولا بجت هب،
+     * والقياس الحي أثبت حيويته (٢٠٠ بحجم الملف كاملاً). والفراغ لمن
+     * بلا فرع.
+     */
+    fun hostedAyahGithackUrl(reciter: Reciter, sura: Int, ayah: Int): String? {
+        val branch = hostAyahBranch(reciter) ?: return null
+        return "https://raw.githack.com/Sawan4Art/noor-audio/$branch/" +
+            "${reciter.folder}/${QuranAudioMath.ayahFileName(sura, ayah)}"
+    }
+
     /** رابط آية على الواجهة الرئيسية — والفراغ لمن بلا فرع */
     fun hostedAyahUrl(reciter: Reciter, sura: Int, ayah: Int): String? =
         hostedAyahUrls(reciter, sura, ayah).firstOrNull()

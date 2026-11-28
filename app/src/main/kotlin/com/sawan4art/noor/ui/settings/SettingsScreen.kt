@@ -991,6 +991,15 @@ private fun GeneralSection(
             repo.setProphetReminder(enabled, minutes)
             com.sawan4art.noor.alarm.AlarmScheduler.reschedule(context)
         }
+        // التفعيل يعزّم صوتاً فورياً — المستخدم يسمع النتائج لحظة
+        // ضغط الزر فيتأكد أن الميزة حيّة على جهازه (v1.87)
+        if (enabled) {
+            runCatching {
+                context.startForegroundService(
+                    Intent(context, com.sawan4art.noor.alarm.ProphetReminderService::class.java),
+                )
+            }
+        }
     }
 
     Column {

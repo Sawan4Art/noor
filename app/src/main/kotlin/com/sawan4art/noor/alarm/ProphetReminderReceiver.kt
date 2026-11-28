@@ -3,19 +3,30 @@ package com.sawan4art.noor.alarm
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.MediaPlayer
+import android.os.PowerManager
+import com.sawan4art.noor.R
 import com.sawan4art.noor.data.SettingsRepository
 
 /**
- * مستقبِل تذكير الصلاة على النبي ﷺ — v1.86 (بلاغ المالك: «في قسم عام
- * هنظيف زر تفعيل تذكير الصلاه على النبي الزر ده هيصدر صوت صلي على
- * محمد المشهور و عند تفعيل الزر يمكن للمستخدم كتابه اي وقت مثلا كل
- * ساعه يتم اصدار الصوت و هكذا حريه المستخدم في تغيير الفاصل الزمني»):
+ * مستقبِل تذكير الصلاة على النبي ﷺ — v1.86، ومُصلَحٌ في v1.87 بعد
+ * بلاغ المالك «صوت التذكير لا يعمل» — ثلاثة أجلةٍ اكتشفها الفحص:
  *
- * دقةُ المنبه تشغّل الخدمةَ الأماميةَ البسيطةَ فيصدَر الصوت ولو الجهاز
- * نائم، وتجدول ما بعدها بالفاصل الزمني المختار لحظة الدقّ من الإعدادات
- * (فأي تغييرٍ للمفتاح أو الفاصل لحظةٍ قبل الدقّ يعمل فوراً) — ذاتيُّ
- * التجديد فلا ينقطع ما دام المفتاح مفعّلاً، والإقلاعُ من جديد يجدوله
- * AlarmScheduler.reschedule عبر مستقبِل الإقلاع.
+ * ١) **تصفير العدّاد عند كل فتحٍ للتطبيق**: الجدولةُ كانت تحسب
+ *    «الآن + الفاصل» فيدخل المنبه حلقةً لا تنتهي من الدفعِ للأمام
+ *    ما دام المستخدم يفتح التطبيق — صار الموعدُ محفوظاً
+ *    [prophetNextAt] والمستقبِل هنا يجدول ما بعده عند الدقّ نفسها.
+ * ٢) **الوضع الصامت**: الصوت كان على ستريم الإشعارات فيسكت مع
+ *    الجرس — صار على ستريم الإنذار USAGE_ALARM كالأذان فيُسمع ولو
+ *    الجرس مكتوم، فتذكيرُ الصلاةِ على النبي ليس إشعاراً عابراً.
+ * ٣) **قيود بدء الخدمة الأمامية من الخلف**: بعض الأجهزة تعتصر
+ *    بدءَ الخدمة من مستقبِلٍ خلفي — فأصبح للتشغيل بديلٌ مباشرٌ
+ *    داخل المستقبِل بعُدْلةِ استيقاظٍ قصيرةٍ يكفي الصوتَ القصير.
+ *
+ * دقةُ المنبه تحفظ موعدَ ما بعدها بالفاصل المختار لحظة الدقّ من
+ * الإعدادات (فأي تغييرٍ للفاصل لحظةٍ قبل الدقّ يعمل فوراً) ثم تشغّل
+ * الصوت — ذاتيُّ التجديد فلا ينقطع ما دام المفتاح مفعّلاً.
  */
 class ProphetReminderReceiver : BroadcastReceiver() {
 
@@ -28,24 +39,69 @@ class ProphetReminderReceiver : BroadcastReceiver() {
         }.getOrNull()
         if (settings == null || !settings.prophetReminderEnabled) return
 
-        // الصوت عبر خدمةٍ أماميةٍ صغيرةٍ كي لا يُنمَت وسيطَ الصوتِ وسطَ الليل
+        // التجديد الذاتي أولاً — حفظ الموعد ثم ضبط المنبه، فلا تُفقد
+        // سلسلة التذكير لو مات التشغيل بعده (v1.87)
         runCatching {
+            val nextAt = System.currentTimeMillis() +
+                settings.prophetReminderMinutes * 60_000L
+            kotlinx.coroutines.runBlocking {
+                SettingsRepository(context).setProphetNextAt(nextAt)
+            }
+            (context.getSystemService(Context.ALARM_SERVICE) as? android.app.AlarmManager)
+                ?.let { am ->
+                    AlarmScheduler.setExactSafelyPublic(
+                        am,
+                        nextAt,
+                        AlarmScheduler.prophetPendingIntent(context),
+                    )
+                }
+        }
+
+        // الصوت: الخدمة الأمامية أولاً — وإن اعتصرها الجهاز فالبديل
+        // المباشر بعُدْلةِ استيقاظٍ يكفي الصوتَ القصير (v1.87)
+        val started = runCatching {
             val service = Intent(context, ProphetReminderService::class.java)
             if (android.os.Build.VERSION.SDK_INT >= 26) {
                 context.startForegroundService(service)
             } else {
                 context.startService(service)
             }
-        }
+        }.isSuccess
+        if (!started) playInline(context)
+    }
 
-        // التجديد الذاتي: ما بعدها بالفاصل المختار نفسه من الإعدادات الحية
+    /**
+     * تشغيلٌ مباشرٌ داخل المستقبِل — بديل الخدمة الأمامية على الأجهزة
+     * التي تقيّد بدءها من الخلف: عُدْلةُ استيقاظٍ تُحمل حتى نهاية
+     * الصوت القصير ثم تُفرَج فوراً.
+     */
+    private fun playInline(context: Context) {
+        val wake = (context.getSystemService(Context.POWER_SERVICE) as? PowerManager)
+            ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "noor:prophet_reminder")
+        wake?.acquire(20_000L)
         runCatching {
-            val am = context.getSystemService(Context.ALARM_SERVICE) as? android.app.AlarmManager
-            if (am != null) {
-                val pi = AlarmScheduler.prophetPendingIntent(context)
-                val at = System.currentTimeMillis() + settings.prophetReminderMinutes * 60_000L
-                AlarmScheduler.setExactSafelyPublic(am, at, pi)
+            MediaPlayer().apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build(),
+                )
+                setDataSource(
+                    context,
+                    android.net.Uri.parse(
+                        "android.resource://${context.packageName}/${R.raw.prophet_reminder}",
+                    ),
+                )
+                setOnCompletionListener { player ->
+                    player.release()
+                    wake?.release()
+                }
+                prepare()
+                start()
             }
+        }.onFailure {
+            wake?.release()
         }
     }
 

@@ -25,6 +25,17 @@ import kotlinx.coroutines.launch
  */
 class NoorApplication : Application() {
 
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // تثبيت حجم العرض ومقياس الخط على مستوى العملية (v1.87 بلاغ
+        // المالك): أي تغييرٍ لإعدادات الهاتف والنظام يعيد توزيع
+        // الإعدادات هنا يُسوَّى فوراً إلى القيم الثابتة للتطبيق
+        runCatching {
+            newConfig.fontScale = BaseActivity.NOOR_FONT_SCALE
+            newConfig.densityDpi = android.util.DisplayMetrics.DENSITY_DEVICE_STABLE
+        }
+    }
+
     override fun onCreate() {
         super.onCreate()
         CrashLog.install(this)
