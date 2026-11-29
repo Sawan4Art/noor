@@ -3,6 +3,7 @@ package com.sawan4art.noor.alarm
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
 import android.media.MediaPlayer
@@ -25,6 +26,17 @@ class ProphetReminderService : Service() {
         // قناة الإشعارات مضمونة — الخدمة قد تعمل قبل أي أذانٍ فالقناة
         // غير موجودةٍ بعد فيتجراهل الإشعار (v1.87)
         AlarmService.ensureChannels(this)
+        // عُدْلة استيقاظٍ جزئية (v1.88 — «شغالة حتى الهاتف مغلق»): الشاشة
+        // المقفلة تُنيم المعالج فيسكت الصوت قبل نهايته — العُدْلة تحمل
+        // المعالجَ حيّاً حتى نهاية التشغيل ثم تُفرَج في onDestroy
+        runCatching {
+            wake?.release()
+            wake = (getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager)
+                ?.newWakeLock(
+                    android.os.PowerManager.PARTIAL_WAKE_LOCK,
+                    "noor:prophet_service",
+                )?.also { it.acquire(60_000L) }
+        }
         startForeground(NOTIFICATION_ID, buildNotification())
         runCatching {
             player = MediaPlayer().apply {
@@ -75,12 +87,18 @@ class ProphetReminderService : Service() {
             player?.release()
         }
         player = null
+        // فرجُ عُدْلة الاستيقاظ فوراً — الصوت انتهى فلا احتفاظٍ بالمعالج
+        runCatching { wake?.release() }
+        wake = null
         // تنظيف إشعار الخدمة الفورية — الصوت انتهى فلا بقاءَ للإشعار
         runCatching {
             (getSystemService(NOTIFICATION_SERVICE) as? NotificationManager)?.cancel(NOTIFICATION_ID)
         }
         super.onDestroy()
     }
+
+    /** عُدْلة استيقاظ الصوت — حيّة أثناء التشغيل فقط (v1.88) */
+    private var wake: android.os.PowerManager.WakeLock? = null
 
     companion object {
         private const val NOTIFICATION_ID = 4102

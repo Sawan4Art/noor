@@ -53,6 +53,8 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.composed
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.text.AnnotatedString
@@ -138,7 +140,7 @@ fun HomeScreen(
             .statusBarsPadding()
             .padding(horizontal = 12.dp),
     ) {
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
         // مسار مزلاج الشمس/القمر — **الوحيد أعلى الشاشة** (بطلب المالك alpha12)
         // والسائل نفسه يُرسم فوق الكل من الجذر. درس alpha18: هذه **فجوة تخطيط
         // فقط** بلا أي قياس — القياس من مسار ثابت على النافذة في ThemeDialOverlay
@@ -149,7 +151,11 @@ fun HomeScreen(
                 .fillMaxWidth()
                 .height(DialTrackLayout.Height),
         )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(2.dp))
+        // v1.88 بلاغ المالك: «كبر حجم هيدر المربع في الرئيسيه ليكون
+        // مستطيل اكثر منه مربع ليكبر حجم النقطه السائله بتاعت الوقت
+        // المتبقي عايزك تكبرها اكثر» — الهيدر يكسر حشوة العمود فيصل
+        // لعرض الشاشة كاملاً فتصير النقطة السائلة أكبر بقدر الفرق
         HeroCard(
             next = next,
             now = now,
@@ -159,10 +165,10 @@ fun HomeScreen(
             isFriday = khutbahVisible,
             onKhutbahClick = { khutbahOpen = true },
             modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
+                .weight(1f)
+                .breakoutHorizontal(12.dp),
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(4.dp))
         // هيدر التذكيرات — مكان «مواقيت اليوم» المحذوفة (بطلب المالك alpha12)
         // alpha24: يتبدل مع كل قلبٍ للثيم كذلك
         ReminderBadge(isDark = isDark)
@@ -331,7 +337,7 @@ private fun HeroCard(
             // alpha45: الحشوة الرأسية ٢٢←١٢dp — كل توفيرٍ داخل البطاقة
             // يذهب للنقطة السائلة التي تظهر أكبر (بلاغ المالك: «كبر النقطه
             // السائله التي تعرض الوقت المتبقي مره و نص كمان»)
-            .padding(vertical = 12.dp, horizontal = 14.dp),
+            .padding(vertical = 8.dp, horizontal = 10.dp),
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(
@@ -378,7 +384,9 @@ private fun HeroCard(
                 val side = minOf(
                     CountdownLiquidMath.sideForPhysicalDrop(xdpi).dp,
                     maxWidth,
-                    450.dp,
+                    // v1.88 — السقف ٤٥٠←٥٢٠dp بعد توسيع الهيدر لعرض
+                    // الشاشة كاملاً فالنقطة تملأ المستطيل بكامل أبعاده
+                    520.dp,
                 ).coerceAtLeast(120.dp)
                 // نسبة التقدم اللحظية — الماضي من الفترة ÷ كاملها بقيمة
                 // متصلة (لا أعداد صحيحة) كي يتحرك السائل مع كل ثانية:
@@ -473,6 +481,28 @@ private fun HeroCard(
  * (توجيه المالك: «على يمين اسم الموقع في ايقونة الخرائط شيلها») — يكفي زر
  * التحديد جهة اليسار.
  */
+/**
+ * **كسر الحشوة الأفقية للعمود** (v1.88) — يقيس العنصر بعرض الوعاء
+ * الأصلي كاملاً (بلا حشوة العمود) ويضعه منزاحاً بقدر الحشوة فيلمس
+ * حواف الشاشة: طريقة Compose الصحيحة للانفجار الحوافي (edge-to-edge)
+ * بلا قيمٍ سالبةٍ ولا حشوات مقلوبة.
+ */
+private fun Modifier.breakoutHorizontal(pad: androidx.compose.ui.unit.Dp): Modifier =
+    composed {
+        val px = with(LocalDensity.current) { pad.roundToPx() }
+        layout { measurable, constraints ->
+            val widened = constraints.copy(
+                minWidth = (constraints.maxWidth + 2 * px)
+                    .coerceAtLeast(constraints.minWidth),
+                maxWidth = constraints.maxWidth + 2 * px,
+            )
+            val placeable = measurable.measure(widened)
+            layout(placeable.width, placeable.height) {
+                placeable.placeRelative(-px, 0)
+            }
+        }
+    }
+
 @Composable
 private fun HeroLocationRow(
     city: String,
@@ -536,7 +566,7 @@ private fun HeroChip(text: String, modifier: Modifier = Modifier) {
             maxLines = 1,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 6.dp),
+                .padding(horizontal = 14.dp, vertical = 5.dp),
         )
     }
 }

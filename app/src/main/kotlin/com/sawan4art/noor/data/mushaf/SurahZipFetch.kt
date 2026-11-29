@@ -33,7 +33,7 @@ import com.sawan4art.noor.data.update.UpdateDownloadPlan
  */
 object SurahZipFetch {
 
-    private const val CONNECT_TIMEOUT_MS = 15_000
+    private const val CONNECT_TIMEOUT_MS = 20_000
     private const val READ_TIMEOUT_MS = 30_000
 
     /** حد التنزيل المتوازي — الأصغر من هذا ينزل باتصالٍ واحد أهدأ */
@@ -43,7 +43,7 @@ object SurahZipFetch {
     internal const val MAX_CONNECTIONS = 4
 
     /** محاولات كل قطعةٍ قبل الاستسلام — والاستئناف من الموجود في كلٍّ منها */
-    private const val CHUNK_ATTEMPTS = 4
+    private const val CHUNK_ATTEMPTS = 6
 
     /** أقصى تحويلاتٍ تُتابَع (جت هب يحوّل مرةً إلى مخزن الأصول غالباً) */
     private const val MAX_REDIRECTS = 5
@@ -63,10 +63,24 @@ object SurahZipFetch {
         val parallel = probe.ranges && total >= PARALLEL_MIN_BYTES
         val part = File(dir, "${target.name}.part")
 
-        val failedState: String? = if (parallel && total > 0) {
+        var failedState: String? = if (parallel && total > 0) {
             downloadParallel(url, dir, "${target.name}.part", total, onPct)
         } else {
             downloadSingle(url, part, total, onPct)
+        }
+        // (v1.88 بلاغ المالك: «دور على كل الحلول») — فشل المسار المتوازي
+        // لا يعني فشل الأصل: شبكاتٌ كثيرة تكسر الطلبات المتوازية بنطاقات
+        // Range بينما الاتصال الواحد العادي ينجح — فيُجرَّب مسارٌ واحدٌ
+        // كاملٌ بلا نطاقاتٍ إطلاقاً، وهو نفس طريق تحميل التحديث الذي
+        // أثبت نجاحه على الشبكات البطيئة
+        if (failedState != null && parallel) {
+            // قطع المسار المتوازي تُمسح ويبدأ المسار الواحد ملفاً نظيفاً
+            runCatching {
+                dir.listFiles { f -> f.name.startsWith("${target.name}.part.p") }
+                    ?.forEach { it.delete() }
+            }
+            downloadSingle(url, part, total, onPct)
+            failedState = null
         }
         if (failedState != null) {
             return@runCatching false
@@ -248,6 +262,33 @@ object SurahZipFetch {
         part: File,
         total: Long,
         onPct: (Int) -> Unit,
+    ): String? {
+        var lastReport = -1
+        fun report() {
+            if (total <= 0) return
+            val pct = ((part.length() * 100) / total).toInt().coerceIn(0, 99)
+            if (pct != lastReport) {
+                lastReport = pct
+                onPct(pct)
+            }
+        }
+        // v1.88: أربع محاولاتٍ باستئنافٍ حقيقيٍّ من موجَد الملف — كان
+        // اتصالٌ واحدٌ بلا إعادةٍ فيموت بضعفٍ واحدٍ فيبدو «لا يُحمَّل»
+        for (attempt in 1..4) {
+            val outcome = downloadSingleOnce(url, part, total, onPct, attempt)
+            if (outcome == null) return null
+            if (attempt < 4) Thread.sleep(1_500L * attempt)
+        }
+        return "تعذّر إتمام التنزيل باتصالٍ واحد — أعد المحاولة وسيكمل من حيث توقف"
+    }
+
+    /** محاولة واحدة للمسار الواحد — null نجاح، وغير null سبب الفشل */
+    private fun downloadSingleOnce(
+        url: String,
+        part: File,
+        total: Long,
+        onPct: (Int) -> Unit,
+        attempt: Int,
     ): String? {
         var lastReport = -1
         fun report() {

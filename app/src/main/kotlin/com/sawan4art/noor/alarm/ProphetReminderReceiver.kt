@@ -49,7 +49,8 @@ class ProphetReminderReceiver : BroadcastReceiver() {
             }
             (context.getSystemService(Context.ALARM_SERVICE) as? android.app.AlarmManager)
                 ?.let { am ->
-                    AlarmScheduler.setExactSafelyPublic(
+                    AlarmScheduler.setCriticalAlarm(
+                        context,
                         am,
                         nextAt,
                         AlarmScheduler.prophetPendingIntent(context),

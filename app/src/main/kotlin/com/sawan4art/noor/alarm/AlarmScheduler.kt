@@ -253,7 +253,9 @@ object AlarmScheduler {
                     .setProphetNextAt(at)
             }
         }
-        setExactSafely(am, at, pi)
+        // v1.88: معيار ساعة المنبه الحرج — يدق في وقته ولو الشاشة
+        // مقفلة والجهاز في Doze ولا تتعطل به جدولة المصنّعين
+        setCriticalAlarm(context, am, at, pi)
     }
 
     /** حمل منبه التذكير — رقمٌ ثابتٌ فالجدولةُ الجديدةُ تستبدل القديمة */
@@ -308,6 +310,40 @@ object AlarmScheduler {
     /** نسخةٌ عامةٌ للضبط الدقيق — لتجديد تذكير النبي ذاتياً (v1.86) */
     fun setExactSafelyPublic(am: AlarmManager, atMillis: Long, pi: PendingIntent) =
         setExactSafely(am, atMillis, pi)
+
+    /**
+     * **منبه حرجٍ بمعيار ساعة المنبه [AlarmManager.setAlarmClock]** —
+     * v1.88 بلاغ المالك: «اتأكد ان الميزه دي تعمل بالخلفيه و حتى الهاتف
+     * مغلق لانها مش شغاله». الفرق الجوهري عن setExactAndAllowWhileIdle:
+     * النظام يعامل منبه الساعة كأمرٍ **حرجٍ للمستخدم** — يظهر في شريط
+     * الحالة بأيقونة المنبه، ولا يتعطل في Doze ولا بجدولة مُصنّعات
+     * البطاريات، **ولا يحتاج إذن SCHEDULE_EXACT_ALARM أصلاً** — وهو
+     * نفس المعيار الذي تضمن به تطبيقات المنبهات الأصلية الدقّ المضمون
+     * والشاشة المقفلة. [showIntent] يفتح التطبيق عند الضغط على إشعار
+     * المنبه في شريط الحالة.
+     */
+    fun setCriticalAlarm(
+        context: android.content.Context,
+        am: AlarmManager,
+        atMillis: Long,
+        pi: PendingIntent,
+    ) {
+        runCatching {
+            val show = PendingIntent.getActivity(
+                context,
+                0,
+                android.content.Intent(
+                    context,
+                    com.sawan4art.noor.MainActivity::class.java,
+                ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            am.setAlarmClock(AlarmManager.AlarmClockInfo(atMillis, show), pi)
+        }.onFailure {
+            // أقصى احتياط إن رفض الجهاز معيار الساعة نفسه
+            setExactSafely(am, atMillis, pi)
+        }
+    }
 
     /** إعداد منبه دقيق — وبغير الإذن يعمل شبه دقيق (فرق ثوانٍ) بدل الانهيار */
     private fun setExactSafely(am: AlarmManager, atMillis: Long, pi: PendingIntent) {

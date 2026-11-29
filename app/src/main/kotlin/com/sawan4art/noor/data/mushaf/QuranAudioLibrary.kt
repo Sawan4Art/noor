@@ -378,7 +378,7 @@ object QuranAudioLibrary {
             // واحدةً، وتكملةُ النواقص آيةً آيةً من everyayah تأتي
             // بعدها لا قبلها
             if (QuranReciters.hasNoCdnPath(reciter)) {
-                mirrorFill(attempts = 2)
+                mirrorFill(attempts = 3) // v1.88: المسار المدعّم يستأنف فالمحاولة الثالثة رخيصة
             }
 
             // (١) الطريق السريع — الآيات موازيةً من شبكات التوزيع بلا ضغط
@@ -412,7 +412,7 @@ object QuranAudioLibrary {
             // (٢) حشو المرآة — لما بقي بعد الطريق السريع (محاولتان
             // بنسبةٍ حيّة كما في alpha62)
             if (surahDownloadedCount(context, reciterId, s, count) < count) {
-                mirrorFill(attempts = 2)
+                mirrorFill(attempts = 3) // v1.88
             }
 
             // (٣) آخر مرورٍ رخيص — ما بقي بعد الضغط آيةً آيةً بلا ضغطٍ
@@ -612,6 +612,11 @@ object QuranAudioLibrary {
         if (target.isFile && target.length() > 0L) return true
         // الترقيم الكلي من ذاكرة MushafDb الدائمة — حسابٌ نقيٌّ رخيص
         val global = MushafDb.globalAyah(context, sura, ayah)
+        // (٠) صفحات التطبيق — النطاق المضمون الوصول على شبكة المالك
+        // (نفس طريق التحديثات) أولاً لمن استُضيفت آياته عليه (v1.88)
+        QuranReciters.pagesAyahUrl(reciter, sura, ayah)?.let { url ->
+            if (downloadTo(url, target)) return true
+        }
         // (١) CDN ١٢٨ — أول طريقٍ لمن إصداره يخدم الجودة العالية
         QuranReciters.cdnAyahUrl(reciter, global)?.let { url ->
             if (downloadTo(url, target)) return true
@@ -688,6 +693,9 @@ object QuranAudioLibrary {
         global: Int,
     ): List<Pair<String, Boolean>> {
         val probes = mutableListOf<Pair<String, Boolean>>()
+        QuranReciters.pagesAyahUrl(reciter, sura, ayah)?.let {
+            probes += "صفحات التطبيق" to probeSource(it)
+        }
         QuranReciters.mirrorSurahUrl(reciter, sura)?.let {
             probes += "المرآة" to probeSource(it)
         }
