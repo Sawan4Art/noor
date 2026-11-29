@@ -105,6 +105,9 @@ object UpdateManager {
             repository.setUpdateChecked(System.currentTimeMillis())
             _state.value = if (info != null) {
                 maybeNotify(info)
+                // v1.89 — الفحص التلقائي يجد نسخة → تنزيلٌ صامتٌ بتفضيل
+                // المالك (مفعّل؟ على أي شبكة؟) ثم إشعار «جاهز للتثبيت»
+                if (auto) maybeAutoDownload(info)
                 UpdateUiState.Available(info)
             } else {
                 UpdateUiState.UpToDate(currentVersion)
@@ -149,6 +152,63 @@ object UpdateManager {
             repository.setNotifiedVersion(info.tag)
         }
     }
+
+    /** محاولة تلقائية واحدة لكل نسخةٍ في العملية — الفشل لا يعيد
+     *  الضغط على الشبكة عند كل فحصٍ لاحقٍ في الجلسة نفسها */
+    private var autoAttemptedTag: String? = null
+
+    /**
+     * **التنزيل التلقائي الصامت** (v1.89) — قراءة التفضيلات، تحقق
+     * السياسة النقية [UpdateAutoPolicy]، ثم التنزيل داخل مسار التطبيق
+     * الخاص نفسه، وعند الاكتمال إشعار «التحديث جاهز للتثبيت» — بلا
+     * فتح مثبّت النظام فجأةً فوق المستخدم وهو يعمل.
+     */
+    private suspend fun maybeAutoDownload(info: UpdateInfo) {
+        if (autoAttemptedTag == info.tag) return
+        val prefs = repository.updatePrefs.first()
+        if (!prefs.autoUpdateEnabled) return
+        val networkOk = networkUnmeteredNow()
+        val downloadIdle = _download.value is DownloadState.Idle ||
+            _download.value is DownloadState.Failed
+        val canInstall = UpdateInstaller.canInstall(appContext)
+        if (!UpdateAutoPolicy.shouldDownload(
+                autoEnabled = prefs.autoUpdateEnabled,
+                wifiOnly = prefs.autoUpdateWifiOnly,
+                networkUnmetered = networkOk,
+                downloadIdle = downloadIdle,
+                canInstall = canInstall,
+            )
+        ) return
+        autoAttemptedTag = info.tag
+        kotlinx.coroutines.withContext(Dispatchers.IO) {
+            val result = UpdateInstaller.download(appContext, info) { percent ->
+                val current = _download.value
+                if (current is DownloadState.Running && current.percent != percent) {
+                    _download.value = DownloadState.Running(percent)
+                }
+            }
+            scope.launch {
+                when (result) {
+                    is DownloadState.Done -> {
+                        _download.value = DownloadState.Done
+                        UpdateNotifier.notifyReadyToInstall(appContext, info.versionName)
+                    }
+                    is DownloadState.Failed -> _download.value = result
+                    else -> Unit
+                }
+            }
+        }
+    }
+
+    /** هل شبكة الوضع الحالي غير محسوبة (Wi-Fi)؟ — لأجل «وايفاي فقط» */
+    private fun networkUnmeteredNow(): Boolean = runCatching {
+        val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE)
+            as? android.net.ConnectivityManager ?: return false
+        val nw = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(nw) ?: return false
+        caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) &&
+            caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+    }.getOrDefault(false)
 
     /**
      * تنزيل النسخة من داخل التطبيق ثم فتح مثبّت النظام — بلا متصفح

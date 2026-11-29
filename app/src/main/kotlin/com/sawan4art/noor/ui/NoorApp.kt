@@ -23,6 +23,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import com.sawan4art.noor.data.SettingsRepository
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -530,6 +533,13 @@ private fun NoorBody(
     onSetKhutbahIntroTemplate: (String) -> Unit,
     onSetKhutbahConclusionTemplate: (String) -> Unit,
 ) {
+
+    // v1.89 — تفضيلات التحديث التلقائي (مفعّل؟ وشبكته: وايفاي فقط/أي شبكة)
+    val appCtx = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val updateRepo = remember { SettingsRepository(appCtx) }
+    val updateAutoPrefs by updateRepo.updatePrefs
+        .collectAsStateWithLifecycle(com.sawan4art.noor.data.UpdatePrefs())
+    val updatePrefsScope = rememberCoroutineScope()
     // الغمر داخل المصحف — تحدَّث من شاشة المصحف نفسها وتُطفأ عند
     // تغيير التبويب كي لا يبقى الشريط مخفياً خارج القراءة
     var mushafImmersive by remember { mutableStateOf(false) }
@@ -597,6 +607,11 @@ private fun NoorBody(
                         downloadState = downloadState,
                         onCheckUpdates = onCheckUpdates,
                         onDownloadUpdate = onDownloadUpdate,
+                        autoUpdateEnabled = updateAutoPrefs.autoUpdateEnabled,
+                        autoUpdateWifiOnly = updateAutoPrefs.autoUpdateWifiOnly,
+                        onSetAutoUpdate = { enabled, wifiOnly ->
+                            updatePrefsScope.launch { updateRepo.setAutoUpdate(enabled, wifiOnly) }
+                        },
                         khutbahIntroTemplate = khutbahIntroTemplate,
                         khutbahConclusionTemplate = khutbahConclusionTemplate,
                         onSetKhutbahIntroTemplate = onSetKhutbahIntroTemplate,

@@ -31,6 +31,8 @@ object UpdateNotifier {
     const val CHANNEL_ID = "app_updates"
     private const val NOTIFICATION_ID = 3001
 
+    private const val READY_NOTIFICATION_ID = 3002
+
     fun ensureChannel(context: Context) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channel = NotificationChannel(
@@ -114,6 +116,43 @@ object UpdateNotifier {
         context.getSystemService(Context.NOTIFICATION_SERVICE)
             .let { it as NotificationManager }
             .notify(NOTIFICATION_ID, builder.build())
+        return true
+    }
+
+    /**
+     * **إشعار «التحديث جاهز للتثبيت»** (v1.89) — التنزيل التلقائي الصامت
+     * اكتمل: نسخة تنتظر في ملفات التطبيق الخاصة، وضغطةٌ على الإشعار تفتح
+     * التطبيق في قسم التحديثات حيث زر «فتح مثبِّت التحديث» جاهز — فلا
+     * ينفتح مثبّت النظام فجأةً فوق المستخدم وهو يعمل.
+     */
+    fun notifyReadyToInstall(context: Context, versionName: String): Boolean {
+        if (!canNotify(context)) return false
+        ensureChannel(context)
+
+        val openIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            putExtra(UpdateManager.EXTRA_OPEN_UPDATE, true)
+        }
+        val pending = PendingIntent.getActivity(
+            context,
+            1,
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_update)
+            .setContentTitle("التحديث جاهز للتثبيت")
+            .setContentText("نسخة $versionName نُزِّلت تلقائياً — اضغط لإكمال التثبيت")
+            .setContentIntent(pending)
+            .setAutoCancel(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_SYSTEM)
+        builder.addAction(0, "إكمال التثبيت", pending)
+
+        context.getSystemService(Context.NOTIFICATION_SERVICE)
+            .let { it as NotificationManager }
+            .notify(READY_NOTIFICATION_ID, builder.build())
         return true
     }
 }

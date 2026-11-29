@@ -139,6 +139,13 @@ fun SettingsScreen(
     downloadState: DownloadState,
     onCheckUpdates: () -> Unit,
     onDownloadUpdate: () -> Unit,
+    /**
+     * **التحديث التلقائي** (v1.89): مفعّل؟ وعلى أي شبكة؟ — وايفاي فقط
+     * افتراضياً أو أي شبكةٍ ببيانات المحمول.
+     */
+    autoUpdateEnabled: Boolean,
+    autoUpdateWifiOnly: Boolean,
+    onSetAutoUpdate: (enabled: Boolean, wifiOnly: Boolean) -> Unit,
     /** معرّف الشيخ المختار لتلاوة المصحف (alpha54) */
     reciterId: String,
     /** تغيير الشيخ المختار — قسم «أصوات الشيوخ» */
@@ -316,6 +323,9 @@ fun SettingsScreen(
                     currentVersion = BuildConfig.VERSION_NAME,
                     onCheckUpdates = onCheckUpdates,
                     onDownloadUpdate = onDownloadUpdate,
+                    autoUpdateEnabled = autoUpdateEnabled,
+                    autoUpdateWifiOnly = autoUpdateWifiOnly,
+                    onSetAutoUpdate = onSetAutoUpdate,
                 )
             }
         }
@@ -1290,6 +1300,9 @@ private fun UpdatesSection(
     currentVersion: String,
     onCheckUpdates: () -> Unit,
     onDownloadUpdate: () -> Unit,
+    autoUpdateEnabled: Boolean,
+    autoUpdateWifiOnly: Boolean,
+    onSetAutoUpdate: (enabled: Boolean, wifiOnly: Boolean) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     val busy = updateState is UpdateUiState.Checking
@@ -1378,6 +1391,68 @@ private fun UpdatesSection(
             Spacer(Modifier.size(8.dp))
         }
         Text("تحقق من التحديثات الآن")
+    }
+    // ===== التحديث التلقائي (v1.89 بلاغ المالك: «اضف في قسم التحديثات
+    // ميزه التحديث التلقائى واضف امكانيه اختيار تنزيل التحديث التلقائي
+    // على وايفاي فقط او على اي شبكه») — مفتاحٌ بخطٍ وشرحٍ واختيار شبكة =====
+    Spacer(Modifier.height(14.dp))
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = scheme.surfaceVariant.copy(alpha = 0.35f),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "التحديث التلقائي",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = scheme.onSurface,
+                    )
+                    Text(
+                        text = "تنزيل النسخة الجديدة صامتاً وإشعارك لحظة جاهزيتها للتثبيت",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                Switch(
+                    checked = autoUpdateEnabled,
+                    onCheckedChange = { onSetAutoUpdate(it, autoUpdateWifiOnly) },
+                )
+            }
+            if (autoUpdateEnabled) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "تنزيل التحديث التلقائي على:",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    NetworkOption(
+                        label = "وايفاي فقط",
+                        selected = autoUpdateWifiOnly,
+                        onClick = { onSetAutoUpdate(true, true) },
+                        modifier = Modifier.weight(1f),
+                    )
+                    NetworkOption(
+                        label = "أي شبكة",
+                        selected = !autoUpdateWifiOnly,
+                        onClick = { onSetAutoUpdate(true, false) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (downloadState is DownloadState.Running) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "التنزيل التلقائي يعمل الآن…",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.secondary,
+                    )
+                }
+            }
+        }
     }
     // alpha48: زر «تحديث الآن» في الصفحة نفسها — التنزيل من داخل التطبيق
     // بشريط تقدم ثم فتح مثبّت النظام، من هنا دائماً حتى بعد استبعاد
@@ -1509,6 +1584,38 @@ private fun UpdatesSection(
 }
 
 /** نص حالة التحديث بلغة مفهومة لكل حالة */
+/** اختيار شبكة التنزيل التلقائي — قرصٌ اختياري بلغة بطاقات التطبيق */
+@Composable
+private fun NetworkOption(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(12.dp),
+        color = if (selected) scheme.secondaryContainer else scheme.surface,
+        border = if (selected) {
+            androidx.compose.foundation.BorderStroke(1.5.dp, scheme.secondary)
+        } else {
+            androidx.compose.foundation.BorderStroke(1.dp, scheme.outline.copy(alpha = 0.35f))
+        },
+        modifier = modifier,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+        )
+    }
+}
+
 private fun updateStatusText(state: UpdateUiState): String = when (state) {
     is UpdateUiState.Idle -> "يبحث تلقائياً عند فتح التطبيق ومع كل نسخة جديدة يصلك إشعار"
     is UpdateUiState.Checking -> "جارٍ البحث عن تحديثات…"

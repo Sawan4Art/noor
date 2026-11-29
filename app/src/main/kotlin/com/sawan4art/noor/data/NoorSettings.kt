@@ -153,6 +153,19 @@ data class UpdatePrefs(
     /** آخر وقت نُشر فيه إشعار فعلي — عصا سياسة التكرار (alpha37) */
     val lastNotifiedAt: Long = 0L,
     val dismissedVersion: String? = null,
+    /**
+     * **التحديث التلقائي** (v1.89 بلاغ المالك: «اضف في قسم التحديثات
+     * ميزه التحديث التلقائى») — مفعّلٌ افتراضياً: كل فحصٍ تلقائي يجد
+     * نسخةً جديدة ينزلها صامتاً وينبّه «جاهز للتثبيت» بلا فتح المثبّت
+     * فوق المستخدم فجأة.
+     */
+    val autoUpdateEnabled: Boolean = true,
+    /**
+     * شبكة التنزيل التلقائي — **وايفاي فقط افتراضياً** (بلاغ المالك:
+     * «اضف امكانيه اختيار تنزيل التحديث التلقائي على وايفاي فقط او على
+     * اي شبكه»): true = شبكات غير محسوبة فقط، false = حتى بيانات المحمول.
+     */
+    val autoUpdateWifiOnly: Boolean = true,
 )
 
 /**
@@ -306,6 +319,9 @@ class SettingsRepository(private val context: Context) {
         val UPDATE_NOTIFIED = stringPreferencesKey("update_notified_tag")
         val UPDATE_NOTIFIED_AT = longPreferencesKey("update_notified_at")
         val UPDATE_DISMISSED = stringPreferencesKey("update_dismissed_version")
+        // v1.89 — التحديث التلقائي وشبكته
+        val UPDATE_AUTO_ENABLED = booleanPreferencesKey("update_auto_enabled")
+        val UPDATE_AUTO_WIFI_ONLY = booleanPreferencesKey("update_auto_wifi_only")
         val HADITH_FAVORITES = stringPreferencesKey("hadith_favorites")
         // الأذان والإقامة
         val ADHAN_ENABLED = booleanPreferencesKey("adhan_enabled")
@@ -822,7 +838,20 @@ class SettingsRepository(private val context: Context) {
             notifiedVersion = p[Keys.UPDATE_NOTIFIED],
             lastNotifiedAt = p[Keys.UPDATE_NOTIFIED_AT] ?: 0L,
             dismissedVersion = p[Keys.UPDATE_DISMISSED],
+            autoUpdateEnabled = p[Keys.UPDATE_AUTO_ENABLED] ?: true,
+            autoUpdateWifiOnly = p[Keys.UPDATE_AUTO_WIFI_ONLY] ?: true,
         )
+    }
+
+    /**
+     * تفضيل التحديث التلقائي — التفعيل وشبكته معاً (v1.89): إما «وايفاي
+     * فقط» (الافتراضي) وإما «أي شبكة» ببيانات المحمول.
+     */
+    suspend fun setAutoUpdate(enabled: Boolean, wifiOnly: Boolean) {
+        context.noorDataStore.edit {
+            it[Keys.UPDATE_AUTO_ENABLED] = enabled
+            it[Keys.UPDATE_AUTO_WIFI_ONLY] = wifiOnly
+        }
     }
 
     suspend fun setUpdateChecked(atMillis: Long) {

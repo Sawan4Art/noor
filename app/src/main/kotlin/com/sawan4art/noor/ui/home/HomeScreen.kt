@@ -168,7 +168,7 @@ fun HomeScreen(
                 .weight(1f)
                 .breakoutHorizontal(12.dp),
         )
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(3.dp))
         // هيدر التذكيرات — مكان «مواقيت اليوم» المحذوفة (بطلب المالك alpha12)
         // alpha24: يتبدل مع كل قلبٍ للثيم كذلك
         ReminderBadge(isDark = isDark)
@@ -337,7 +337,7 @@ private fun HeroCard(
             // alpha45: الحشوة الرأسية ٢٢←١٢dp — كل توفيرٍ داخل البطاقة
             // يذهب للنقطة السائلة التي تظهر أكبر (بلاغ المالك: «كبر النقطه
             // السائله التي تعرض الوقت المتبقي مره و نص كمان»)
-            .padding(vertical = 8.dp, horizontal = 10.dp),
+            .padding(vertical = 6.dp, horizontal = 8.dp),
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(
@@ -360,7 +360,7 @@ private fun HeroCard(
                     text = TimeFormat.prayerTime(next.target),
                     style = MaterialTheme.typography.titleMedium,
                     color = noorColors.heroMuted,
-                    modifier = Modifier.padding(bottom = 7.dp),
+                    modifier = Modifier.padding(bottom = 4.dp),
                 )
             }
             BoxWithConstraints(
@@ -497,7 +497,12 @@ private fun Modifier.breakoutHorizontal(pad: androidx.compose.ui.unit.Dp): Modif
                 maxWidth = constraints.maxWidth + 2 * px,
             )
             val placeable = measurable.measure(widened)
-            layout(placeable.width, placeable.height) {
+            // v1.89 — إصلاح التوسيط (بلاغ المالك: «الهيدر الرئيسيه غير
+            // مظبوط في المنتصف»): كان يُبلَّغ عن العرض الموسَّع نفسه
+            // فوضعه العمود عند بدايته وزاحت البطاقة كاملةً جهة النهاية.
+            // الآن يُبلَّغ عن عرض الوعاء الأصلي فيتوسط الزائد ±px
+            // على الجانبين فيلمس الحواف متماثلاً.
+            layout(constraints.maxWidth, placeable.height) {
                 placeable.placeRelative(-px, 0)
             }
         }
@@ -566,7 +571,7 @@ private fun HeroChip(text: String, modifier: Modifier = Modifier) {
             maxLines = 1,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 5.dp),
+                .padding(horizontal = 14.dp, vertical = 4.dp),
         )
     }
 }
@@ -781,9 +786,11 @@ private fun LiquidCountdown(
 
 @Composable
 private fun PrayerTimesGrid(times: PrayerTimes, activeKey: PrayerTimeKey, today: LocalDate) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // v1.89 — بطاقات المواقيت مضغوطة (بطاقات أصغر وخطٌ أصغر) والفارق
+    // من ارتفاعها يذهب للهيدر المربع فوقها فيمتد لنصف الشاشة تقريباً
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         PrayerTimeKey.entries.toList().chunked(3).forEach { rowKeys ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 rowKeys.forEach { key ->
                     PrayerCard(
                         // يوم الجمعة: صلاة الظهر تُسمّى الجمعة (توجيه المالك alpha30)
@@ -803,7 +810,7 @@ private fun PrayerCard(name: String, time: String, active: Boolean, modifier: Mo
     val scheme = MaterialTheme.colorScheme
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(16.dp),
         color = if (active) scheme.secondaryContainer else scheme.surface,
         border = if (active) {
             androidx.compose.foundation.BorderStroke(1.5.dp, scheme.secondary)
@@ -813,17 +820,17 @@ private fun PrayerCard(name: String, time: String, active: Boolean, modifier: Mo
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(vertical = 9.dp, horizontal = 8.dp),
+            modifier = Modifier.padding(vertical = 6.dp, horizontal = 6.dp),
         ) {
             Text(
                 text = name,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.labelLarge,
                 color = if (active) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
             )
-            Spacer(Modifier.height(2.dp))
+            Spacer(Modifier.height(1.dp))
             Text(
                 text = time,
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.titleSmall,
                 color = if (active) scheme.onSecondaryContainer else scheme.onBackground,
             )
         }
