@@ -206,7 +206,15 @@ class ThemeDialState {
         }
     }
 
-    /** نقرة: تبديل فوري برحلة كاملة من المرسى الحاضر — شروق من جهته */
+    /**
+     * نقرة الأيقونة — **سحبٌ بطئ ثلاث ثوانٍ** (v1.90 بلاغ المالك: «عند
+     * الضغط ضغطه واحده على ايقونه تبديل الوضع الليلي و النهاري يتم
+     * التبديل ببطئ مدته ثلاث ثواني بشكل سحب بطئ»): كان التبديل فورياً
+     * برحلة ٨٠٠ms — الآن الرأس وحدّ الانقسام يزحفان معاً على كامل
+     * المسار بثلاث ثوانٍ خطيةٍ خالصة (إحساس إصبعٍ بطيء يجرّ الحدّ)،
+     * وثيم الهدف يسبح خلف المعاينة المقسومة ما وصل الحدّ لآخر الشاشة
+     * ثم يُقلَب الثيم عند الوصول نفسه كما في رفع اليد بالضبط.
+     */
     suspend fun toggle(committedDark: Boolean, onCommitLight: (Boolean) -> Unit, scope: CoroutineScope) {
         if (busy || dragging || trackWidth <= 0f) return
         overlayIsLight = committedDark
@@ -215,7 +223,38 @@ class ThemeDialState {
         tailR.snapTo(blobRadiusPx)
         headR.snapTo(blobRadiusPx)
         maskX.snapTo(headX.value)
-        sweepToTarget(committedDark, onCommitLight, scope)
+        slowSweepToTarget(committedDark, onCommitLight, scope)
+    }
+
+    /** الرحلة البطيئة للنقرة — خطيةٌ خالصة على كامل الطريق (v1.90) */
+    private fun slowSweepToTarget(commitLight: Boolean, onCommitLight: (Boolean) -> Unit, scope: CoroutineScope) {
+        val gen = ++sweepGeneration
+        busy = true
+        val endB = ThemeDialMath.sweepTargetX(commitLight, screenWidth)
+        val anchor = if (commitLight) anchorRight else anchorLeft
+        scope.launch { tailR.animateTo(0f, tween(TOGGLE_SLOW_MS, easing = LinearEasing)) }
+        scope.launch { headX.animateTo(anchor, tween(TOGGLE_SLOW_MS, easing = LinearEasing)) }
+        scope.launch { maskX.animateTo(endB, tween(TOGGLE_SLOW_MS, easing = LinearEasing)) }
+        scope.launch {
+            delay(TOGGLE_SLOW_MS - 40L)
+            jiggle.snapTo(1f)
+            jiggle.animateTo(0f, tween(JIGGLE_MS, easing = LinearEasing))
+            pulse.snapTo(1.16f)
+            pulse.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 280f))
+        }
+        scope.launch {
+            delay(TOGGLE_SLOW_MS + 40L)
+            onCommitLight(commitLight)
+            tailR.snapTo(0f)
+            maskX.snapTo(endB)
+            // قاتل الومضة نفسه — الغطاء يبقى حتى وصول الثيم المثبت
+            delay(COMMIT_LANDING_GRACE_MS)
+            if (splitActive && sweepGeneration == gen) {
+                splitActive = false
+                busy = false
+                maskX.snapTo(headX.value)
+            }
+        }
     }
 
     /**
@@ -324,6 +363,13 @@ class ThemeDialState {
         const val JIGGLE_MS = 1250
         /** المسح النهائي أطول قليلاً من رحلة الرأس ليغمر الثيم كاملاً قبل القلب */
         const val SWEEP_MS = HEAD_MS + 160
+
+        /**
+         * مدة السحب البطئ للنقرة — ثلاث ثوانٍ كاملة بأمر المالك (v1.90):
+         * الرأس والحدّ والمصدر كلها على نفس الزمن الخطي فتبدو جرّاً
+         * واحداً هادئاً من مرسى لمرسى.
+         */
+        const val TOGGLE_SLOW_MS = 3000
         /**
          * مهلة أمان انتظار وصول الثيم المثبت بعد طلب التثبيت — وصوله العادي
          * خلال إطار أو إطارين، وهذه المهلة شبكة أمان فقط (كتابة معطوبة)

@@ -111,9 +111,9 @@ class CountdownLiquidMathTest {
 
     @Test
     fun `خط العداد محكوم بسقف وأرضية`() {
-        // alpha44 — النقطة تملأ الحلقة: سقف ٤٠ وأرضية ١٦ (بلاغ المالك:
-        // «كبر النقطه خمس اضعاف … هديك صوره لحجم النقطه اللي انا عايزها»)
-        assertTrue(CountdownLiquidMath.countdownFontSizeSp(500f) <= 40f)
+        // alpha44 ثم v1.90 — سقف ٣٤ بعد «صغر من حجم خط ارقام الوقت
+        // المتبقي لتناسب النقطه السائله» والأرضية ١٦ باقية
+        assertTrue(CountdownLiquidMath.countdownFontSizeSp(500f) <= 34f)
         assertTrue(CountdownLiquidMath.countdownFontSizeSp(5f) >= 16f)
         // في الهيرو الفعلي (side=216dp) الخط بين ٢٤ و٣٢sp — بارز ومقروء
         val track = CountdownLiquidMath.trackRadius(216f, 10f)
@@ -260,8 +260,8 @@ class CountdownLiquidMathTest {
         assertEquals(436f, CountdownLiquidMath.dropDiameterDp(420f), 0.5f)
         // وجانب الصندوق يحمل الشريط بهامشه فلا يكسر الشاشة أبداً
         val side = CountdownLiquidMath.sideForPhysicalDrop(420f)
-        val stroke = 6f
-        val edgeGap = 1.5f
+        val stroke = 4.5f
+        val edgeGap = 0.75f
         val track = CountdownLiquidMath.trackRadius(side, stroke / 2f + edgeGap)
         assertTrue("الشريط يخرج عن الصندوق", track + stroke / 2f + edgeGap <= side / 2f + 1e-3f)
         // والجانب في سقف alpha45 (٤٥٠dp) كما في صورة المالك
@@ -272,8 +272,8 @@ class CountdownLiquidMathTest {
     fun `القطرة الفيزيائية تظل داخل شريطها في كل الكثافات`() {
         for (xdpi in listOf(160f, 240f, 320f, 420f, 560f)) {
             val side = CountdownLiquidMath.sideForPhysicalDrop(xdpi)
-            val stroke = 6f
-            val edgeGap = 1.5f
+            val stroke = 4.5f
+            val edgeGap = 0.75f
             val track = CountdownLiquidMath.trackRadius(side, stroke / 2f + edgeGap)
             val ringInner = track - stroke / 2f
             val drop = CountdownLiquidMath.dropRadius(ringInner, 0f) /

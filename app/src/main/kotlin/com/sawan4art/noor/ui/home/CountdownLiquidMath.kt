@@ -176,8 +176,11 @@ object CountdownLiquidMath {
      * نصّها معها — السقف ٣٠←٤٠sp كي يمتلئ العدّاد قلب القطرة كما في
      * الصورة المرفقة، والأرضية ١٦ باقية لضعاف البصر.
      */
+    // v1.90 (بلاغ المالك: «صغر من حجم خط ارقام الوقت المتبقي لتناسب
+    // النقطه السائله»): النسبة ٠٫٣٦←٠٫٣٠ والسقف ٤٠←٣٤sp — الأرقام
+    // تتوسط القطرة بنسبٍ متوازنة والكلمة «المتبقي» تتبعها بنصيبها
     fun countdownFontSizeSp(dropRadiusDp: Float): Float =
-        (dropRadiusDp * 0.36f).coerceIn(16f, 40f)
+        (dropRadiusDp * 0.30f).coerceIn(16f, 34f)
 
     // ===== الحجم الفيزيائي الثابت (v1.79 — بلاغ المالك بلقطتي الشاشة) =====
 
@@ -211,8 +214,8 @@ object CountdownLiquidMath {
      * alpha45 (٤٥٠dp) كي لا تنكسر البطاقة في الهواتف الضيقة.
      */
     fun sideForPhysicalDrop(xdpi: Float): Float {
-        val stroke = 6f
-        val edgeGap = 1.5f
+        val stroke = 4.5f
+        val edgeGap = 0.75f
         val track = trackRadius(dropDiameterDp(xdpi), stroke / 2f + edgeGap)
         return (track + stroke / 2f + edgeGap) * 2f
     }

@@ -44,8 +44,8 @@ class ThemeDialStateCommitTest {
         val scope = scope()
         dial.syncTo(true, scope) // مظلم مثبت — أول قياس
         var requested: Boolean? = null
-        dial.toggle(true, { requested = it }, scope) // نقرة → هدف فاتح
-        delay(ThemeDialState.SWEEP_MS + 120L) // الرحلة انتهت والتثبيت طُلب
+        dial.toggle(true, { requested = it }, scope) // نقرة → سحب بطئ ٣ ثوانٍ → هدف فاتح
+        delay(ThemeDialState.TOGGLE_SLOW_MS + 120L) // الرحلة البطئة انتهت والتثبيت طُلب
         assertTrue("طلب التثبيت صدر فوراً عند نهاية الرحلة", requested == true)
         assertTrue(
             "الغطاء يبقى معلقاً حتى وصول الثيم المثبت — عقد الومضة",
@@ -64,7 +64,7 @@ class ThemeDialStateCommitTest {
         dial.syncTo(false, scope) // فاتح مثبت
         dial.toggle(false, { }, scope) // نقرة → هدف مظلم
         delay(
-            ThemeDialState.SWEEP_MS + 40L +
+            ThemeDialState.TOGGLE_SLOW_MS + 40L +
                 ThemeDialState.COMMIT_LANDING_GRACE_MS + 150L,
         )
         assertFalse("شبكة الأمان أسقطت الغطاء", dial.splitActive)
@@ -76,8 +76,8 @@ class ThemeDialStateCommitTest {
         val dial = newDial()
         val scope = scope()
         dial.syncTo(true, scope)
-        dial.toggle(true, { }, scope) // رحلة ١ — هدف فاتح
-        delay(ThemeDialState.SWEEP_MS + 60L)
+        dial.toggle(true, { }, scope) // رحلة ١ بطيئة — هدف فاتح
+        delay(ThemeDialState.TOGGLE_SLOW_MS + 120L)
         dial.dropPreview() // الثيم وصل بسرعة والغطاء سقط
         delay(200L)
         dial.toggle(false, { }, scope) // رحلة ٢ جديدة كلياً — هدف مظلم
@@ -94,7 +94,7 @@ class ThemeDialStateCommitTest {
         val scope = scope()
         dial.syncTo(true, scope)
         dial.toggle(true, { }, scope)
-        delay(ThemeDialState.SWEEP_MS + 60L)
+        delay(ThemeDialState.TOGGLE_SLOW_MS / 2L) // وسط السحب البطئ
         dial.abort(true)
         assertFalse(dial.splitActive)
         assertFalse(dial.busy)

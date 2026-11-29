@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -166,7 +167,7 @@ fun HomeScreen(
             onKhutbahClick = { khutbahOpen = true },
             modifier = Modifier
                 .weight(1f)
-                .breakoutHorizontal(12.dp),
+                .breakoutHorizontal(12.dp - with(LocalDensity.current) { (2f / density).dp }),
         )
         Spacer(Modifier.height(3.dp))
         // هيدر التذكيرات — مكان «مواقيت اليوم» المحذوفة (بطلب المالك alpha12)
@@ -182,7 +183,7 @@ fun HomeScreen(
         // تظهر هذه الجملة وحدها دائماً
         Text(
             text = SADAQAH_LINE,
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             maxLines = 2,
@@ -334,10 +335,13 @@ private fun HeroCard(
         modifier = modifier
             .clip(RoundedCornerShape(32.dp))
             .background(noorColors.heroGradient)
+            // v1.90 — حدٌّ مرئي يظهر حواف الهيدر المربع في الثيمات كلها
+            // (بلاغ المالك: «خلي الهيدر المربع في الرئيسيه حوافه باينه»)
+            .border(1.5.dp, noorColors.heroMuted.copy(alpha = 0.6f), RoundedCornerShape(32.dp))
             // alpha45: الحشوة الرأسية ٢٢←١٢dp — كل توفيرٍ داخل البطاقة
             // يذهب للنقطة السائلة التي تظهر أكبر (بلاغ المالك: «كبر النقطه
             // السائله التي تعرض الوقت المتبقي مره و نص كمان»)
-            .padding(vertical = 6.dp, horizontal = 8.dp),
+            .padding(vertical = 6.dp, horizontal = 6.dp),
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(
@@ -634,8 +638,10 @@ private fun LiquidCountdown(
     // الخارجية، والنقطة تملأ الدائرة بامتدادها الأقصى المحسوب
     // alpha45: الشريط أنحف (٧←٦dp) والهوة أضيق (٢←١٫٥dp) — كل
     // بكسلٍ يُوفَّر يذهب لسطح النقطة نفسها فتظهر أكبر
-    val strokeDp = 6f
-    val edgeGapDp = 1.5f
+    // v1.90 (بلاغ المالك: «كبر حجم النقطه السائله شويه»): الشريط
+    // ٦←٤٫٥dp والهوة ١٫٥←٠٫٧٥dp — والنقطة تربح الفارق كله
+    val strokeDp = 4.5f
+    val edgeGapDp = 0.75f
     val trackDp = CountdownLiquidMath.trackRadius(sideDp.value, strokeDp / 2f + edgeGapDp)
     val ringInnerDp = trackDp - strokeDp / 2f
     val dropDp = CountdownLiquidMath.dropRadius(ringInnerDp, 0f) /
