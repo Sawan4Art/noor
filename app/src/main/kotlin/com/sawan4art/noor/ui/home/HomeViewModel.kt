@@ -428,6 +428,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), c
         viewModelScope.launch { repository.setMuteCancelOnUnlock(on) }
     }
 
+    override fun setMuteWithoutAdhan(on: Boolean) {
+        viewModelScope.launch { repository.setMuteWithoutAdhan(on) }
+    }
+
     /** صوت لكل صلاة على حدة أو للكل (alpha61) */
     override fun setPerPrayerVoices(on: Boolean) {
         viewModelScope.launch { repository.setPerPrayerVoices(on) }

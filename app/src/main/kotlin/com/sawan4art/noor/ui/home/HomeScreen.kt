@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -130,6 +131,12 @@ fun HomeScreen(
     // زر خطبة الجمعة — لا يظهر إلا يوم الجمعة ومع تفعيله من الإعدادات
     // (توجيه المالك alpha54 + قسم «خطبة الجمعة» alpha56)
     var khutbahOpen by remember { mutableStateOf(false) }
+    // v1.92 — بلاغ المالك: «عايز ايقونات عرض اوقات الصلاه تكون تفاعليه
+    // عند الضغط عليها تعرض السنن الرواتب التي قبل او بعد تلك الصلاه و
+    // تعرضها في اطار منبثق مكون من نقطه كبيره سائله حيه مثل باقي تصميم
+    // التطبيق و تصدر صوت فقاعه ماء عند الضغط عليها» — صلاةُ المنبثق
+    var rawatibFor by remember { mutableStateOf<PrayerTimeKey?>(null) }
+    val context = androidx.compose.ui.platform.LocalContext.current
     val isFriday = today.dayOfWeek == DayOfWeek.FRIDAY
     val khutbahVisible = isFriday && khutbahEnabled
 
@@ -152,10 +159,12 @@ fun HomeScreen(
                 .fillMaxWidth()
                 .height(DialTrackLayout.Height),
         )
-        // v1.91 (بلاغ المالك: «اعمل فرق ٣ بيكسل بين ايقونه تبديل
-        // الوضع النهاري و الليلي و هيدر الرئيسيه») — ٣ بكسل فعلية
-        // بالكثافة لا dp كي تطابق طلبه حرفياً
-        Spacer(Modifier.height(with(LocalDensity.current) { (3f / density).dp }))
+        // v1.92 — بلاغ المالك: «عايز فارق بين هيدر ايقونه تبديل الوضع
+        // و بين الهيدر المربع في الرئيسيه بحيث يكونا غير ملتصقين و لو
+        // فارق بسيط ٣ بكسل مثلا» — الفجوة صارت ٣dp مرئية؛ ثلاث بكسل
+        // الفعلية كانت أقل من نصف بكسلٍ عرضياً على شاشاته فظنّ أنها
+        // ملتصقة، والمرئية تحقّق قصدَه: غير ملتصقين
+        Spacer(Modifier.height(3.dp))
         // v1.88 بلاغ المالك: «كبر حجم هيدر المربع في الرئيسيه ليكون
         // مستطيل اكثر منه مربع ليكبر حجم النقطه السائله بتاعت الوقت
         // المتبقي عايزك تكبرها اكثر» — الهيدر يكسر حشوة العمود فيصل
@@ -177,7 +186,17 @@ fun HomeScreen(
         // alpha24: يتبدل مع كل قلبٍ للثيم كذلك
         ReminderBadge(isDark = isDark)
         Spacer(Modifier.height(8.dp))
-        PrayerTimesGrid(times = times, activeKey = next.key, today = today)
+        if (rawatibFor != null) {
+            RawatibPopup(key = rawatibFor!!, onDismiss = { rawatibFor = null })
+        }
+        PrayerTimesGrid(
+            times = times, activeKey = next.key, today = today,
+            onInfo = { key ->
+                // فقاعة الماء لحظة الضغط (v1.92) ثم المنبثق السائل
+                com.sawan4art.noor.util.BubbleSfx.play(context)
+                rawatibFor = key
+            },
+        )
         Spacer(Modifier.height(8.dp))
         // سطر الصدقة الجارية — **جملة ثابتة غير متغيرة** بأمر المالك
         // alpha30: «التذكيرات التي في الاسفل نستبدلها بجمله ثابته غير
@@ -338,9 +357,17 @@ private fun HeroCard(
         modifier = modifier
             .clip(RoundedCornerShape(32.dp))
             .background(noorColors.heroGradient)
-            // v1.90 — حدٌّ مرئي يظهر حواف الهيدر المربع في الثيمات كلها
-            // (بلاغ المالك: «خلي الهيدر المربع في الرئيسيه حوافه باينه»)
-            .border(1.5.dp, noorColors.heroMuted.copy(alpha = 0.6f), RoundedCornerShape(32.dp))
+            // v1.92 — بلاغ المالك: «في اطار رفيع في الهيدر المربع في
+            // الرئيسيه انا عايز الاطاره يكون كانه ظل للهيدر» — الحدّ
+            // الصلب ١٫٥dp صار ظلاً ناعماً حيّاً يحيط بالهيدر (رفعٌ خفيف
+            // وظلٌّ داكنٌ هادئ) وبقيت خُطّةٌ باهتةٌ جداً للبنية فقط
+            .shadow(
+                elevation = 10.dp,
+                shape = RoundedCornerShape(32.dp),
+                ambientColor = Color.Black.copy(alpha = 0.30f),
+                spotColor = Color.Black.copy(alpha = 0.26f),
+            )
+            .border(0.5.dp, noorColors.heroMuted.copy(alpha = 0.18f), RoundedCornerShape(32.dp))
             // alpha45: الحشوة الرأسية ٢٢←١٢dp — كل توفيرٍ داخل البطاقة
             // يذهب للنقطة السائلة التي تظهر أكبر (بلاغ المالك: «كبر النقطه
             // السائله التي تعرض الوقت المتبقي مره و نص كمان»)
@@ -794,7 +821,12 @@ private fun LiquidCountdown(
 }
 
 @Composable
-private fun PrayerTimesGrid(times: PrayerTimes, activeKey: PrayerTimeKey, today: LocalDate) {
+private fun PrayerTimesGrid(
+    times: PrayerTimes,
+    activeKey: PrayerTimeKey,
+    today: LocalDate,
+    onInfo: (PrayerTimeKey) -> Unit,
+) {
     // v1.89 — بطاقات المواقيت مضغوطة (بطاقات أصغر وخطٌ أصغر) والفارق
     // من ارتفاعها يذهب للهيدر المربع فوقها فيمتد لنصف الشاشة تقريباً
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -806,6 +838,7 @@ private fun PrayerTimesGrid(times: PrayerTimes, activeKey: PrayerTimeKey, today:
                         name = PrayerMath.displayName(key, today),
                         time = TimeFormat.prayerTime(times[key]),
                         active = key == activeKey,
+                        onInfo = { onInfo(key) },
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -815,10 +848,16 @@ private fun PrayerTimesGrid(times: PrayerTimes, activeKey: PrayerTimeKey, today:
 }
 
 @Composable
-private fun PrayerCard(name: String, time: String, active: Boolean, modifier: Modifier = Modifier) {
+private fun PrayerCard(
+    name: String,
+    time: String,
+    active: Boolean,
+    onInfo: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val scheme = MaterialTheme.colorScheme
     Surface(
-        modifier = modifier,
+        onClick = onInfo,
         shape = RoundedCornerShape(16.dp),
         color = if (active) scheme.secondaryContainer else scheme.surface,
         border = if (active) {

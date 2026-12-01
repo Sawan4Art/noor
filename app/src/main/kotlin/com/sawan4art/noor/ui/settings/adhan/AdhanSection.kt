@@ -117,6 +117,8 @@ interface AdhanActions {
     fun setFridayMuteMinutes(minutes: Int)
 
     fun setMuteCancelOnUnlock(on: Boolean)
+    /** v1.92 — الكتم بلا أذان: يكتم في وقت كل صلاةٍ ولو الأذان مطفأً */
+    fun setMuteWithoutAdhan(on: Boolean)
 
     /** صوت لكل صلاة على حدة أو للكل (alpha61 — بلاغ المالك) */
     fun setPerPrayerVoices(on: Boolean)
@@ -504,6 +506,23 @@ fun AdhanSection(
                 subtitle = "أول ما تفتح قفل هاتفك يرجع الصوت فوراً حتى لو المدة لم تنقضِ — مثال: حددت ١٥ دقيقة وخلصت صلاتك في ١٠ ففتحت هاتفك فيرجع الصوت في الحال",
                 checked = adhan.muteCancelOnUnlock,
                 onToggle = { actions.setMuteCancelOnUnlock(it) },
+            )
+            Spacer(Modifier.height(8.dp))
+            // v1.92 — بلاغ المالك: «اضيف ميزه جديده الى كتم اصوات الهاتف
+            // عند تفعيلها تسمح بكتم اصوات الهاتف حتى لو الاذان غير مفعل
+            // و عند ايقافها يعكس الوضع كتم الاصوات يعمل فقط مع تفعيل
+            // الاذان» — تفعيلُها مع الأذان مطفأً يجدول كتماً صامتاً في
+            // وقت كل صلاةٍ فوراً وإيقافُها يعكس الوضع فوراً (المراقبُ
+            // يعيد الجدولة مع كل تغيير)
+            ToggleRow(
+                title = "كتم حتى بدون أذان",
+                subtitle = if (adhan.muteWithoutAdhan) {
+                    "مفعّل — يكتمل الهاتف عند وقت كل صلاةٍ حتى لو صوت الأذان والإقامة مطفآن، ويرجع الصوت بعد المدة المحددة"
+                } else {
+                    "مطفأ — الكتم يعمل فقط مع تفعيل الأذان؛ فعّله ليكتمل الهاتف في وقت كل صلاةٍ ولو الأذان مطفأً"
+                },
+                checked = adhan.muteWithoutAdhan,
+                onToggle = { actions.setMuteWithoutAdhan(it) },
             )
             Spacer(Modifier.height(8.dp))
             Text(

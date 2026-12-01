@@ -450,12 +450,6 @@ private fun SettingsHome(
             onOpen = { onOpen("adhan") },
         )
         SectionRow(
-            icon = NoorIcons.StarOutline,
-            title = "التنبيه قبل أو بعد الأذان",
-            summary = "تنبيهٌ بصوتٍ لكل صلاةٍ قبل أذانها أو بعده",
-            onOpen = { onOpen("reminder") },
-        )
-        SectionRow(
             icon = NoorIcons.QuranVoice,
             title = "أصوات الشيوخ",
             summary = reciterSummary(reciterId),
@@ -1015,12 +1009,12 @@ private fun DropdownRow(
 }
 
 /**
- * **أقسام صفحة عام — كلٌّ في صفحةٍ مستقلة** (v1.91 بلاغ المالك: «انقل
- * قسم كتم اصوات الهاتف الى قسم عام و اجعل كل قسم في قسم عام يفتح
- * صفحه خاصه بكل قسم») — ثلاثة أقسامٍ بلا شروحاتٍ: إشعار الوقت
- * المتبقي وبلاطة الإعدادات السريعة وتذكير الصلاة على النبي ﷺ
- * (شروحاته واسم «صلي على محمد» أزيلت بأمر المالك)، والقسم الرابع
- * «كتم أصوات الهاتف» يفتح صفحته القديمة نفسها من صفحة عام.
+ * أقسام صفحة عام — كلٌّ في صفحةٍ مستقلة (v1.91) — **v1.92 أضافها**
+ * «التنبيه قبل أو بعد الأذان» ببلاغ المالك: «انقل قسم تنبيه قبل وبعد
+ * الاذان الى قسم عام» — أربعة أقسامٍ الآن بلا شروحاتٍ: إشعار الوقت
+ * المتبقي وبلاطة الإعدادات السريعة والتنبيه وتذكير الصلاة على النبي ﷺ
+ * (شروحاته واسم «صلي على محمد» باقيةً محذوفة بأمر المالك)، والقسم
+ * الخامس «كتم أصوات الهاتف» يفتح صفحته القديمة نفسها.
  */
 
 /** مفتاح إشعار الوقت المتبقي — وحده في صفحته (v1.91) */
@@ -1052,10 +1046,22 @@ private fun QuickTileSection(
 }
 
 /**
- * تذكير الصلاة على النبي ﷺ — المفتاح والفاصل وحدهما (v1.91 بلا
- * شروحاتٍ وبلا اسم «صلي على محمد»): الحالة من مخزن الإعدادات
- * مباشرةً والحفظ يعيد الجدولة فوراً، والتفعيل يعزّم صوتاً فورياً
- * كي يتأكد المالك أن الميزة حيّة على جهازه (عقد v1.87 باقٍ).
+ * تذكير الصلاة على النبي ﷺ — **v1.92**: المفتاح والفاصل وساعاتُ
+ * النوم، بلا أي شروحاتٍ وبلا اسم «صلي على محمد» (بلاغ المالك باقٍ):
+ * - الفاصل «كل [عدد] [ساعة|دقيقة]» — وجملة «يُصدَر الصوت» أُزيلت
+ *   تماماً بأمر المالك، وشرائحُ الوحدة داخل إطارين ملوّنين بألوان
+ *   الثيم يُميّزان المفعّل (بلاغ المالك: «خلي اختيار الساعه او دقيقه
+ *   يكون داخل اطار ملون بالوان الثيم لتمميز اي اختيار مفعل ساعه او
+ *   دقيقه»).
+ * - **الإيقاف المؤقت لوقت النوم** (بلاغ المالك: «ميزه في التذكير
+ *   بالصلاه على النبي باختيار اوقات معينه من الساعه ١٢ م الى الساعه ٧ص
+ *   مثلا يكون هذا الوقت الصلاه على النبي غير مفعل … و يمكن للمستخدم
+ *   ضبط وقت ايقاف مؤقت و وقت ايقاف الوقت المؤقت و تكون ميزه قابله
+ *   للتفعيل و للايقاف») — داخل النافذة لا صوتَ والتذكيرُ يكمل دورته
+ *   بعدها، والنافذة تعبر من منتصف الليل.
+ * الحالة من مخزن الإعدادات مباشرةً والحفظ يعيد الجدولة فوراً،
+ * والتفعيل يعزّم صوتاً فورياً كي يتأكد المالك أن الميزة حيّة على
+ * جهازه (عقد v1.87 باقٍ).
  */
 @Composable
 private fun ProphetSection() {
@@ -1067,6 +1073,11 @@ private fun ProphetSection() {
     var prophetMinutes by remember { androidx.compose.runtime.mutableIntStateOf(60) }
     var prophetUnitHours by remember { mutableStateOf(true) }
     var prophetText by remember { mutableStateOf("1") }
+    var quietEnabled by remember { mutableStateOf(false) }
+    var quietStartH by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var quietStartM by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var quietEndH by remember { androidx.compose.runtime.mutableIntStateOf(7) }
+    var quietEndM by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
         repo.settings.collect { st ->
             prophetEnabled = st.prophetReminderEnabled
@@ -1077,6 +1088,11 @@ private fun ProphetSection() {
             } else {
                 st.prophetReminderMinutes.toString()
             }
+            quietEnabled = st.prophetQuietEnabled
+            quietStartH = st.prophetQuietStartMin / 60
+            quietStartM = st.prophetQuietStartMin % 60
+            quietEndH = st.prophetQuietEndMin / 60
+            quietEndM = st.prophetQuietEndMin % 60
         }
     }
 
@@ -1096,6 +1112,17 @@ private fun ProphetSection() {
                     Intent(context, com.sawan4art.noor.alarm.ProphetReminderService::class.java),
                 )
             }
+        }
+    }
+
+    /** حفظ الإيقاف المؤقت — من حقلي الساعة والدقيقة بمقياس الدقائق */
+    fun saveQuiet(enabled: Boolean, sh: Int, sm: Int, eh: Int, em: Int) {
+        scope.launch {
+            repo.setProphetQuiet(
+                enabled,
+                (sh.coerceIn(0, 23) * 60 + sm.coerceIn(0, 59)),
+                (eh.coerceIn(0, 23) * 60 + em.coerceIn(0, 59)),
+            )
         }
     }
 
@@ -1125,32 +1152,118 @@ private fun ProphetSection() {
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium,
                 )
-                Spacer(Modifier.width(10.dp))
-                // الوحدة: ساعة أو دقيقة — النقر عليها يبدّل ويحفظ
+                Spacer(Modifier.width(12.dp))
+                // شرائح الوحدة — إطاران ملوّنان بألوان الثيم يُميّزان
+                // المفعّل (v1.92 بلاغ المالك) — النقر يبدّل ويحفظ فوراً
                 listOf(true to "ساعة", false to "دقيقة").forEach { (hours, label) ->
                     val selected = prophetUnitHours == hours
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                        color = if (selected) scheme.primary else scheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable {
-                                prophetUnitHours = hours
-                                saveProphet(prophetEnabled, prophetText, hours)
-                            }
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                    )
+                    androidx.compose.material3.Surface(
+                        onClick = {
+                            prophetUnitHours = hours
+                            saveProphet(prophetEnabled, prophetText, hours)
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        color = if (selected) scheme.primaryContainer else scheme.surface,
+                        border = androidx.compose.foundation.BorderStroke(
+                            width = 1.5.dp,
+                            color = if (selected) scheme.primary else scheme.outline,
+                        ),
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                            color = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(8.dp))
                 }
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    text = "يُصدَر الصوت",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = scheme.onSurface,
+            }
+            Spacer(Modifier.height(22.dp))
+            SettingLabel("الإيقاف المؤقت لوقت النوم")
+            Spacer(Modifier.height(4.dp))
+            QuickToggleRow(
+                title = "تفعيل الإيقاف المؤقت",
+                summary = "",
+                checked = quietEnabled,
+                onChange = { on ->
+                    quietEnabled = on
+                    saveQuiet(on, quietStartH, quietStartM, quietEndH, quietEndM)
+                },
+            )
+            if (quietEnabled) {
+                Spacer(Modifier.height(8.dp))
+                QuietTimeRow(
+                    label = "من",
+                    hour = quietStartH,
+                    minute = quietStartM,
+                    onCommit = { h, m -> saveQuiet(quietEnabled, h, m, quietEndH, quietEndM) },
+                )
+                Spacer(Modifier.height(6.dp))
+                QuietTimeRow(
+                    label = "إلى",
+                    hour = quietEndH,
+                    minute = quietEndM,
+                    onCommit = { h, m -> saveQuiet(quietEnabled, quietStartH, quietStartM, h, m) },
                 )
             }
         }
+    }
+}
+
+/** صفُّ وقتٍ (ساعة:دقيقة) للإيقاف المؤقت — حفظٌ لحظيٌّ بقيودٍ صحيحة */
+@Composable
+private fun QuietTimeRow(
+    label: String,
+    hour: Int,
+    minute: Int,
+    onCommit: (Int, Int) -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    var hText by remember(hour) { mutableStateOf(hour.toString()) }
+    var mText by remember(minute) { mutableStateOf(minute.toString()) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold,
+            color = scheme.onSurface,
+        )
+        Spacer(Modifier.width(10.dp))
+        OutlinedTextField(
+            value = hText,
+            onValueChange = { v ->
+                val d = v.filter { it.isDigit() }.take(2)
+                hText = d
+                d.toIntOrNull()?.let { n ->
+                    if (n in 0..23) onCommit(n, (mText.toIntOrNull() ?: 0).coerceIn(0, 59))
+                }
+            },
+            modifier = Modifier.width(74.dp),
+            singleLine = true,
+            textStyle = MaterialTheme.typography.bodyMedium,
+        )
+        Text(
+            text = ":",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = scheme.onSurface,
+        )
+        Spacer(Modifier.width(4.dp))
+        OutlinedTextField(
+            value = mText,
+            onValueChange = { v ->
+                val d = v.filter { it.isDigit() }.take(2)
+                mText = d
+                d.toIntOrNull()?.let { n ->
+                    if (n in 0..59) onCommit((hText.toIntOrNull() ?: 0).coerceIn(0, 23), n)
+                }
+            },
+            modifier = Modifier.width(74.dp),
+            singleLine = true,
+            textStyle = MaterialTheme.typography.bodyMedium,
+        )
     }
 }
 

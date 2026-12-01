@@ -59,7 +59,12 @@ object AlarmScheduler {
 
         val prefs = kotlinx.coroutines.runBlocking { repo.adhanPrefsOnce() } ?: return
 
-        if (!prefs.enabled) return
+        // **v1.92 — الكتم بلا أذان** (بلاغ المالك): مع الأذان مطفأً و
+        // الكتم مفعّلاً والمفتاح الجديد مفعّلاً — تُجدول أحداثُ الكتم
+        // الصامتة عند وقت كل صلاةٍ بدل الرجوع الفارغ، وإيقافُ المفتاح
+        // يعكس الوضع فلا أحداثَ ولا كتمَ بلا أذان (السلوك القديم)
+        val muteOnly = !prefs.enabled && prefs.muteEnabled && prefs.muteWithoutAdhan
+        if (!prefs.enabled && !muteOnly) return
 
         val zone = ZoneId.systemDefault()
         val now = ZonedDateTime.now(zone)
@@ -96,25 +101,38 @@ object AlarmScheduler {
                 for (key in PrayerTimeKey.entries) {
                     val t = times[key]
                     if (t.isBefore(now)) continue
-                    addAll(
-                        AdhanPlan.eventsForPrayer(
-                            key = key,
-                            prayerName = PrayerMath.displayName(key, date),
-                            prayerTime = t,
-                            settings = plan,
-                        ),
-                    )
-                    // التنبيه قبل/بعد الأذان — من تفضيلات لحظة الجدولة
-                    prefs.reminderFor(key)?.let { rule ->
-                        PrayerReminder.eventAt(t, rule)?.let { at ->
-                            add(
-                                com.sawan4art.noor.domain.adhan.AdhanEvent(
-                                    kind = com.sawan4art.noor.domain.adhan.AdhanEventKind.REMINDER,
-                                    at = at,
-                                    prayerKey = key,
-                                    name = PrayerMath.displayName(key, date),
-                                ),
-                            )
+                    if (muteOnly) {
+                        // v1.92 — كتمٌ بلا أذان: حدثٌ صامتٌ عند وقت الصلاة
+                        // والمدة من إعدادات الكتم لحظة الدقّ (الجمعة بمدتها)
+                        add(
+                            com.sawan4art.noor.domain.adhan.AdhanEvent(
+                                kind = com.sawan4art.noor.domain.adhan.AdhanEventKind.MUTE_ONLY,
+                                at = t,
+                                prayerKey = key,
+                                name = PrayerMath.displayName(key, date),
+                            ),
+                        )
+                    } else {
+                        addAll(
+                            AdhanPlan.eventsForPrayer(
+                                key = key,
+                                prayerName = PrayerMath.displayName(key, date),
+                                prayerTime = t,
+                                settings = plan,
+                            ),
+                        )
+                        // التنبيه قبل/بعد الأذان — من تفضيلات لحظة الجدولة
+                        prefs.reminderFor(key)?.let { rule ->
+                            PrayerReminder.eventAt(t, rule)?.let { at ->
+                                add(
+                                    com.sawan4art.noor.domain.adhan.AdhanEvent(
+                                        kind = com.sawan4art.noor.domain.adhan.AdhanEventKind.REMINDER,
+                                        at = at,
+                                        prayerKey = key,
+                                        name = PrayerMath.displayName(key, date),
+                                    ),
+                                )
+                            }
                         }
                     }
                 }

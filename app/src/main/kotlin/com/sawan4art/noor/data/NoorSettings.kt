@@ -62,6 +62,15 @@ data class AdhanPrefs(
     val fridayMuteMinutes: Int = AdhanGaps.DEFAULT_FRIDAY_MUTE_MINUTES,
     /** إلغاء الكتم بمجرد فتح قفل الشاشة — اختيار جانبي يظهر مع الكتم فقط */
     val muteCancelOnUnlock: Boolean = true,
+    /**
+     * **الكانم بلا أذان** (v1.92 — بلاغ المالك: «اضيف ميزه جديده الى كتم
+     * اصوات الهاتف عند تفعيلها تسمح بكتم اصوات الهاتف حتى لو الاذان غير
+     * مفعل و عند ايقافها يعكس الوضع كتم الاصوات يعمل فقط مع تفعيل
+     * الاذان») — مطفأً افتراضياً فالكتم تابعٌ للأذان كما كان؛ ومفعلاً
+     * يُجدول حدث كتمٍ صامتٌ عند وقت كل صلاةٍ ولو صوت الأذان والإقامة
+     * مطفآن، وإيقافُه يعكس الوضع فوراً.
+     */
+    val muteWithoutAdhan: Boolean = false,
     val customAdhanPath: String = "",
     val customAdhanName: String = "",
     val customIqamahPath: String = "",
@@ -275,6 +284,19 @@ data class NoorSettingsState(
      * كما هو مهما تكرر الجدولة، وانقضى أو غاب يُحسب من جديد.
      */
     val prophetNextAt: Long = 0,
+    /**
+     * **ساعات النوم للتذكير** (v1.92 — بلاغ المالك: «ميزه في التذكير
+     * بالصلاه على النبي باختيار اوقات معينه من الساعه ١٢ م الى الساعه ٧ص
+     * مثلا يكون هذا الوقت الصلاه على النبي غير مفعل … وقت ايقاف مؤقت و
+     * وقت ايقاف الوقت المؤقت … قابله للتفعيل و للايقاف») — داخل النافذة
+     * لا صوتَ للتذكير (والسلسلة تعيد نفسها كالعادة)، والنافذة تعبر من
+     * منتصف الليل (البدء أكبر من النهاية يعني عبورَ الليل).
+     */
+    val prophetQuietEnabled: Boolean = false,
+    /** دقيقة من منتصف الليل — الافتراضي ١٢ ليلاً (صفر) */
+    val prophetQuietStartMin: Int = 0,
+    /** دقيقة من منتصف الليل — الافتراضي ٧ صباحاً (٤٢٠) */
+    val prophetQuietEndMin: Int = 420,
 )
 
 class SettingsRepository(private val context: Context) {
@@ -315,6 +337,9 @@ class SettingsRepository(private val context: Context) {
         val PROPHET_REMINDER_ENABLED = booleanPreferencesKey("prophet_reminder_enabled")
         val PROPHET_REMINDER_MINUTES = intPreferencesKey("prophet_reminder_minutes")
         val PROPHET_NEXT_AT = longPreferencesKey("prophet_next_at")
+        val PROPHET_QUIET_ENABLED = booleanPreferencesKey("prophet_quiet_enabled")
+        val PROPHET_QUIET_START_MIN = intPreferencesKey("prophet_quiet_start_min")
+        val PROPHET_QUIET_END_MIN = intPreferencesKey("prophet_quiet_end_min")
         val UPDATE_LAST_CHECK = longPreferencesKey("update_last_check_at")
         val UPDATE_NOTIFIED = stringPreferencesKey("update_notified_tag")
         val UPDATE_NOTIFIED_AT = longPreferencesKey("update_notified_at")
@@ -340,6 +365,7 @@ class SettingsRepository(private val context: Context) {
         val FRIDAY_ADHAN_GAP = intPreferencesKey("friday_adhan_gap_minutes")
         val FRIDAY_IQAMAH_GAP = intPreferencesKey("friday_iqamah_gap_minutes")
         val MUTE_ENABLED = booleanPreferencesKey("adhan_mute_enabled")
+        val MUTE_WITHOUT_ADHAN = booleanPreferencesKey("adhan_mute_without_adhan")
         val MUTE_MINUTES = intPreferencesKey("adhan_mute_minutes")
         val MUTE_CANCEL_ON_UNLOCK = booleanPreferencesKey("adhan_mute_cancel_on_unlock")
         // مدة كتم الجمعة بعد الأذان الأول (v1.82 — افتراضي ٩٠ د حتى ٣ ساعات)
@@ -412,6 +438,9 @@ class SettingsRepository(private val context: Context) {
             prophetReminderMinutes = (p[Keys.PROPHET_REMINDER_MINUTES] ?: 60)
                 .coerceIn(1, 1440),
             prophetNextAt = p[Keys.PROPHET_NEXT_AT] ?: 0L,
+            prophetQuietEnabled = p[Keys.PROPHET_QUIET_ENABLED] ?: false,
+            prophetQuietStartMin = (p[Keys.PROPHET_QUIET_START_MIN] ?: 0).coerceIn(0, 1439),
+            prophetQuietEndMin = (p[Keys.PROPHET_QUIET_END_MIN] ?: 420).coerceIn(1, 1440),
         )
     }
 
@@ -440,6 +469,7 @@ class SettingsRepository(private val context: Context) {
                 p[Keys.FRIDAY_IQAMAH_GAP] ?: AdhanGaps.DEFAULT_FRIDAY_IQAMAH_GAP_MINUTES,
             ),
             muteEnabled = p[Keys.MUTE_ENABLED] ?: false,
+            muteWithoutAdhan = p[Keys.MUTE_WITHOUT_ADHAN] ?: false,
             muteMinutes = AdhanGaps.clampGap(p[Keys.MUTE_MINUTES] ?: 10),
             fridayMuteMinutes = AdhanGaps.clampFridayMute(p[Keys.FRIDAY_MUTE_MINUTES] ?: AdhanGaps.DEFAULT_FRIDAY_MUTE_MINUTES),
             muteCancelOnUnlock = p[Keys.MUTE_CANCEL_ON_UNLOCK] ?: true,
@@ -627,6 +657,24 @@ class SettingsRepository(private val context: Context) {
     /** حفظ موعد الدقة القادمة للتذكير — بعد كل دقةٍ أو جدولةٍ جديدة */
     suspend fun setProphetNextAt(atMillis: Long) {
         context.noorDataStore.edit { it[Keys.PROPHET_NEXT_AT] = atMillis }
+    }
+
+    /**
+     * الكتم بلا أذان (v1.92) — حفظٌ فقط والمراقبُ يعيد الجدولةَ تلقائياً:
+     * تفعيلُه مع الأذان مطفأً يبني أحداث الكتم الصامتة فوراً، وإيقافُه
+     * يعكس الوضع فيعود الكتم تابعاً للأذان كما كان.
+     */
+    suspend fun setMuteWithoutAdhan(on: Boolean) {
+        context.noorDataStore.edit { it[Keys.MUTE_WITHOUT_ADHAN] = on }
+    }
+
+    /** ساعات النوم للتذكير (v1.92) — تفعيلٌ وأوقات البدء والانتهاء بالدقائق */
+    suspend fun setProphetQuiet(enabled: Boolean, startMin: Int, endMin: Int) {
+        context.noorDataStore.edit {
+            it[Keys.PROPHET_QUIET_ENABLED] = enabled
+            it[Keys.PROPHET_QUIET_START_MIN] = startMin.coerceIn(0, 1439)
+            it[Keys.PROPHET_QUIET_END_MIN] = endMin.coerceIn(1, 1440)
+        }
     }
 
     /** قراءة فورية لمفتاح التحديد التلقائي — لجدولة العمل الدوري خارج دورة الواجهة */

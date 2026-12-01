@@ -46,7 +46,9 @@ data class AdhanPlanSettings(
 }
 
 /** نوع حدث الأذان */
-enum class AdhanEventKind { ADHAN, IQAMAH, REMINDER }
+enum class AdhanEventKind { ADHAN, IQAMAH, REMINDER,
+    /** v1.92 — كتمٌ بلا أذان: حدثٌ صامتٌ عند وقت كل صلاةٍ والأذان مطفأً */
+    MUTE_ONLY }
 
 /**
  * وضع الصوت وعقده النصي — درس alpha60 (بلاغ المالك: «صوت الاقامه لا

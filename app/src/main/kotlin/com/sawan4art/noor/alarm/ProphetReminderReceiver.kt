@@ -58,6 +58,24 @@ class ProphetReminderReceiver : BroadcastReceiver() {
                 }
         }
 
+        // **v1.92 — الإيقاف المؤقت لوقت النوم** (بلاغ المالك: «ميزه في
+        // التذكير بالصلاه على النبي باختيار اوقات معينه من الساعه ١٢ م الى
+        // الساعه ٧ص مثلا يكون هذا الوقت الصلاه على النبي غير مفعل …
+        // قابله للتفعيل و للايقاف») — داخل النافذة لا صوتَ، والسلسلة
+        // أعلاه تجدّدت كالعادة فيكمل التذكير دوره بعد النافذة تلقائياً.
+        // النافذة تعبر من منتصف الليل: البدء أكبر من النهاية يعني من
+        // البدء حتى منتصف الليل ثم من منتصف الليل حتى النهاية.
+        if (settings.prophetQuietEnabled &&
+            settings.prophetQuietStartMin != settings.prophetQuietEndMin
+        ) {
+            val now = java.time.LocalTime.now()
+            val m = now.hour * 60 + now.minute
+            val qStart = settings.prophetQuietStartMin
+            val qEnd = settings.prophetQuietEndMin
+            val inWindow = if (qStart < qEnd) m >= qStart && m < qEnd else m >= qStart || m < qEnd
+            if (inWindow) return
+        }
+
         // الصوت: الخدمة الأمامية أولاً — وإن اعتصرها الجهاز فالبديل
         // المباشر بعُدْلةِ استيقاظٍ يكفي الصوتَ القصير (v1.87)
         val started = runCatching {

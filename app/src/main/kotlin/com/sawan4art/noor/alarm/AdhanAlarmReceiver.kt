@@ -85,6 +85,32 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
             return
         }
 
+        if (kind == "MUTE_ONLY") {
+            // v1.92 — الكتم بلا أذان (بلاغ المالك): كتمٌ صامتٌ عند وقت
+            // كل صلاةٍ ولو الأذان مطفأً — المدة من إعدادات الكتم لحظة
+            // الدقّ والجمعة بمدتها المخصصة، ولحظةُ الدقّ تحكم: إن أُوقف
+            // المفتاح قبل الصلاة فلا كتم، وإن أُوقفت الميزة فلا حدث أصلاً
+            // (الجدولة عكست الوضع فوراً).
+            val p = runCatching {
+                kotlinx.coroutines.runBlocking { SettingsRepository(context).adhanPrefsOnce() }
+            }.getOrNull() ?: return
+            if (!p.muteEnabled || !p.muteWithoutAdhan) return
+            val key = runCatching {
+                com.sawan4art.noor.domain.prayer.PrayerTimeKey.valueOf(
+                    intent.getStringExtra(EXTRA_PRAYER_KEY) ?: "",
+                )
+            }.getOrNull()
+            val minutes = if (key == com.sawan4art.noor.domain.prayer.PrayerTimeKey.DHUHR &&
+                java.time.LocalDate.now().dayOfWeek == java.time.DayOfWeek.FRIDAY
+            ) {
+                p.fridayMuteMinutes
+            } else {
+                p.muteMinutes
+            }
+            MuteManager.apply(context, minutes)
+            return
+        }
+
         // أذان أو إقامة أو تنبيه — الصوت المختار وإعدادات الكتم لحظة الدقّ
         val prefs = runCatching {
             kotlinx.coroutines.runBlocking { SettingsRepository(context).adhanPrefsOnce() }
