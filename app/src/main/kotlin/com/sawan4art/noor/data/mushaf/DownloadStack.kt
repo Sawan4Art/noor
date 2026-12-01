@@ -1,0 +1,134 @@
+package com.sawan4art.noor.data.mushaf
+
+import android.app.DownloadManager
+import android.content.Context
+import android.net.Uri
+import android.os.Environment
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * **طريق الاتصال نفسه الذي تعمل به التحديثات على شبكة المالك** —
+ * v1.93 (بلاغ المالك: «مشكله الاربع اصوات لسه مفيش ايه واحده بتتحمل
+ * منهم الاربعه يعم جرب تشغلهم بنفس الطريقه اللي البقاي شغال بيهم انا
+ * بجد عايزهم يشتغلوا»): تشريح جهاز المالك أثبت أن كل ما يعمل على
+ * شبكته (تنزيل التحديثات من sawan4art.github.io في كل إصدار) يمرّ
+ * **بمدير تنزيل النظام DownloadManager** بينما الآيات كانت تمرّ بمخّ
+ * الاتصال داخل التطبيق HttpURLConnection فحجبتها شبكته — فصار لكل
+ * محاولةٍ طريقان: مخّ التطبيق أولاً ثم **مدير النظام** فوراً عند
+ * الفشل، على كل مصدرٍ من المصادر بلا استثناء.
+ *
+ * ومدير النظام لا يظهر شيئاً في واجهة التنزيلات (مخفيٌّ تماماً) ويُحذف
+ * سجلُه بعد نسخ البايتات إلى ملف الآية فلا يبقى أثراً.
+ */
+object DownloadStack {
+
+    /** مهلة انتظار مدير النظام للآية الصغيرة — ٩٠ ثانيةً كافيةٌ للـ٢٠٠ك.ب */
+    private const val WAIT_MS = 90_000L
+    private const val POLL_MS = 350L
+
+    /**
+     * تنزيل ملفٍ واحدٍ بمدير النظام — true عند نجاح النسخ للملف الهدف.
+     * مخفيٌّ من شريط الإشعارات ومن واجهة التنزيلات معاً.
+     */
+    fun fetchViaManager(context: Context, url: String, target: File): Boolean = runCatching {
+        val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
+            ?: return@runCatching false
+        val name = "${target.name}.${System.currentTimeMillis()}.part"
+        val request = DownloadManager.Request(Uri.parse(url))
+            .setTitle("Noor")
+            // مخفيٌّ كلياً — لا إشعاراً ولا سطراً في واجهة التنزيلات
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_HIDDEN)
+            .setVisibleInDownloadsUi(false)
+            .setDestinationInExternalFilesDir(
+                context,
+                Environment.DIRECTORY_DOWNLOADS,
+                "ayah_parts/$name",
+            )
+            // هوية متصفحٍ عادية — بعض الفلاتر تردّ على الهوية الغريبة
+            .addRequestHeader("User-Agent", userAgent())
+        val id = dm.enqueue(request)
+        if (id < 0L) return@runCatching false
+        val query = DownloadManager.Query().setFilterById(id)
+        val deadline = System.currentTimeMillis() + WAIT_MS
+        var ok = false
+        while (System.currentTimeMillis() < deadline) {
+            Thread.sleep(POLL_MS)
+            dm.query(query)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val statusCol = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS)
+                    if (statusCol >= 0) {
+                        when (cursor.getInt(statusCol)) {
+                            DownloadManager.STATUS_SUCCESSFUL -> {
+                                ok = copyFromManager(context, dm, id, target)
+                                return@use
+                            }
+                            DownloadManager.STATUS_FAILED -> return@use
+                        }
+                    }
+                }
+            }
+            if (ok) break
+        }
+        runCatching { dm.remove(id) }
+        ok
+    }.getOrDefault(false)
+
+    /** نسخ البايتات من سجل مدير النظام إلى ملف الآية (حكم النجاح من الحجم) */
+    private fun copyFromManager(
+        context: Context,
+        dm: DownloadManager,
+        id: Long,
+        target: File,
+    ): Boolean = runCatching {
+        dm.openDownloadedFile(id).use { parcel ->
+            target.parentFile?.mkdirs()
+            val tmp = File(target.parentFile, "${target.name}.dmpart")
+            parcel.fileDescriptor.let { pfd ->
+                java.io.FileInputStream(pfd).use { input ->
+                    tmp.outputStream().use { output -> input.copyTo(output) }
+                }
+            }
+            QuranAudioLibrary.finalizeDownloadFile(tmp, target)
+        }
+    }.getOrDefault(false)
+
+    /** هوية الاتصال — متصفحٌ عاديٌّ بلغة أندرويد تمرّ من الفلاتر */
+    fun userAgent(): String =
+        "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) " +
+            "Chrome/120.0 Mobile Safari/537.36 NoorAlMuslim/1.93"
+
+    /**
+     * فحص حيّة مصدرٍ — GET خفيف (أول ٤ كيلوبايت فقط) لمساحة سرعة الشبكة
+     * ويرجع كود الرد أو رسالة العطل — للفحص من صفحة الأصوات (v1.93).
+     */
+    fun probe(context: Context, url: String): String {
+        // المخ الأول: مخّ التطبيق
+        val appResult = runCatching {
+            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 8_000
+                readTimeout = 12_000
+                instanceFollowRedirects = true
+                setRequestProperty("User-Agent", userAgent())
+            }
+            conn.connect()
+            val code = conn.responseCode
+            if (code in 200..299) {
+                // قراءةٌ قليلةٌ كي يمّر الطلب فعلاً عبر أي فلتر
+                conn.inputStream.use { it.read(ByteArray(4096)) }
+                "تطبيق: ✓"
+            } else {
+                "تطبيق: ✗ كود $code"
+            }
+        }.getOrElse { "تطبيق: ✗ ${it.javaClass.simpleName}" }
+        // المخ الثاني: مدير النظام
+        val managerOk = runCatching {
+            val tmp = File.createTempFile("probe", ".probe", context.cacheDir)
+            val done = fetchViaManager(context, url, tmp)
+            tmp.delete()
+            done
+        }.getOrDefault(false)
+        return "$appResult — النظام: ${if (managerOk) "✓" else "✗"}"
+    }
+}

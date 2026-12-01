@@ -405,6 +405,39 @@ private fun NoorRoot(
         )
     }
 
+    // **شاشة الترحيب — أول تثبيتٍ فقط** (بلاغ المالك v1.93: «شاشه
+    // ترحيبيه بالتطبيق و بكيفيه استخدامه و بكل مميزات تعرض لاول مره
+    // يتم فيها تثبيت التطبيق») — كانت مكتوبةً كاملةً ولم تُستدعَ
+    // من أي مكانٍ فما رآها أحد؛ الآن تُعرض فعلاً وإتمامُها يسجّل
+    // نسخة ما الجديد كي لا يرى المستخدمُ الجديدُ حوارَه على التثبيت
+    // الأول
+    if (onboardingDone == false) {
+        com.sawan4art.noor.ui.onboarding.WelcomeScreen(
+            onFinish = {
+                viewModel.setOnboardingDone(true)
+                viewModel.setWhatsNewSeen(
+                    com.sawan4art.noor.ui.onboarding.WhatsNew.VERSION_CODE,
+                )
+            },
+        )
+    }
+    // **ما الجديد — بعد التحديث مرةً واحدةً** (بلاغ المالك v1.93:
+    // «اذا اضفنا ميزه جديده تعرض فقط الميزه الجديده عند التحديث مره
+    // واحده فقط») — ميزاتُ النسخة الحالية فقط لا السجل كله، ومن
+    // ثبّت أولاً رآها داخل الترحيب فلا يتكرر
+    if (onboardingDone == true &&
+        uiState.settings.whatsNewSeen <
+        com.sawan4art.noor.ui.onboarding.WhatsNew.VERSION_CODE
+    ) {
+        com.sawan4art.noor.ui.onboarding.WhatsNewDialog(
+            onDismiss = {
+                viewModel.setWhatsNewSeen(
+                    com.sawan4art.noor.ui.onboarding.WhatsNew.VERSION_CODE,
+                )
+            },
+        )
+    }
+
     // حوار بوابات الموقع الإلزامي — راجع بأمر المالك 2026-11-13: «عايز
     // تنبيه بضروره فتح الموقع و البيانات لو مقفولين عند الضغط على زر
     // تحديد الموقع» — يظهر **فقط** حين بوابةٌ مقفولة (إذن/خدمة الموقع/

@@ -451,7 +451,7 @@ object QuranAudioLibrary {
                 runCatching {
                     failureWithDiagnosis(
                         failed,
-                        diagnoseSources(reciter, probeSura, probeAyah, global),
+                        diagnoseSources(context, reciter, probeSura, probeAyah, global),
                     )
                 }.getOrDefault(
                     "اكتمل مع تعذُّر ${MushafSurahs.arabicDigits(failed)} آية" +
@@ -554,7 +554,10 @@ object QuranAudioLibrary {
             // يدوياً — بدل اتصالٍ واحدٍ يموت في مهلته ويبدأ من الصفر.
             val zipUrl = QuranReciters.mirrorSurahUrl(reciter, sura)
                 ?: return false // لا أصلَ للشيخ على المرآة — طرقه الأخرى تكفيه
-            if (!SurahZipFetch.fetch(zipUrl, zip, onZipPct)) {
+            // v1.93 — فشل الناقل المقطّع → مدير النظام (طريق التحديثات)
+            if (!SurahZipFetch.fetch(zipUrl, zip, onZipPct) &&
+                !DownloadStack.fetchViaManager(context, zipUrl, zip)
+            ) {
                 return false
             }
             var extracted = 0
@@ -621,31 +624,31 @@ object QuranAudioLibrary {
         // (٠) صفحات التطبيق — النطاق المضمون الوصول على شبكة المالك
         // (نفس طريق التحديثات) أولاً لمن استُضيفت آياته عليه (v1.88)
         QuranReciters.pagesAyahUrl(reciter, sura, ayah)?.let { url ->
-            if (downloadTo(url, target)) return true
+            if (downloadTo(context, url, target)) return true
         }
         // (١) CDN ١٢٨ — أول طريقٍ لمن إصداره يخدم الجودة العالية
         QuranReciters.cdnAyahUrl(reciter, global)?.let { url ->
-            if (downloadTo(url, target)) return true
+            if (downloadTo(context, url, target)) return true
         }
         // (٢) شبكات jsDelivr الأربع على فرع الاستضافة — كلٌّ بنيةٌ
         //     مستقلةٌ (Cloudflare وFastly وGcore ومخدم التجربة) — v1.86
         for (url in QuranReciters.hostedAyahUrls(reciter, sura, ayah)) {
-            if (downloadTo(url, target)) return true
+            if (downloadTo(context, url, target)) return true
         }
         // (٣) raw على الفرع نفسه — أصلٌ خامسٌ مستقلٌّ عن jsDelivr
         QuranReciters.hostedAyahRawUrl(reciter, sura, ayah)?.let { url ->
-            if (downloadTo(url, target)) return true
+            if (downloadTo(context, url, target)) return true
         }
         // (٣ب) githack بنطاقٍ مختلفٍ كلياً — حجبُ نطاق jsdelivr.net
         // بالكامل على شبكةٍ ما لا يميته، والقياس الحي أثبت حيويته (v1.87)
         QuranReciters.hostedAyahGithackUrl(reciter, sura, ayah)?.let { url ->
-            if (downloadTo(url, target)) return true
+            if (downloadTo(context, url, target)) return true
         }
         // (٤) everyayah — الشامل لكل الشيوخ
-        if (downloadTo(QuranReciters.ayahUrl(reciter, sura, ayah), target)) return true
+        if (downloadTo(context, QuranReciters.ayahUrl(reciter, sura, ayah), target)) return true
         // (٥) CDN ٦٤ — للشيخ صاحب الإصدار النظير
         QuranReciters.fallbackUrl(reciter, global)?.let { url ->
-            if (downloadTo(url, target)) return true
+            if (downloadTo(context, url, target)) return true
         }
         // (٦) ضغط المرآة — الطريق الأخير الثقيل
         if (allowZip && downloadSurahZip(context, reciter, sura)) {
@@ -680,7 +683,7 @@ object QuranAudioLibrary {
             readTimeout = 8_000
             instanceFollowRedirects = true
             setRequestProperty("Range", "bytes=0-1023")
-            setRequestProperty("User-Agent", "NoorAlMuslim/0.5 (Android)")
+            setRequestProperty("User-Agent", DownloadStack.userAgent())
         }
         val ok = conn.responseCode in 200..299
         if (ok) conn.inputStream.use { it.read(ByteArray(16)) }
@@ -693,6 +696,7 @@ object QuranAudioLibrary {
      * بترتيب السلسلة نفسها، والمرآة تُفحص برأسِ ضغطتها.
      */
     internal fun diagnoseSources(
+        context: Context,
         reciter: QuranReciters.Reciter,
         sura: Int,
         ayah: Int,
@@ -701,6 +705,12 @@ object QuranAudioLibrary {
         val probes = mutableListOf<Pair<String, Boolean>>()
         QuranReciters.pagesAyahUrl(reciter, sura, ayah)?.let {
             probes += "صفحات التطبيق" to probeSource(it)
+        }
+        // v1.93 — الطريق الذي يعمل به التحديث على جهاز المالك يُفحص بعينه
+        QuranReciters.pagesAyahUrl(reciter, sura, ayah)?.let {
+            probes += "مدير النظام (طريق التحديث)" to DownloadStack.fetchViaManager(
+                context, it, File.createTempFile("probe", ".mp3", context.cacheDir),
+            )
         }
         QuranReciters.mirrorSurahUrl(reciter, sura)?.let {
             probes += "المرآة" to probeSource(it)
@@ -747,14 +757,26 @@ object QuranAudioLibrary {
         return "اكتمل مع تعذُّر ${MushafSurahs.arabicDigits(failedCount)} آية — حالة الطرق على شبكتك: $states$advice"
     }
 
-    private fun downloadTo(url: String, target: File): Boolean = runCatching {
+    /**
+     * **v1.93 — بلاغ المالك: «مشكله الاربع اصوات لسه مفيش ايه واحده
+     * بتتحمل منهم … جرب تشغلهم بنفس الطريقه اللي البقاي شغال بيهم»** —
+     * تنزيلٌ بطريقين متتاليين: مخّ التطبيق أولاً، وعند فشله على شبكةٍ
+     * ما **مدير تنزيل النظام DownloadManager** نفسه الذي تنزل به
+     * تحديثاتُ التطبيق من النطاق المضمون على شبكة المالك بنجاحٍ في كل
+     * إصدار — فالطريق الذي يعمل على جهازه صار طريقَ الآيات أيضاً.
+     */
+    private fun downloadTo(context: Context, url: String, target: File): Boolean =
+        downloadViaAppStack(url, target) ||
+            DownloadStack.fetchViaManager(context, url, target)
+
+    private fun downloadViaAppStack(url: String, target: File): Boolean = runCatching {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 12_000
             // مصدر التلاوات يقوده ويطوله — صبرٌ أطول ينجّي الآيات العالقة
             readTimeout = 30_000
             instanceFollowRedirects = true
-            // بعض المستضيفين يردّون 403 على الطلب العريّ بلا هوية
-            setRequestProperty("User-Agent", "NoorAlMuslim/0.5 (Android)")
+            // هوية متصفحٍ عادية — الفلاتر تردّ على الهوية الغريبة (v1.93)
+            setRequestProperty("User-Agent", DownloadStack.userAgent())
         }
         conn.connect()
         if (conn.responseCode !in 200..299) {

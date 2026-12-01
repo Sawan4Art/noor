@@ -236,6 +236,14 @@ data class NoorSettingsState(
     /** شاشة الترحيب اكتملت؟ — تظهر أول فتحٍ فقط (alpha56) */
     val onboardingDone: Boolean = false,
     /**
+     * آخر نسخةٍ رآها المستخدم في حوار «ما الجديد» — v1.93 (بلاغ
+     * المالك: «اذا اضفنا ميزه جديده تعرض فقط الميزه الجديده عند
+     * التحديث مره واحده فقط») — حوارٌ يظهر بعد التحديث مرةً واحدةً
+     * بميزات النسخة الجديدة فقط، وأول تثبيتٍ يراه عبر الشاشة
+     * الترحيبية الكاملة فلا يتكرر عليه.
+     */
+    val whatsNewSeen: Int = 0,
+    /**
      * **إشعار التشغيل السريع** (بلاغ المالك 2026-11-11: «عايز يكون
      * للتطبيق ايقونه في شريط الاشعارات لتشغيل سريع للتطبيق») — إشعارٌ
      * دائمٌ هادئٌ ضغطةٌ عليه تفتح التطبيق، مفعّلٌ افتراضياً بأمر المالك.
@@ -327,6 +335,7 @@ class SettingsRepository(private val context: Context) {
         // زر خطبة الجمعة وشاشة الترحيب (alpha56)
         val KHUTBAH_BUTTON_ENABLED = booleanPreferencesKey("khutbah_button_enabled")
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
+        val WHATS_NEW_SEEN = intPreferencesKey("whats_new_seen")
         // إشعار التشغيل السريع والتحديد التلقائي في الخلفية (بلاغ 2026-11-11)
         val QUICK_NOTIFICATION = booleanPreferencesKey("quick_notification")
         // طبعة التفسير الافتراضية (v1.81 — قسم التفاسير)
@@ -430,6 +439,7 @@ class SettingsRepository(private val context: Context) {
             khutbahConclusionTemplate = p[Keys.KHUTBAH_CONCLUSION_TEMPLATE] ?: "",
             khutbahButtonEnabled = p[Keys.KHUTBAH_BUTTON_ENABLED] ?: true,
             onboardingDone = p[Keys.ONBOARDING_DONE] ?: false,
+            whatsNewSeen = p[Keys.WHATS_NEW_SEEN] ?: 0,
             quickNotification = p[Keys.QUICK_NOTIFICATION] ?: true,
             tafsirEdition = p[Keys.TAFSIR_EDITION] ?: "ar.muyassar",
             quickTile = p[Keys.QUICK_TILE] ?: true,
@@ -860,6 +870,11 @@ class SettingsRepository(private val context: Context) {
     /** إتمام شاشة الترحيب — لا تعود للظهور بعد ضغطة البدء أو التخطي */
     suspend fun setOnboardingDone(done: Boolean) {
         context.noorDataStore.edit { it[Keys.ONBOARDING_DONE] = done }
+    }
+
+    /** نسخة ما الجديد التي رآها المستخدم — تُرفع عند إغلاق الحوار (v1.93) */
+    suspend fun setWhatsNewSeen(code: Int) {
+        context.noorDataStore.edit { it[Keys.WHATS_NEW_SEEN] = code }
     }
 
     suspend fun setMethod(method: CalculationMethod) {

@@ -33,6 +33,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -41,6 +42,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.geometry.Offset
@@ -132,10 +136,15 @@ fun HomeScreen(
     // (توجيه المالك alpha54 + قسم «خطبة الجمعة» alpha56)
     var khutbahOpen by remember { mutableStateOf(false) }
     // v1.92 — بلاغ المالك: «عايز ايقونات عرض اوقات الصلاه تكون تفاعليه
-    // عند الضغط عليها تعرض السنن الرواتب التي قبل او بعد تلك الصلاه و
-    // تعرضها في اطار منبثق مكون من نقطه كبيره سائله حيه مثل باقي تصميم
-    // التطبيق و تصدر صوت فقاعه ماء عند الضغط عليها» — صلاةُ المنبثق
+    // عند الضغط عليها تعرض السنن الرواتب … و تصدر صوت فقاعه ماء عند
+    // الضغط عليها» — صلاةُ المنبثق
     var rawatibFor by remember { mutableStateOf<PrayerTimeKey?>(null) }
+    // v1.93 — مرساة كل بطاقةٍ داخل الجذر: المنبثق الصغير يولد منها
+    val rawatibAnchors = remember { mutableStateMapOf<PrayerTimeKey, Rect>() }
+    // v1.93 — بلاغ المالك: «خلي ايقونتي التاريخ في الرئيسيه عند الضغط
+    // عليهما تعرض التقويم … هجري … ميلادي» بالأعياد والعطل الرسمية
+    var calHijri by remember { mutableStateOf(false) }
+    var calGreg by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val isFriday = today.dayOfWeek == DayOfWeek.FRIDAY
     val khutbahVisible = isFriday && khutbahEnabled
@@ -177,6 +186,8 @@ fun HomeScreen(
             onDetectLocation = onDetectLocation,
             isFriday = khutbahVisible,
             onKhutbahClick = { khutbahOpen = true },
+            onHijriDateClick = { calHijri = true },
+            onGregDateClick = { calGreg = true },
             modifier = Modifier
                 .weight(1f)
                 .breakoutHorizontal(12.dp - with(LocalDensity.current) { (2f / density).dp }),
@@ -187,12 +198,20 @@ fun HomeScreen(
         ReminderBadge(isDark = isDark)
         Spacer(Modifier.height(8.dp))
         if (rawatibFor != null) {
-            RawatibPopup(key = rawatibFor!!, onDismiss = { rawatibFor = null })
+            RawatibPopup(
+                key = rawatibFor!!,
+                anchor = rawatibAnchors[rawatibFor!!] ?: Rect.Zero,
+                onDismiss = { rawatibFor = null },
+            )
         }
+        // التقويمان — الهجري والميلادي بالأعياد والعطل الرسمية (v1.93)
+        if (calHijri) CalendarOverlay(hijri = true, onDismiss = { calHijri = false })
+        if (calGreg) CalendarOverlay(hijri = false, onDismiss = { calGreg = false })
         PrayerTimesGrid(
             times = times, activeKey = next.key, today = today,
+            anchors = rawatibAnchors,
             onInfo = { key ->
-                // فقاعة الماء لحظة الضغط (v1.92) ثم المنبثق السائل
+                // فقاعة الماء لحظة الضغط (v1.92) ثم المنبثق الصغير
                 com.sawan4art.noor.util.BubbleSfx.play(context)
                 rawatibFor = key
             },
@@ -350,6 +369,8 @@ private fun HeroCard(
     isFriday: Boolean,
     /** فتح صفحة خطبة الجمعة كاملة الشاشة */
     onKhutbahClick: () -> Unit,
+    onHijriDateClick: () -> Unit,
+    onGregDateClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val noorColors = LocalNoorColors.current
@@ -357,17 +378,9 @@ private fun HeroCard(
         modifier = modifier
             .clip(RoundedCornerShape(32.dp))
             .background(noorColors.heroGradient)
-            // v1.92 — بلاغ المالك: «في اطار رفيع في الهيدر المربع في
-            // الرئيسيه انا عايز الاطاره يكون كانه ظل للهيدر» — الحدّ
-            // الصلب ١٫٥dp صار ظلاً ناعماً حيّاً يحيط بالهيدر (رفعٌ خفيف
-            // وظلٌّ داكنٌ هادئ) وبقيت خُطّةٌ باهتةٌ جداً للبنية فقط
-            .shadow(
-                elevation = 10.dp,
-                shape = RoundedCornerShape(32.dp),
-                ambientColor = Color.Black.copy(alpha = 0.30f),
-                spotColor = Color.Black.copy(alpha = 0.26f),
-            )
-            .border(0.5.dp, noorColors.heroMuted.copy(alpha = 0.18f), RoundedCornerShape(32.dp))
+            // v1.93 — بلاغ المالك: «شيل الظل و شيل الحواف من الهيدر
+            // المربع في الرئيسيه» — الظل والحدّ اُزيلَا تماماً وفضّل
+            // التدرّج الخالص بلا أي إطار
             // alpha45: الحشوة الرأسية ٢٢←١٢dp — كل توفيرٍ داخل البطاقة
             // يذهب للنقطة السائلة التي تظهر أكبر (بلاغ المالك: «كبر النقطه
             // السائله التي تعرض الوقت المتبقي مره و نص كمان»)
@@ -490,10 +503,12 @@ private fun HeroCard(
             ) {
                 HeroChip(
                     text = Hijri.of(now.toLocalDate()).formatted,
+                    onClick = onHijriDateClick,
                     modifier = Modifier.weight(1f),
                 )
                 HeroChip(
                     text = Hijri.gregorianArabic(now.toLocalDate()),
+                    onClick = onGregDateClick,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -550,49 +565,62 @@ private fun HeroLocationRow(
 ) {
     val noorColors = LocalNoorColors.current
     val gold = MaterialTheme.colorScheme.secondary
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    // v1.93 — بلاغ المالك: «خلي اسم الموقع يكون في منتصف الهيدر المربع
+    // بغض النظر عن طول الاسم دائما لازم يكون في المنتصف سواء كان طويلا
+    // او قصيرا» — الاسم مُوسَّطٌ في صندوقٍ كاملٍ والعُنوان مقصوصٌ بأمانٍ
+    // وزر التحديد وحالته على الحافة فوقه لا تزيحه عن المنتصف
+    Box(
         modifier = Modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center,
     ) {
-        // السطر الطويل (قرية، مدينة، محافظة) يُقتطع بأمان ولا يزاح زر التحديد
         Text(
             text = city,
             style = MaterialTheme.typography.labelLarge,
             color = noorColors.heroContent,
             maxLines = 1,
+            softWrap = false,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 42.dp),
         )
-        if (locating) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(16.dp),
-                strokeWidth = 2.dp,
-                color = noorColors.heroContent,
-            )
-        }
-        Spacer(Modifier.size(2.dp))
-        Surface(
-            onClick = onDetectLocation,
-            shape = CircleShape,
-            color = Color.White.copy(alpha = 0.10f),
-            modifier = Modifier.size(30.dp),
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.align(Alignment.CenterStart),
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    Icons.Filled.LocationOn,
-                    contentDescription = "تحديد الموقع تلقائياً",
-                    tint = gold,
+            if (locating) {
+                CircularProgressIndicator(
                     modifier = Modifier.size(16.dp),
+                    strokeWidth = 2.dp,
+                    color = noorColors.heroContent,
                 )
+            }
+            Surface(
+                onClick = onDetectLocation,
+                shape = CircleShape,
+                color = Color.White.copy(alpha = 0.10f),
+                modifier = Modifier.size(30.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Filled.LocationOn,
+                        contentDescription = "تحديد الموقع تلقائياً",
+                        tint = gold,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun HeroChip(text: String, modifier: Modifier = Modifier) {
+private fun HeroChip(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    // v1.93 — الضغطة تفتح تقويم الشهر (هجري أو ميلادي بحسب الشريحة)
     Surface(
+        onClick = onClick,
         color = Color.White.copy(alpha = 0.10f),
         contentColor = Color.White,
         shape = RoundedCornerShape(50),
@@ -826,6 +854,7 @@ private fun PrayerTimesGrid(
     activeKey: PrayerTimeKey,
     today: LocalDate,
     onInfo: (PrayerTimeKey) -> Unit,
+    anchors: MutableMap<PrayerTimeKey, Rect>,
 ) {
     // v1.89 — بطاقات المواقيت مضغوطة (بطاقات أصغر وخطٌ أصغر) والفارق
     // من ارتفاعها يذهب للهيدر المربع فوقها فيمتد لنصف الشاشة تقريباً
@@ -839,7 +868,9 @@ private fun PrayerTimesGrid(
                         time = TimeFormat.prayerTime(times[key]),
                         active = key == activeKey,
                         onInfo = { onInfo(key) },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .onGloballyPositioned { anchors[key] = it.boundsInRoot() },
                     )
                 }
             }
@@ -880,6 +911,9 @@ private fun PrayerCard(
                 text = time,
                 style = MaterialTheme.typography.titleSmall,
                 color = if (active) scheme.onSecondaryContainer else scheme.onBackground,
+                // v1.93 — «٠٥:٠٢ ص» في سطرٍ واحدٍ لا ينكسر حرفُ ص/م تحته
+                maxLines = 1,
+                softWrap = false,
             )
         }
     }

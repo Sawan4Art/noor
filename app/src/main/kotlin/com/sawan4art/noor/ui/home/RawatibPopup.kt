@@ -1,9 +1,12 @@
 package com.sawan4art.noor.ui.home
 
-import androidx.compose.animation.core.LinearEasing
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -14,164 +17,205 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.sawan4art.noor.domain.prayer.PrayerTimeKey
 import com.sawan4art.noor.domain.prayer.PrayerMath
+import com.sawan4art.noor.domain.prayer.PrayerTimeKey
 import com.sawan4art.noor.domain.prayer.RawatibSunan
 import java.time.LocalDate
+import java.time.ZoneId
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * منبثق السنن الرواتب — v1.92 (بلاغ المالك: «تعرض السنن الرواتب التي
- * قبل او بعد تلك الصلاه و تعرضها في اطار منبثق مكون من نقطه كبيره
- * سائله حيه مثل باقي تصميم التطبيق») — نقطةٌ سائلةٌ كبيرةٌ حافةُها
- * تتموّج وتتنفس بجيوبٍ متناغمةٍ كقطرة التذكير ومزلاج المظهر نفسه،
- * وتضغطُ العتمةُ أو خارج النقطة فتُغلق. الصوت عند الضغط على البطاقة
- * (فقاعةُ الماء) يُشغَّل قبل الفتح في HomeScreen.
+ * المنبثق الصغير للسنن الرواتب المؤكدة — v1.93 (بلاغ المالك: «اعملها
+ * شاشه منبثقه صغيره تخرج من ايوقنه اوقات الصلاه نفسها و كانها ولدت منها
+ * بشكل جميل و شكل مربع و حواف دائريه»): بطاقةٌ صغيرةٌ مربعةٌ بحوافٍ
+ * دائرية تنمو من نقطة ملامسة البطاقة التي ضُغطت (زهوٌّ ربيعيٌّ بـ
+ * TransformOrigin عند حافة اللقاء)، وفي رأسها نقطةٌ سائلةٌ حيّةٌ
+ * بلغة التطبيق نفسها — والضغطةُ خارجها أو زرُ الرجوع يُغلقها إلى
+ * الصفحة نفسها ولا يخرج من التطبيق، والمؤكدةُ فقط تُعرض.
  */
 @Composable
-fun RawatibPopup(key: PrayerTimeKey, onDismiss: () -> Unit) {
+fun RawatibPopup(
+    key: PrayerTimeKey,
+    anchor: Rect,
+    onDismiss: () -> Unit,
+) {
+    // زر الرجوع يغلق المنبثق ويرجع للصفحة التي قبلها — لا يخرج من التطبيق
+    BackHandler(onBack = onDismiss)
     val scheme = MaterialTheme.colorScheme
     val data = remember(key) { RawatibSunan.forKey(key) }
-    val name = remember(key) { PrayerMath.displayName(key, LocalDate.now()) }
-    val interaction = remember { MutableInteractionSource() }
+    val name = remember(key) {
+        PrayerMath.displayName(key, LocalDate.now(ZoneId.systemDefault()))
+    }
+    val density = LocalDensity.current
 
-    // زمنٌ حيٌّ لا يسكن — موجةُ الحافة السائلة تدور بلا توقفٍ كالسائل
-    val phase by rememberInfiniteTransition(label = "liquid").animateFloat(
+    // الانبثاق من البطاقة — ينمو من نقطة الملامسة بزهوٍّ ربيعيٍّ
+    val grow = remember(key) { Animatable(0f) }
+    LaunchedEffect(key) {
+        grow.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium))
+    }
+    // نقطة السائل الصغيرة — زمنٌ حيٌّ لا يسكن
+    val phase by rememberInfiniteTransition(label = "dot").animateFloat(
         initialValue = 0f,
         targetValue = (2.0 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(tween(7200, easing = LinearEasing)),
+        animationSpec = infiniteRepeatable(tween(5200)),
         label = "phase",
     )
+
+    val popupW = 246.dp
+    val popupH = if (data.none) 178.dp else 228.dp
+    val popupWPx = with(density) { popupW.toPx() }
+    val popupHPx = with(density) { popupH.toPx() }
+    val cfg = LocalConfiguration.current
+    val screenWPx = with(density) { cfg.screenWidthDp.dp.toPx() }
+    val screenHPx = with(density) { cfg.screenHeightDp.dp.toPx() }
+    val pad = with(density) { 10.dp.toPx() }
+    val gap = with(density) { 8.dp.toPx() }
+    val ax = if (anchor.width > 0f) anchor.center.x else screenWPx / 2f
+    val x = (ax - popupWPx / 2f).coerceIn(pad, (screenWPx - popupWPx - pad).coerceAtLeast(pad))
+    val above = anchor.top > popupHPx + gap * 2f && anchor.top > 0f
+    val y = if (above) {
+        anchor.top - popupHPx - gap
+    } else {
+        val below = anchor.bottom + gap
+        (if (below + popupHPx > screenHPx - pad) screenHPx - popupHPx - pad else below)
+            .coerceAtLeast(pad)
+    }
+    // نقطة الولادة على حافة اللقاء — من البطاقة صعوداً أو نزولاً
+    val pivotX = ((ax - x) / popupWPx).coerceIn(0.15f, 0.85f)
+    val pivotY = if (above) 1f else 0f
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.42f))
+            .background(Color.Black.copy(alpha = 0.16f))
             .clickable(
-                interactionSource = interaction,
+                interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onDismiss,
             ),
-        contentAlignment = Alignment.Center,
     ) {
-        Box(
+        Surface(
+            shape = RoundedCornerShape(26.dp),
+            color = scheme.surface,
+            border = androidx.compose.foundation.BorderStroke(
+                1.dp,
+                scheme.outline.copy(alpha = 0.32f),
+            ),
             modifier = Modifier
-                .fillMaxWidth(0.86f)
-                .aspectRatio(1f)
+                .absoluteOffset { IntOffset(x.roundToInt(), y.roundToInt()) }
+                .width(popupW)
+                .height(popupH)
+                .graphicsLayer {
+                    val g = grow.value
+                    scaleX = g
+                    scaleY = g
+                    alpha = g
+                    transformOrigin = TransformOrigin(pivotX, pivotY)
+                }
                 .clickable(
-                    interactionSource = interaction,
+                    interactionSource = remember { MutableInteractionSource() },
                     indication = null,
-                    onClick = { /* داخل النقطة — تُلتقط فلا تُغلق */ },
+                    onClick = { /* داخلها لا تُغلق */ },
                 ),
         ) {
-            // النقطة السائلة — حافةٌ موجيةٌ بثلاث جيوبٍ متناغمة
-            Canvas(modifier = Modifier.matchParentSize()) {
-                val cx = size.width / 2f
-                val cy = size.height / 2f
-                val r = size.minDimension / 2f * 0.97f
-                val n = 96
-                val path = Path()
-                for (i in 0..n) {
-                    val a = i * ((2.0 * PI / n).toFloat())
-                    val w = 1f +
-                        0.016f * sin(3 * a + phase) +
-                        0.011f * sin(5 * a - phase * 1.4f) +
-                        0.007f * sin(8 * a + phase * 0.6f)
-                    val x = cx + r * w * cos(a)
-                    val y = cy + r * w * sin(a)
-                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                }
-                path.close()
-                drawPath(
-                    path,
-                    brush = Brush.verticalGradient(
-                        listOf(scheme.primaryContainer, scheme.secondaryContainer),
-                        startY = cy - r,
-                        endY = cy + r,
-                    ),
-                )
-                drawPath(
-                    path,
-                    color = scheme.outline.copy(alpha = 0.30f),
-                    style = Stroke(width = 2.dp.toPx()),
-                )
-                // لمعةٌ علوية صغيرة توحي ببلورة الماء (لغة السائل نفسها)
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        listOf(Color.White.copy(alpha = 0.22f), Color.Transparent),
-                        center = Offset(cx - r * 0.32f, cy - r * 0.42f),
-                        radius = r * 0.55f,
-                    ),
-                    radius = r * 0.55f,
-                    center = Offset(cx - r * 0.32f, cy - r * 0.42f),
-                )
-            }
-
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
-                modifier = Modifier
-                    .matchParentSize()
-                    .padding(horizontal = 30.dp)
-                    .verticalScroll(rememberScrollState()),
+                modifier = Modifier.padding(horizontal = 20.dp),
             ) {
-                Text(
-                    text = "سنن الرواتب",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = scheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(2.dp))
+                // النقطة السائلة الحيّة — رأس البطاقة بلغة السائل
+                Canvas(modifier = Modifier.size(30.dp)) {
+                    val cx = size.width / 2f
+                    val cy = size.height / 2f
+                    val r = size.minDimension / 2f * 0.8f
+                    val n = 48
+                    val path = Path()
+                    for (i in 0..n) {
+                        val a = i * ((2.0 * PI / n).toFloat())
+                        val w = 1f +
+                            0.10f * sin(3 * a + phase) +
+                            0.06f * sin(5 * a - phase * 1.3f)
+                        val px = cx + r * w * cos(a)
+                        val py = cy + r * w * sin(a)
+                        if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+                    }
+                    path.close()
+                    drawPath(
+                        path,
+                        brush = Brush.radialGradient(
+                            listOf(scheme.primary, scheme.secondary),
+                            center = Offset(cx, cy),
+                            radius = r,
+                        ),
+                    )
+                    drawPath(
+                        path,
+                        color = scheme.outline.copy(alpha = 0.35f),
+                        style = Stroke(width = 1.5.dp.toPx()),
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
                 Text(
                     text = name,
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = scheme.primary,
+                    textAlign = TextAlign.Center,
                 )
-                Spacer(Modifier.height(16.dp))
-                RawatibLine("قبلها", data.before, scheme.primary)
-                Spacer(Modifier.height(8.dp))
-                RawatibLine("بعدها", data.after, scheme.secondary)
-                Spacer(Modifier.height(16.dp))
-                Text(
-                    text = RawatibSunan.FOOTER,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = scheme.onSurfaceVariant,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                )
+                Spacer(Modifier.height(12.dp))
+                if (data.none) {
+                    Text(
+                        text = RawatibSunan.NONE_NOTE,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = scheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                } else {
+                    data.before?.let {
+                        RawatibLine("قبلها", it, scheme.primary)
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    data.after?.let { RawatibLine("بعدها", it, scheme.secondary) }
+                }
             }
         }
     }
 }
 
-/** سطر السنة الواحدة — وسمُها «قبلها/بعدها» ونصُّها بركعاتها وحكمها */
+/** سطر السنة الواحدة — وسمُها «قبلها/بعدها» ونصُّها المؤكد */
 @Composable
 private fun RawatibLine(label: String, value: String, accent: Color) {
     val scheme = MaterialTheme.colorScheme
@@ -181,9 +225,9 @@ private fun RawatibLine(label: String, value: String, accent: Color) {
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Bold,
             color = accent,
-            modifier = Modifier.width(64.dp),
+            modifier = Modifier.width(58.dp),
         )
-        Spacer(Modifier.width(10.dp))
+        Spacer(Modifier.width(8.dp))
         Text(
             text = value,
             style = MaterialTheme.typography.bodyMedium,

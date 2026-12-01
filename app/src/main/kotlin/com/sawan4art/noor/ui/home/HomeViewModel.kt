@@ -221,6 +221,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), c
     fun setOnboardingDone(done: Boolean) =
         viewModelScope.launch { repository.setOnboardingDone(done) }
 
+    /** تسجيل ما الجديد في النسخة الحالية — الحوار لا يعود (v1.93) */
+    fun setWhatsNewSeen(code: Int) =
+        viewModelScope.launch { repository.setWhatsNewSeen(code) }
+
     /**
      * إشعار الوقت المتبقي — مفتاحٌ مستقلٌّ عن البلاطة (v1.82 بلاغ
      * المالك: «اقدر افعل ميزه واحده بين الاثنين او كلاهما مع بعض»)
