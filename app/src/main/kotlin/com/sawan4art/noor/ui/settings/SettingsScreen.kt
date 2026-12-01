@@ -200,15 +200,73 @@ fun SettingsScreen(
                 )
             }
         }
-        // قسم عام — إشعار التشغيل السريع (بلاغ المالك 2026-11-11)
+        // **v1.91 — قسم عام: كل قسمٍ منه يفتح صفحةً خاصةً به** (بلاغ
+        // المالك: «انقل قسم كتم اصوات الهاتف الى قسم عام و اجعل كل قسم
+        // في قسم عام يفتح صفحه خاصه بكل قسم») — الإشعار والبلاطة والنبي
+        // ﷺ صفحاتٌ فرعيةٌ بلا شروحات، والكتم المنقول يفتح صفحته نفسها
         "general" -> SectionPage(title = "عام", onBack = { section = "home" }) {
             SectionCard {
-                GeneralSection(
+                SectionRow(
+                    icon = NoorIcons.PrayerTimes,
+                    title = "إشعار الوقت المتبقي",
+                    summary = "",
+                    onOpen = { section = "general-quick-notification" },
+                )
+                SectionRow(
+                    icon = NoorIcons.StarOutline,
+                    title = "بلاطة الإعدادات السريعة",
+                    summary = "",
+                    onOpen = { section = "general-quick-tile" },
+                )
+                SectionRow(
+                    icon = NoorIcons.Adhkar,
+                    title = "تذكير الصلاة على النبي",
+                    summary = "",
+                    onOpen = { section = "general-prophet" },
+                )
+                SectionRow(
+                    icon = NoorIcons.Moon,
+                    title = "كتم أصوات الهاتف",
+                    summary = "",
+                    onOpen = { section = "mute" },
+                )
+            }
+        }
+        // صفحة عام الفرعية ١ — مفتاح إشعار الوقت المتبقي وحده
+        "general-quick-notification" -> SectionPage(
+            title = "إشعار الوقت المتبقي",
+            onBack = { section = "general" },
+        ) {
+            SectionCard {
+                QuickNotificationSection(
                     quickNotification = settings.quickNotification,
-                    quickTile = settings.quickTile,
                     onSetQuickNotification = onSetQuickNotification,
+                )
+            }
+        }
+        // صفحة عام الفرعية ٢ — مفتاح البلاطة وحده
+        "general-quick-tile" -> SectionPage(
+            title = "بلاطة الإعدادات السريعة",
+            onBack = { section = "general" },
+        ) {
+            SectionCard {
+                QuickTileSection(
+                    quickTile = settings.quickTile,
                     onSetQuickTile = onSetQuickTile,
                 )
+            }
+        }
+        // **صفحة عام الفرعية ٣ — تذكير الصلاة على النبي ﷺ بلا أي شرحٍ
+        // وبلا اسم «صلي على محمد»** (بلاغ المالك v1.91: «شيل الشروحات
+        // الموجوده في قسم التذكير بالصلاه على النبي و اسم التكير صلي
+        // على محمد») — المفتاح والفاصل وحدهما والضغطة تعزّم الصوت
+        // فوراً (عقد v1.87 باقٍ)
+        "general-prophet" -> SectionPage(
+            title = "تذكير الصلاة على النبي",
+            onBack = { section = "general" },
+        ) {
+            SectionCard {
+                ProphetSection()
             }
         }
         // alpha34: مذهب العصر داخل صفحة طريقة الحساب بأمر المالك —
@@ -376,7 +434,7 @@ private fun SettingsHome(
         SectionRow(
             icon = androidx.compose.material.icons.Icons.Filled.Settings,
             title = "عام",
-            summary = "إشعار التشغيل السريع وضباط التطبيق العامة",
+            summary = "الإشعار السريع والبلاطة وتذكير الصلاة على النبي وكتم أصوات الهاتف",
             onOpen = { onOpen("general") },
         )
         SectionRow(
@@ -396,12 +454,6 @@ private fun SettingsHome(
             title = "التنبيه قبل أو بعد الأذان",
             summary = "تنبيهٌ بصوتٍ لكل صلاةٍ قبل أذانها أو بعده",
             onOpen = { onOpen("reminder") },
-        )
-        SectionRow(
-            icon = NoorIcons.Moon,
-            title = "كتم أصوات الهاتف",
-            summary = "كتمٌ تامٌّ وقت الصلاة — وبعد الأذان الأول في الجمعة حتى ٣ ساعات",
-            onOpen = { onOpen("mute") },
         )
         SectionRow(
             icon = NoorIcons.QuranVoice,
@@ -962,20 +1014,55 @@ private fun DropdownRow(
     }
 }
 
-/** قسم عام — أيقونة التشغيل السريع في شريط الإشعارات وضباط التطبيق العامة */
+/**
+ * **أقسام صفحة عام — كلٌّ في صفحةٍ مستقلة** (v1.91 بلاغ المالك: «انقل
+ * قسم كتم اصوات الهاتف الى قسم عام و اجعل كل قسم في قسم عام يفتح
+ * صفحه خاصه بكل قسم») — ثلاثة أقسامٍ بلا شروحاتٍ: إشعار الوقت
+ * المتبقي وبلاطة الإعدادات السريعة وتذكير الصلاة على النبي ﷺ
+ * (شروحاته واسم «صلي على محمد» أزيلت بأمر المالك)، والقسم الرابع
+ * «كتم أصوات الهاتف» يفتح صفحته القديمة نفسها من صفحة عام.
+ */
+
+/** مفتاح إشعار الوقت المتبقي — وحده في صفحته (v1.91) */
 @Composable
-private fun GeneralSection(
+private fun QuickNotificationSection(
     quickNotification: Boolean,
-    quickTile: Boolean,
     onSetQuickNotification: (Boolean) -> Unit,
+) {
+    QuickToggleRow(
+        title = "إشعار الوقت المتبقي",
+        summary = "",
+        checked = quickNotification,
+        onChange = onSetQuickNotification,
+    )
+}
+
+/** مفتاح بلاطة الإعدادات السريعة — وحده في صفحته (v1.91) */
+@Composable
+private fun QuickTileSection(
+    quickTile: Boolean,
     onSetQuickTile: (Boolean) -> Unit,
 ) {
+    QuickToggleRow(
+        title = "بلاطة الإعدادات السريعة",
+        summary = "",
+        checked = quickTile,
+        onChange = onSetQuickTile,
+    )
+}
+
+/**
+ * تذكير الصلاة على النبي ﷺ — المفتاح والفاصل وحدهما (v1.91 بلا
+ * شروحاتٍ وبلا اسم «صلي على محمد»): الحالة من مخزن الإعدادات
+ * مباشرةً والحفظ يعيد الجدولة فوراً، والتفعيل يعزّم صوتاً فورياً
+ * كي يتأكد المالك أن الميزة حيّة على جهازه (عقد v1.87 باقٍ).
+ */
+@Composable
+private fun ProphetSection() {
     val scheme = MaterialTheme.colorScheme
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val repo = remember { com.sawan4art.noor.data.SettingsRepository(context) }
-    // حالة تذكير النبي من مخزن الإعدادات مباشرةً — ومحرِّرُه هنا كي لا
-    // يُثقِل تعديلُه سلسلةَ الواجهة بالبارامترات
     var prophetEnabled by remember { mutableStateOf(false) }
     var prophetMinutes by remember { androidx.compose.runtime.mutableIntStateOf(60) }
     var prophetUnitHours by remember { mutableStateOf(true) }
@@ -1013,28 +1100,9 @@ private fun GeneralSection(
     }
 
     Column {
-        SettingLabel("التشغيل السريع")
-        // مفتاحان مستقلان تماماً (v1.82 بلاغ المالك: «اقدر افعل ميزه
-        // واحده بين الاثنين او كلاهما مع بعض»)
         QuickToggleRow(
-            title = "إشعار الوقت المتبقي",
-            summary = "إشعارٌ دائمٌ هادئٌ في شريط الإشعارات يعرض العدّاد حتى أذان الصلاة القادمة — ضغطته تفتح التطبيق فوراً",
-            checked = quickNotification,
-            onChange = onSetQuickNotification,
-        )
-        Spacer(Modifier.height(10.dp))
-        QuickToggleRow(
-            title = "بلاطة الإعدادات السريعة",
-            summary = "بلاطةٌ في شريط الإشعارات بعد السحب تعرض وقت الصلاة القادمة لحظة سحبها — ضغطتها تفتح التطبيق فوراً",
-            checked = quickTile,
-            onChange = onSetQuickTile,
-        )
-
-        Spacer(Modifier.height(22.dp))
-        SettingLabel("تذكير الصلاة على النبي ﷺ")
-        QuickToggleRow(
-            title = "تفعيل تذكير الصلاة على النبي",
-            summary = "يُصدَر صوت «اللهم صلِّ وسلِّم على سيدنا محمد» كل فاصلٍ زمنيٍّ تحدده ولو التطبيق مغلق",
+            title = "تفعيل التذكير",
+            summary = "",
             checked = prophetEnabled,
             onChange = { on -> saveProphet(on, prophetText, prophetUnitHours) },
         )
@@ -1082,12 +1150,6 @@ private fun GeneralSection(
                     color = scheme.onSurface,
                 )
             }
-            Text(
-                text = "مثال: كل ساعة — اكتب العدد واختر الوحدة فيُطبَّق فوراً على المنبه القادم",
-                style = MaterialTheme.typography.labelSmall,
-                color = scheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 6.dp),
-            )
         }
     }
 }
@@ -1116,11 +1178,13 @@ private fun QuickToggleRow(
                 fontWeight = FontWeight.Bold,
                 color = scheme.onSurface,
             )
-            Text(
-                text = summary,
-                style = MaterialTheme.typography.labelSmall,
-                color = scheme.onSurfaceVariant,
-            )
+            if (summary.isNotBlank()) {
+                Text(
+                    text = summary,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
         }
         Spacer(Modifier.width(10.dp))
         Switch(

@@ -156,7 +156,8 @@ fun ThemeDialOverlay(
     // السهم يشير جهة السحب اللازمة للتبديل: المظلم يميناً (نحو الفاتح)
     // والفاتح يساراً (نحو المظلم) — داخلياً LTR بإحداثيات فيزيائية.
     val textMeasurer = rememberTextMeasurer()
-    val swipeLabel = "اسحب للتبديل"
+    // v1.91 (بلاغ المالك: «تعدل جمله اسحب للتبديل … الى اسحب او اضغط»)
+    val swipeLabel = "اسحب او اضغط"
     val swipeToRight = committedDark // المظلم → اسحب يميناً للتبديل للفاتح
     val labelAlpha by animateFloatAsState(
         targetValue = if (dial.dragging) 0f else 1f,

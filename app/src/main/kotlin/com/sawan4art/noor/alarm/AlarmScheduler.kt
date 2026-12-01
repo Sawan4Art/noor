@@ -47,8 +47,17 @@ object AlarmScheduler {
         cancelAll(context, am)
 
         val repo = SettingsRepository(context)
-        val prefs = kotlinx.coroutines.runBlocking { repo.adhanPrefsOnce() } ?: return
         val settings = kotlinx.coroutines.runBlocking { repo.settingsOnce() }
+
+        // **v1.91 — إصلاح الجذر لعطل «التذكير لا يعمل في الخالتين»**: كانت
+        // الجدولة تعود مبكراً هنا فتذكير النبي — الذي كان يُجدول أسفل
+        // هذا السطر — لا يُجدول أبداً ما دام الأذان مطفأً أو التفضيل
+        // غائباً، بينما cancelAll فوقه كان يقتل منبهه المحفوظ في كل
+        // فتحٍ للتطبيق — فصار التذكير يجدَّد هنا قبل أي رجوعٍ مبكرٍ
+        // وباستقلالٍ تامٍّ عن إعدادات الأذان
+        runCatching { scheduleProphetReminder(context, am, settings) }
+
+        val prefs = kotlinx.coroutines.runBlocking { repo.adhanPrefsOnce() } ?: return
 
         if (!prefs.enabled) return
 
@@ -134,10 +143,7 @@ object AlarmScheduler {
         // الأذان بثانيةٍ واحدةٍ بالضبط، وباسم الصلاة القادمة نفسها
         scheduleComing(context, am, events)
 
-        // v1.86 — تذكير الصلاة على النبي ﷺ: صوتٌ كل فاصلٍ زمنيٍّ يحدده
-        // المستخدم ولو التطبيق مغلق — يعاد جدولته مع كل reschedule
-        // (فتح التطبيق وتغيير الإعدادات والتجديد اليومي والإقلاع)
-        scheduleProphetReminder(context, am, settings)
+        // تذكير النبي جُدِّل أعلاه قبل الرجوع المبكر (v1.91)
 
         // التجديد اليومي قرب منتصف الليل: يعيد بناء الأحداث لل أيام القادمة
         var refresh = now.toLocalDate().plusDays(1).atTime(0, 7).atZone(zone)

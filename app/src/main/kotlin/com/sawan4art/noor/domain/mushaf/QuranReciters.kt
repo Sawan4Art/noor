@@ -262,8 +262,42 @@ object QuranReciters {
      * سقف الجيجابايت الواحد لكل مستودع).
      */
     fun pagesAyahUrl(reciter: Reciter, sura: Int, ayah: Int): String? = when (reciter.id) {
+        // البنا — فرع ayah-banna منشورٌ على Pages مستودع noor-audio
         "al_banna" -> "https://sawan4art.github.io/noor-audio/" +
             "${reciter.folder}/${QuranAudioMath.ayahFileName(sura, ayah)}"
+        // **v1.91 — الأصوات الأربعة كلها على نطاق github.io المضمون الوصول
+        // على شبكة المالك**: الفحص الحي أثبت أن كل الطرق السابقة حيةٌ من
+        // الشبكة الحرة (jsDelivr الأربع وraw وgithack وeveryayah وفرع
+        // الاستضافة كله مكتملٌ بالبايتات) والعطل الوحيد أن شبكة المالك
+        // تحجبها جميعاً ولا يمرّ له إلا النطاق المضبوط الذي ينزل منه
+        // التحديث في كل إصدار — فاستُضيف كل قارئٍ من الثلاثة الكبار في
+        // مستودع Pages مستقلٍّ (noor-audio-dossary وnoor-audio-qatami
+        // وnoor-audio-tablawi) على النطاق المضمون نفسه، فيصير للآية
+        // **أول طريقٍ مضبوطٍ على شبكته** قبل كل الطرق الأخرى
+        // **التوجيه بالحدّ** — كل قارئٍ فوق سقف Pages الواحد مقسومٌ على
+        // مستودعين (الحدّ أكبر بادئةٍ ≤٧٥٠م.ب بأحجام السور الفعلية:
+        // الدوسري سورة ١٧ والقاطمي ٢٧ والطبلاوي ١٤)
+        "dossary" -> if (sura <= 17) {
+            "https://sawan4art.github.io/noor-audio-dossary-1/" +
+                "${reciter.folder}/${QuranAudioMath.ayahFileName(sura, ayah)}"
+        } else {
+            "https://sawan4art.github.io/noor-audio-dossary-2/" +
+                "${reciter.folder}/${QuranAudioMath.ayahFileName(sura, ayah)}"
+        }
+        "qatami" -> if (sura <= 27) {
+            "https://sawan4art.github.io/noor-audio-qatami-1/" +
+                "${reciter.folder}/${QuranAudioMath.ayahFileName(sura, ayah)}"
+        } else {
+            "https://sawan4art.github.io/noor-audio-qatami-2/" +
+                "${reciter.folder}/${QuranAudioMath.ayahFileName(sura, ayah)}"
+        }
+        "tablaway" -> if (sura <= 14) {
+            "https://sawan4art.github.io/noor-audio-tablawi-1/" +
+                "${reciter.folder}/${QuranAudioMath.ayahFileName(sura, ayah)}"
+        } else {
+            "https://sawan4art.github.io/noor-audio-tablawi-2/" +
+                "${reciter.folder}/${QuranAudioMath.ayahFileName(sura, ayah)}"
+        }
         else -> null
     }
 
