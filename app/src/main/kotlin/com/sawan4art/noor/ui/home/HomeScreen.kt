@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -197,16 +198,6 @@ fun HomeScreen(
         // alpha24: يتبدل مع كل قلبٍ للثيم كذلك
         ReminderBadge(isDark = isDark)
         Spacer(Modifier.height(8.dp))
-        if (rawatibFor != null) {
-            RawatibPopup(
-                key = rawatibFor!!,
-                anchor = rawatibAnchors[rawatibFor!!] ?: Rect.Zero,
-                onDismiss = { rawatibFor = null },
-            )
-        }
-        // التقويمان — الهجري والميلادي بالأعياد والعطل الرسمية (v1.93)
-        if (calHijri) CalendarOverlay(hijri = true, onDismiss = { calHijri = false })
-        if (calGreg) CalendarOverlay(hijri = false, onDismiss = { calGreg = false })
         PrayerTimesGrid(
             times = times, activeKey = next.key, today = today,
             anchors = rawatibAnchors,
@@ -234,6 +225,22 @@ fun HomeScreen(
         )
         Spacer(Modifier.height(104.dp)) // مساحة شريط التنقل الزجاجي العائم (alpha45: مرفوعٌ وأكبر)
     }
+
+    // **v1.94 — بلاغ المالك: «الشاشه المنبثقه متفتحش صفحه لا انا
+    // عايزها منبثقه داخل الرئيسيه نفسها»** — المنبثق والتقويمان كانا
+    // أبناء العمود فيسرقان باقي العمود وتبدوان صفحةً تدفع المواقيت؛
+    // الآن يُرسمان فوق كل شيءٍ من جذر الرئيسية (كالخطبة تماماً)
+    // والمنبثق الصغير يلتصق ببطاقة الصلاة التي وُلدت منها
+    if (rawatibFor != null) {
+        RawatibPopup(
+            key = rawatibFor!!,
+            anchor = rawatibAnchors[rawatibFor!!] ?: Rect.Zero,
+            onDismiss = { rawatibFor = null },
+        )
+    }
+    // التقويمان — الهجري والميلادي بالأعياد والعطل الرسمية
+    if (calHijri) CalendarOverlay(hijri = true, onDismiss = { calHijri = false })
+    if (calGreg) CalendarOverlay(hijri = false, onDismiss = { calGreg = false })
 
     // لوحة خطبة الجمعة — تنبثق فوق الرئيسية من زر يوم الجمعة
     if (khutbahOpen) {
@@ -856,11 +863,17 @@ private fun PrayerTimesGrid(
     onInfo: (PrayerTimeKey) -> Unit,
     anchors: MutableMap<PrayerTimeKey, Rect>,
 ) {
-    // v1.89 — بطاقات المواقيت مضغوطة (بطاقات أصغر وخطٌ أصغر) والفارق
-    // من ارتفاعها يذهب للهيدر المربع فوقها فيمتد لنصف الشاشة تقريباً
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    // **v1.94 — بلاغ المالك: «ايقونات اوقات الصلاه مش نفس الحجم و
+    // مش مرتبين و واخدين جنب واحد المفروض يكونو مرتبين و بنفس الحجم
+    // و موزعين بطريقه كويسه زي الاول»** — كل بطاقةٍ خانةٌ متساويةٌ
+    // (عرض الثلث بارتفاعٍ واحدٍ ثابتٍ للجميع) والصف بعرض الشاشة كاملاً
+    // والفواصل متساوية فلا تلتصق بطاقةٌ بأخريها ولا تختلف عنها
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         PrayerTimeKey.entries.toList().chunked(3).forEach { rowKeys ->
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
                 rowKeys.forEach { key ->
                     PrayerCard(
                         // يوم الجمعة: صلاة الظهر تُسمّى الجمعة (توجيه المالك alpha30)
@@ -870,6 +883,7 @@ private fun PrayerTimesGrid(
                         onInfo = { onInfo(key) },
                         modifier = Modifier
                             .weight(1f)
+                            .heightIn(min = 72.dp)
                             .onGloballyPositioned { anchors[key] = it.boundsInRoot() },
                     )
                 }
@@ -897,9 +911,13 @@ private fun PrayerCard(
             androidx.compose.foundation.BorderStroke(1.dp, scheme.outline.copy(alpha = 0.35f))
         },
     ) {
+        // v1.94 — البطاقة تملأ خانتها المتساوية والمحتوى موسَّطٌ رأسياً
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(vertical = 6.dp, horizontal = 6.dp),
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(vertical = 6.dp, horizontal = 4.dp),
         ) {
             Text(
                 text = name,
