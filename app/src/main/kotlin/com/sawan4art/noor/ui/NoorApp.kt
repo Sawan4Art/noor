@@ -416,7 +416,7 @@ private fun NoorRoot(
             onFinish = {
                 viewModel.setOnboardingDone(true)
                 viewModel.setWhatsNewSeen(
-                    com.sawan4art.noor.ui.onboarding.WhatsNew.VERSION_CODE,
+                    com.sawan4art.noor.BuildConfig.VERSION_CODE,
                 )
             },
         )
@@ -427,12 +427,12 @@ private fun NoorRoot(
     // ثبّت أولاً رآها داخل الترحيب فلا يتكرر
     if (onboardingDone == true &&
         uiState.settings.whatsNewSeen <
-        com.sawan4art.noor.ui.onboarding.WhatsNew.VERSION_CODE
+        com.sawan4art.noor.BuildConfig.VERSION_CODE
     ) {
         com.sawan4art.noor.ui.onboarding.WhatsNewDialog(
             onDismiss = {
                 viewModel.setWhatsNewSeen(
-                    com.sawan4art.noor.ui.onboarding.WhatsNew.VERSION_CODE,
+                    com.sawan4art.noor.BuildConfig.VERSION_CODE,
                 )
             },
         )

@@ -33,6 +33,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.sawan4art.noor.util.Hijri
@@ -201,7 +203,8 @@ fun CalendarOverlay(hijri: Boolean, onDismiss: () -> Unit) {
                             val d = day++
                             Box(
                                 contentAlignment = Alignment.Center,
-                                modifier = Modifier.weight(1f).height(34.dp),
+                                // v1.96 — ارتفاع البطاقة يستوعب وسم الاسم/التاريخ
+                                modifier = Modifier.weight(1f).height(46.dp),
                             ) {
                                 if (d in 1..daysInMonth) {
                                     val cellDate: LocalDate = if (hijri) {
@@ -211,6 +214,29 @@ fun CalendarOverlay(hijri: Boolean, onDismiss: () -> Unit) {
                                     }
                                     val isToday = cellDate == today
                                     val holiday = holidays.firstOrNull { it.first == d }
+                                    // **v1.96 — بلاغ المالك: «انا عايز التقويم
+                                    // الميلادي يكون بيعرض ايام رمضان و كل ايام
+                                    // العطل داخل بطاقه اليوم نفسها و كذالك
+                                    // التاريخ الهجري داخل بطاقه اليوم يتم عرض
+                                    // التاريخ الموافق له في التاريخ الميلادي»**
+                                    // — وسمٌ صغيرٌ داخل بطاقة اليوم: اسم العطل
+                                    // أو يوم رمضان بالهجري في الميلادي، واليوم
+                                    // الميلادي الموافق تحت كل يومٍ في الهجري
+                                    val ramadanDay: Int? = if (!hijri) {
+                                        val hd = HijrahDate.from(cellDate)
+                                        if (hd.get(ChronoField.MONTH_OF_YEAR) == 9) {
+                                            hd.get(ChronoField.DAY_OF_MONTH)
+                                        } else {
+                                            null
+                                        }
+                                    } else {
+                                        null
+                                    }
+                                    val gregLabel: String? = if (hijri) {
+                                        Hijri.arabicDigits(cellDate.dayOfMonth.toString())
+                                    } else {
+                                        null
+                                    }
                                     if (isToday) {
                                         Box(
                                             Modifier
@@ -233,11 +259,34 @@ fun CalendarOverlay(hijri: Boolean, onDismiss: () -> Unit) {
                                                 else -> scheme.onSurface
                                             },
                                         )
-                                        if (holiday != null) {
-                                            Box(
-                                                Modifier
-                                                    .size(4.dp)
-                                                    .background(scheme.tertiary, CircleShape),
+                                        // الوسم الصغير داخل البطاقة — العطل أولاً
+                                        // ثم أيام رمضان ثم الميلادي الموافق في الهجري
+                                        val smallLabel: String? = when {
+                                            holiday != null -> HolidayShort[holiday.second] ?: holiday.second
+                                            ramadanDay != null ->
+                                                "رمضان " + Hijri.arabicDigits(ramadanDay.toString())
+                                            else -> gregLabel
+                                        }
+                                        if (smallLabel != null) {
+                                            Text(
+                                                text = smallLabel,
+                                                style = MaterialTheme.typography.bodySmall.copy(
+                                                    fontSize = 7.sp,
+                                                    lineHeight = 8.sp,
+                                                ),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                fontWeight = if (holiday != null) {
+                                                    FontWeight.Bold
+                                                } else {
+                                                    FontWeight.Normal
+                                                },
+                                                color = when {
+                                                    holiday != null -> scheme.tertiary
+                                                    ramadanDay != null -> scheme.primary
+                                                    else -> scheme.onSurfaceVariant
+                                                },
+                                                modifier = Modifier.padding(horizontal = 1.dp),
                                             )
                                         }
                                     }
@@ -279,6 +328,23 @@ fun CalendarOverlay(hijri: Boolean, onDismiss: () -> Unit) {
         }
     }
 }
+
+/** أسماء العطل المختصرة لوسم بطاقة اليوم — تكتمل في القائمة تحت الشبكة */
+private val HolidayShort = mapOf(
+    "رأس السنة الميلادية" to "رأس السنة",
+    "عيد الميلاد الشرقي" to "الميلاد الشرقي",
+    "عيد الشرطة" to "الشرطة",
+    "عيد القيامة" to "القيامة",
+    "شم النسيم" to "شم النسيم",
+    "تحرير سيناء" to "تحرير سيناء",
+    "عيد العمال" to "العمال",
+    "عيد الثورة" to "الثورة",
+    "عيد القوات المسلحة" to "القوات المسلحة",
+    "رأس السنة الهجرية" to "رأس السنة هـ",
+    "المولد النبوي" to "المولد النبوي",
+    "عيد الفطر" to "الفطر",
+    "عيد الأضحى" to "الأضحى",
+)
 
 /** عمود اليوم في شبكة الأسبوع السبتيّ */
 private fun colOf(dow: DayOfWeek): Int = when (dow) {

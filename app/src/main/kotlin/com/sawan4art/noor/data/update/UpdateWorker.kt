@@ -11,8 +11,12 @@ import androidx.work.WorkerParameters
 import java.util.concurrent.TimeUnit
 
 /**
- * فاحص الخلفية الدوري — كل 12 ساعة مع اتصال شبكة، يكتشف النسخ الجديدة
- * ويُظهر الإشعار حتى والتطبيق مغلق (طلب المالك: إشعار مع كل تحديث).
+ * فاحص الخلفية الدوري — **v1.96 بلاغ المالك: «بالنسبه للتحديث التلقائي
+ * لا يتم الا اءا فتحت التطبيق انا عايز التحديث يتم حتى مع اغلاق التطبيق»**
+ * — كان كل ١٢ ساعةً بسياسة KEEP فالجدولةُ القديمة لا تتحدّث أبداً وكانت
+ * الدورة نادراً ما تلتقط النسخ؛ صار الفحص كل ساعتين بسياسة UPDATE فتتحدّث
+ * الجدولة مع كل إصدار، فيكتشف النسخة ويشعَر بها وينزّلها صامتاً لمن فعل
+ * التنزيل التلقائي حتى والتطبيق مغلق تماماً.
  */
 class UpdateWorker(
     context: Context,
@@ -20,6 +24,8 @@ class UpdateWorker(
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result = try {
+        // دفاعٌ إن نُادي العامل قبل مرور التطبيق على init في إقلاع العملية
+        UpdateManager.init(applicationContext)
         UpdateManager.backgroundCheck()
         Result.success()
     } catch (_: Exception) {
@@ -29,7 +35,7 @@ class UpdateWorker(
 
     companion object {
         private const val WORK_NAME = "noor_update_check"
-        private const val PERIOD_HOURS = 12L
+        private const val PERIOD_HOURS = 2L
 
         fun schedule(context: Context) {
             val request = PeriodicWorkRequestBuilder<UpdateWorker>(PERIOD_HOURS, TimeUnit.HOURS)
@@ -41,7 +47,9 @@ class UpdateWorker(
                 .build()
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 WORK_NAME,
-                ExistingPeriodicWorkPolicy.KEEP,
+                // UPDATE لا KEEP: القيمةُ الجديدة للدورة تُطبَّق مع كل
+                // إصدارٍ بدل البقاء على جدولة v1.89 القديمة للأبد
+                ExistingPeriodicWorkPolicy.UPDATE,
                 request,
             )
         }

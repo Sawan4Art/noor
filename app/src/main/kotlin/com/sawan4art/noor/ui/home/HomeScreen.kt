@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -594,7 +595,10 @@ private fun HeroLocationRow(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.align(Alignment.CenterStart),
+            // v1.96 — بلاغ المالك: «ايقونه الموقع عايزها على شمال اسم
+            // الموقع و ليست على اليمين» — CenterStart في RTL = يمين الشاشة
+            // فيلتزم الحد باليسار
+            modifier = Modifier.align(Alignment.CenterEnd),
         ) {
             if (locating) {
                 CircularProgressIndicator(
@@ -630,7 +634,15 @@ private fun HeroChip(text: String, onClick: () -> Unit, modifier: Modifier = Mod
         color = Color.White.copy(alpha = 0.10f),
         contentColor = Color.White,
         shape = RoundedCornerShape(50),
-        modifier = modifier,
+        // v1.96 — بلاغ المالك: «مشكله في شكل اطار التاريخ الهجري حيث انه
+        // انحف من اطار التاريخ الميلادي انا عايز الاثنين منسقين و بنفس
+        // الحجم» — الشريحتان من الدالة نفسها بإطارٍ صريحٍ واحدٍ (حدّ ١dp
+        // بارتفاعٍ أدنى ثابتٍ للاثنتين) فلا يختلف شكلهما أبداً
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            Color.White.copy(alpha = 0.30f),
+        ),
+        modifier = modifier.heightIn(min = 30.dp),
     ) {
         Text(
             text = text,
@@ -906,6 +918,14 @@ private fun PrayerCard(
         } else {
             androidx.compose.foundation.BorderStroke(1.dp, scheme.outline.copy(alpha = 0.35f))
         },
+        // **v1.96 — السبب الجذري لبلاغ المالك: «بطاقات المواقيت عامل ازاي
+        // مش متوزعه بشكل صحيح حيث انهم متراكمين في جهه واحده على يمين
+        // الشاشه و ايضا البطاقات ليست موحوده في الحجم»** — كان الـmodifier
+        // (الذي يحمل weight(1f) ومرساة المنبثق) يُستقبل ولا يُمرَّر إلى
+        // Surface فتلتفّ كل بطاقةٍ على محتواها تتراكم عند بداية الصف
+        // (اليمين في RTL) بأحجامٍ متفاوتة منذ v1.92 — بتمريره تعود
+        // الخانات الثلاث متساويةً بكامل عرض الشاشة كما في ١٫٩٠ تماماً
+        modifier = modifier,
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,

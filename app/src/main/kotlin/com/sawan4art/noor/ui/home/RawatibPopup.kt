@@ -30,7 +30,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -41,6 +43,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -80,6 +84,11 @@ fun RawatibPopup(
         PrayerMath.displayName(key, LocalDate.now(ZoneId.systemDefault()))
     }
     val density = LocalDensity.current
+    // **v1.96 — بلاغ المالك: «بتظهر اعلى يمين الشاشه»** — مرساة البطاقة
+    // إحداثياتُها في فضاء جذر النافذة والطبقةُ العائمة قد تكون منزاحةً
+    // عنه بأجدادها؛ يُقاس مبدأ الطبقة نفسه ويُطرح فتكون الحسبة كلها في
+    // الفضاء المحلي للطبقة فتولد المنبثقة من بطاقتها بالضبط
+    var overlayOrigin by remember { mutableStateOf(Offset.Zero) }
 
     // الانبثاق من البطاقة — ينمو من نقطة الملامسة بزهوٍّ ربيعيٍّ
     val grow = remember(key) { Animatable(0f) }
@@ -103,13 +112,19 @@ fun RawatibPopup(
     val screenHPx = with(density) { cfg.screenHeightDp.dp.toPx() }
     val pad = with(density) { 10.dp.toPx() }
     val gap = with(density) { 8.dp.toPx() }
-    val ax = if (anchor.width > 0f) anchor.center.x else screenWPx / 2f
-    val x = (ax - popupWPx / 2f).coerceIn(pad, (screenWPx - popupWPx - pad).coerceAtLeast(pad))
-    val above = anchor.top > popupHPx + gap * 2f && anchor.top > 0f
-    val y = if (above) {
-        anchor.top - popupHPx - gap
+    val ax = if (anchor.width > 0f) {
+        anchor.center.x - overlayOrigin.x
     } else {
-        val below = anchor.bottom + gap
+        screenWPx / 2f
+    }
+    val x = (ax - popupWPx / 2f).coerceIn(pad, (screenWPx - popupWPx - pad).coerceAtLeast(pad))
+    val anchorTop = anchor.top - overlayOrigin.y
+    val anchorBottom = anchor.bottom - overlayOrigin.y
+    val above = anchor.top > 0f && anchorTop > popupHPx + gap * 2f
+    val y = if (above) {
+        anchorTop - popupHPx - gap
+    } else {
+        val below = anchorBottom + gap
         (if (below + popupHPx > screenHPx - pad) screenHPx - popupHPx - pad else below)
             .coerceAtLeast(pad)
     }
@@ -120,6 +135,7 @@ fun RawatibPopup(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .onGloballyPositioned { overlayOrigin = it.positionInRoot() }
             .background(Color.Black.copy(alpha = 0.16f))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },

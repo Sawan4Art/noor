@@ -1687,6 +1687,24 @@ private fun UpdatesSection(
             }
         }
     }
+    // **v1.96 — بلاغ المالك: «لو حصل و نزل تحديث اثناء تصفح التطبيق
+    // يظهر شريط التحميل في قسم التحديثات»** — الشريط عالميٌّ متى كان
+    // تنزيلٌ يعمل الآن (يدويٌّ من الصفحة أو تلقائيٌّ أو من فاحص الخلفية
+    // حتى والتطبيق كان مغلقاً) بلا شرطٍ بحالة الفحص
+    if (downloadState is DownloadState.Running) {
+        Spacer(Modifier.height(10.dp))
+        LinearProgressIndicator(
+            progress = { downloadState.percent / 100f },
+            modifier = Modifier.fillMaxWidth(),
+            color = scheme.primary,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = "جارٍ تنزيل التحديث… ${downloadState.percent}٪",
+            style = MaterialTheme.typography.bodySmall,
+            color = scheme.secondary,
+        )
+    }
     // alpha48: زر «تحديث الآن» في الصفحة نفسها — التنزيل من داخل التطبيق
     // بشريط تقدم ثم فتح مثبّت النظام، من هنا دائماً حتى بعد استبعاد
     // حوار «ما الجديد» بـ«لاحقاً»
@@ -1694,19 +1712,8 @@ private fun UpdatesSection(
         is UpdateUiState.Available -> {
             Spacer(Modifier.height(10.dp))
             when (downloadState) {
-                is DownloadState.Running -> {
-                    LinearProgressIndicator(
-                        progress = { downloadState.percent / 100f },
-                        modifier = Modifier.fillMaxWidth(),
-                        color = scheme.primary,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = "جارٍ تنزيل التحديث… ${downloadState.percent}٪",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = scheme.secondary,
-                    )
-                }
+                // v1.96 — شريط التنزيل صار عالمياً قبل الفروع فلا يتكرر هنا
+                is DownloadState.Running -> Unit
                 is DownloadState.Failed -> {
                     Text(
                         text = downloadState.message,
