@@ -133,7 +133,7 @@ fun WidgetSection(widgetId: Int = -1) {
         SettingLabel("أشكال جاهزة — ستة أشكال بضغطة")
         Text(
             text = "وهي نفسها في قائمة ويدجتات الشاشة الرئيسية باسمها " +
-                "ومعاينتها: (اضغط مطولاً على الخلفية ← ويدجتات ← نور المسلم)",
+                "ومعاينتها: (اضغط مطولاً على الخلفية ← ويدجتات ← رفيق النور)",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 8.dp),

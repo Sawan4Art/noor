@@ -300,7 +300,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            resValue("string", "app_name", "نور المسلم")
+            resValue("string", "app_name", "رفيق النور")
             signingConfig = if (signingConfigs.getByName("ci").storeFile != null) {
                 signingConfigs.getByName("ci")
             } else {

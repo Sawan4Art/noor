@@ -126,7 +126,7 @@ fun HadithScreen(viewModel: HadithViewModel = viewModel()) {
             append(" · حديث ")
             append(MisbahaMath.arabicNumber(hadith.numberInBook.toLong()))
             append("\n\n")
-            append("من تطبيق نور المسلم")
+            append("من تطبيق رفيق النور")
         }
         runCatching {
             context.startActivity(
@@ -799,7 +799,7 @@ private fun FullScreenHadithReader(
                                 append(" · حديث ")
                                 append(MisbahaMath.arabicNumber(hadith.numberInBook.toLong()))
                                 append("\n\n")
-                                append("من تطبيق نور المسلم")
+                                append("من تطبيق رفيق النور")
                             }
                             runCatching {
                                 context.startActivity(

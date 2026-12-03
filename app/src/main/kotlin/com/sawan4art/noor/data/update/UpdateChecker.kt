@@ -135,7 +135,7 @@ object UpdateChecker {
         UpdateInfo(
             tag = tag,
             versionName = version,
-            title = "نور المسلم $version",
+            title = "رفيق النور $version",
             body = "",
             apkName = obj.optString("apk", "noor-almuslim-$tag.apk"),
             apkUrl = "https://github.com/Sawan4Art/noor/releases/download/$tag/" +

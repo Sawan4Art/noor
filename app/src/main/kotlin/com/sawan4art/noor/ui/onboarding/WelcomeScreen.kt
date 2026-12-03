@@ -70,7 +70,7 @@ private data class WelcomePage(
 private fun pages(): List<WelcomePage> = listOf(
     WelcomePage(
         icon = NoorIcons.Mosque,
-        title = "أهلاً بك في نور المسلم",
+        title = "أهلاً بك في رفيق النور",
         subtitle = "رفيقك اليومي في الصلاة والقرآن والذكر — كل شيء في تطبيق واحد وبدون إنترنت في أكثره.",
         points = listOf(
             "مواقيت صحيحة بمدينتك بدقة الثانية",
@@ -230,7 +230,7 @@ fun WelcomeScreen(onFinish: () -> Unit) {
                         runCatching {
                             val intent = Intent(Intent.ACTION_SENDTO).apply {
                                 data = Uri.parse("mailto:yousefsawan940@gmail.com")
-                                putExtra(Intent.EXTRA_SUBJECT, "شكاوى ومقترحات — نور المسلم")
+                                putExtra(Intent.EXTRA_SUBJECT, "شكاوى ومقترحات — رفيق النور")
                             }
                             context.startActivity(
                                 Intent.createChooser(intent, "شكاوى ومقترحات")

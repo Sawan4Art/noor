@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- ويدجت نور المسلم الواحدة 4×2 قابلة للتمديد عموداً وعرضاً -->
+<!-- ويدجت رفيق النور الواحدة 4×2 قابلة للتمديد عموداً وعرضاً -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:minWidth="250dp"
     android:minHeight="180dp"

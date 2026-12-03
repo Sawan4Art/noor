@@ -64,7 +64,7 @@
             android:exported="false" />
 
         <!--
-          ويدجت نور المسلم — الشكل الافتراضي والأشكال الستة الجاهزة
+          ويدجت رفيق النور — الشكل الافتراضي والأشكال الستة الجاهزة
           (بلاغ المالك 2026-11-11: «عايز ٦ اشكال للويدجت تكون جاهزة
           للمستخدم ممكن يختار منهم و يكون اشكالهم ظاهره في قائمه
           التطبيقات المصغرة في الهاتف علشان المستخدم يقدر يفرق بينهم»):
@@ -203,7 +203,7 @@
         <service
             android:name=".util.QuickLaunchTileService"
             android:icon="@drawable/ic_stat_update"
-            android:label="نور المسلم"
+            android:label="رفيق النور"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
             android:exported="true">
             <intent-filter>

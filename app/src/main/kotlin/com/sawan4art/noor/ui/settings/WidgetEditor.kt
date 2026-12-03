@@ -448,7 +448,7 @@ private fun WidgetElementPreview(
         WidgetCustomization.ELEMENT_HEADER -> Row(verticalAlignment = Alignment.CenterVertically) {
             if (customization.showBrand) {
                 Text(
-                    text = "نور المسلم",
+                    text = "رفيق النور",
                     fontSize = sizeOf(key, 11f).sp,
                     fontWeight = FontWeight.Bold,
                     color = colorOf(key, pal.text),

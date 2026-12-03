@@ -418,7 +418,7 @@ private fun AzkarRow(
                             append("\n\n")
                             append(item.source)
                             append("\n\n")
-                            append("من تطبيق نور المسلم")
+                            append("من تطبيق رفيق النور")
                         }
                         runCatching {
                             context.startActivity(

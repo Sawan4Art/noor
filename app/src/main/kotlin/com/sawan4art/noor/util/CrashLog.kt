@@ -115,7 +115,7 @@ object CrashLog {
     /** نية المشاركة — البريد المعلن في الإعدادات مع الملف المرفق */
     fun shareIntent(context: Context): Intent {
         val text = buildString {
-            append("تقرير عطل من نور المسلم")
+            append("تقرير عطل من رفيق النور")
             append('\n')
             append("النسخة: ")
             append(try {
@@ -131,7 +131,7 @@ object CrashLog {
             Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_EMAIL, arrayOf("sawan4art@gmail.com"))
-                putExtra(Intent.EXTRA_SUBJECT, "تقرير عطل — نور المسلم")
+                putExtra(Intent.EXTRA_SUBJECT, "تقرير عطل — رفيق النور")
                 putExtra(Intent.EXTRA_TEXT, text)
             },
             "إرسال تقرير العطل",

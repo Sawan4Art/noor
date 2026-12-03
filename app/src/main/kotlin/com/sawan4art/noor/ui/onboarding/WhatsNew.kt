@@ -86,7 +86,7 @@ fun WhatsNewDialog(onDismiss: () -> Unit) {
         ) {
             Column(Modifier.padding(22.dp)) {
                 Text(
-                    text = "ما الجديد في نور المسلم",
+                    text = "ما الجديد في رفيق النور",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = scheme.primary,

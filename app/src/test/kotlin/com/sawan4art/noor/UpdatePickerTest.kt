@@ -23,7 +23,7 @@ class UpdatePickerTest {
         body: String = "## ما الجديد\n- تغييرات $tag",
     ) = ReleaseSummary(
         tag = tag,
-        title = "نور المسلم $tag",
+        title = "رفيق النور $tag",
         body = body,
         isPrerelease = prerelease,
         releaseUrl = "https://github.com/Sawan4Art/noor/releases/tag/$tag",
