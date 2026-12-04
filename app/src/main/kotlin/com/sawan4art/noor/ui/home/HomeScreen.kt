@@ -140,8 +140,6 @@ fun HomeScreen(
     // عند الضغط عليها تعرض السنن الرواتب … و تصدر صوت فقاعه ماء عند
     // الضغط عليها» — صلاةُ المنبثق
     var rawatibFor by remember { mutableStateOf<PrayerTimeKey?>(null) }
-    // v1.93 — مرساة كل بطاقةٍ داخل الجذر: المنبثق الصغير يولد منها
-    val rawatibAnchors = remember { mutableStateMapOf<PrayerTimeKey, Rect>() }
     // v1.93 — بلاغ المالك: «خلي ايقونتي التاريخ في الرئيسيه عند الضغط
     // عليهما تعرض التقويم … هجري … ميلادي» بالأعياد والعطل الرسمية
     var calHijri by remember { mutableStateOf(false) }
@@ -200,7 +198,6 @@ fun HomeScreen(
         Spacer(Modifier.height(8.dp))
         PrayerTimesGrid(
             times = times, activeKey = next.key, today = today,
-            anchors = rawatibAnchors,
             onInfo = { key ->
                 // فقاعة الماء لحظة الضغط (v1.92) ثم المنبثق الصغير
                 com.sawan4art.noor.util.BubbleSfx.play(context)
@@ -234,7 +231,6 @@ fun HomeScreen(
     if (rawatibFor != null) {
         RawatibPopup(
             key = rawatibFor!!,
-            anchor = rawatibAnchors[rawatibFor!!] ?: Rect.Zero,
             onDismiss = { rawatibFor = null },
         )
     }
@@ -423,32 +419,21 @@ private fun HeroCard(
                     .weight(1f),
                 contentAlignment = Alignment.Center,
             ) {
-                // v1.79 (بلاغ المالك بلقطتي الشاشة: «حجم dpi في التطبيق بيتغير
-                // مع تغير حجم الشاشه في اعادادت الهاتف او من هاتف الى اخر
-                // حسب حجم الشاشه و ده غلط انا عايزه نفس الحجم في الصوره
-                // الاولى»): جانب الحلقة لم يعد يُشتق من المساحة المتاحة —
-                // بل من **كثافة الشاشة الحقيقية (xdpi)** عبر
-                // CountdownLiquidMath.sideForPhysicalDrop فتظل النقطة
-                // السائلة بنفس الحجم الفيزيائي (١٫٩ بوصة قُطراً) مهما غيّر
-                // المستخدم «حجم الشاشة» من إعدادات النظام أو انتقل لهاتفٍ
-                // آخر — والسقف يسهر على ألا يتجاوز المساحة أو حد alpha45
-                // (٤٥٠dp) في الهواتف الضيقة الاستثنائية.
-                val xdpi = LocalContext.current.resources.displayMetrics.xdpi
-                    .takeIf { it > 0f } ?: with(LocalDensity.current) { 1.dp.toPx() }
+                // v1.98 — بلاغ المالك: «الشكل يكون واحد مهما اختلف حجم
+                // شاشه الهاتف … انا معايا جهاز تاني بجرب عليه و نفس
+                // المشكله ظهرت» — القياس الفيزيائي بالإنش الحقيقي (xdpi)
+                // الذي جاء بـv1.79 كان يجعل نسبة النقطة من الشاشة تختلف
+                // من جهازٍ لآخر: جهازٌ أكثفُ يطلب جانباً أكبر فيصطدم
+                // بارتفاع الهيدر فينكمش الهيدر المربع والنقطة السائلة
+                // معه — على المسرح الموحّد (360dp على كل الأجهزة) النقطة
+                // تملأ الهيدر المربع نفسه في كل مكان: جانبُها أصغر بُعدَي
+                // الصندوق المتاح — القص الرأسي من v1.97 باقٍ (الكانفس
+                // يرسم الدائرة بـminDimension فالخط والدائرة من المساحة
+                // نفسها على كل جهاز) — وسقف v1.88 (٥٢٠dp) وأرضية ١٢٠dp
+                // للشاشات الاستثنائية
                 val side = minOf(
-                    CountdownLiquidMath.sideForPhysicalDrop(xdpi).dp,
                     maxWidth,
-                    // v1.97 (بلاغ المالك بلقطة هاتف آخر: «في بعض الهواتف
-                    // تنسيق و حجم الايقونات في التطبيق لا يظهر بشكل صحيح»)
-                    // — القص الرأسي: الكانفس يرسم الدائرة بـ minDimension
-                    // (الجانب الفعلي الأصغر) بينما خط الأرقام كان يُحسب من
-                    // الجانب المطلوب الأكبر، فإذا ضاقت المساحة الرأسية
-                    // (شاشة ضيقة أو fontScale كبير) صغرت الدائرة المرسومة
-                    // وفاضت الأرقام خارج السائل — الآن الجانب هو الأصغر
-                    // دائماً فالخط والدائرة من المساحة نفسها على كل جهاز
                     maxHeight,
-                    // v1.88 — السقف ٤٥٠←٥٢٠dp بعد توسيع الهيدر لعرض
-                    // الشاشة كاملاً فالنقطة تملأ المستطيل بكامل أبعاده
                     520.dp,
                 ).coerceAtLeast(120.dp)
                 // نسبة التقدم اللحظية — الماضي من الفترة ÷ كاملها بقيمة
@@ -892,14 +877,14 @@ private fun PrayerTimesGrid(
     activeKey: PrayerTimeKey,
     today: LocalDate,
     onInfo: (PrayerTimeKey) -> Unit,
-    anchors: MutableMap<PrayerTimeKey, Rect>,
 ) {
     // v1.89 — بطاقات المواقيت مضغوطة (بطاقات أصغر وخطٌ أصغر) والفارق
     // من ارتفاعها يذهب للهيدر المربع فوقها فيمتد لنصف الشاشة تقريباً
     // v1.95 — **رجعت بالضبط كما كانت في الإصدار ١٫٩٠** بأمر المالك:
     // «لا ده خربت منك خالص رجع ايقونات نواقيت الصلاه تاني زي الاصدار ١.٩٠»
     // — فواصل ٦dp وارتفاعٌ بحسب المحتوى بلا ارتفاعٍ مفروضٍ ولا توسيطٍ
-    // قسري، وتُحتفظ بخُطّاف النقر ومرساة المنبثق (لا أثر لهما على الشكل)
+    // قسري، ويُحتفظ بخُطّاف النقر (لا أثر له على الشكل) — ومرساةُ
+    // المنبثق انتهت مع توسيطه في v1.98
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         PrayerTimeKey.entries.toList().chunked(3).forEach { rowKeys ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -910,9 +895,7 @@ private fun PrayerTimesGrid(
                         time = TimeFormat.prayerTime(times[key]),
                         active = key == activeKey,
                         onInfo = { onInfo(key) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .onGloballyPositioned { anchors[key] = it.boundsInRoot() },
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }

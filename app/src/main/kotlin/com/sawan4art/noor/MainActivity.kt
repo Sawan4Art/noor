@@ -195,13 +195,18 @@ class MainActivity : BaseActivity() {
             -1
         }
         setContent {
-            // ثبات كثافة Compose (v1.87 بلاغ المالك): الكثافة الافتراضية
-            // الثابتة للجهاز لا تتأثر بتغيير «حجم العرض» من إعدادات
-            // النظام — فلا أيقونة تكبر ولا صندوق ينزاح أبداً
+            // ثبات كثافة Compose (v1.87) وارتقاؤها للمسرح الموحّد (v1.98
+            // بلاغ المالك: «بردو مشكله حجم الايقونات في التطبيق في بعض
+            // الاجهزه تكون بشكل اصغر غير عندي على الجهاز») — الكثافة
+            // تُقرأ من موارد النشاط المثبتة في BaseActivity (stageDpi من
+            // أقصر ضلعٍ بالبكسل على أساس عرض تصميمٍ موحّد 360dp) فتطابق
+            // screenWidthDp المحسوبةً بالكثافة نفسها — فأي عنصرٍ يُحسب
+            // نسبةً من عرض الشاشة يقع في موضعه على كل جهاز، وحصة كل dp
+            // واحدةٌ مهما اختلف الجهاز أو إعداد «حجم العرض»
             androidx.compose.runtime.CompositionLocalProvider(
                 androidx.compose.ui.platform.LocalDensity provides
                     androidx.compose.ui.unit.Density(
-                        density = BaseActivity.STABLE_DENSITY,
+                        density = resources.displayMetrics.density,
                         fontScale = BaseActivity.NOOR_FONT_SCALE,
                     ),
             ) {

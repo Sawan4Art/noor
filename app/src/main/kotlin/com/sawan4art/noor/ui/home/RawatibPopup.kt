@@ -36,15 +36,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
@@ -65,15 +62,19 @@ import kotlin.math.sin
  * المنبثق الصغير للسنن الرواتب المؤكدة — v1.93 (بلاغ المالك: «اعملها
  * شاشه منبثقه صغيره تخرج من ايوقنه اوقات الصلاه نفسها و كانها ولدت منها
  * بشكل جميل و شكل مربع و حواف دائريه»): بطاقةٌ صغيرةٌ مربعةٌ بحوافٍ
- * دائرية تنمو من نقطة ملامسة البطاقة التي ضُغطت (زهوٌّ ربيعيٌّ بـ
- * TransformOrigin عند حافة اللقاء)، وفي رأسها نقطةٌ سائلةٌ حيّةٌ
- * بلغة التطبيق نفسها — والضغطةُ خارجها أو زرُ الرجوع يُغلقها إلى
- * الصفحة نفسها ولا يخرج من التطبيق، والمؤكدةُ فقط تُعرض.
+ * دائرية، وفي رأسها نقطةٌ سائلةٌ حيّةٌ بلغة التطبيق نفسها — والضغطةُ
+ * خارجها أو زرُ الرجوع يُغلقها إلى الصفحة نفسها ولا يخرج من التطبيق،
+ * والمؤكدةُ فقط تُعرض.
+ *
+ * **v1.98 — بلاغ المالك: «عايز الشاشه المنبثقه الخاصه بعرض السنن
+ * الرواتب تعرض في منتصف الشاشه دائما»** — كان التموضع يُشتق من إحداثيات
+ * البطاقة الصادرة فيختلف مع كل جهازٍ وموضعٍ وزاويةٍ — الآن منتصفُ
+ * الشاشة دائماً على كل جهازٍ وبكل حجم، وتنمو البطاقة من مركزها بزهوٍّ
+ * ربيعيٍّ بدل حافة اللقاء.
  */
 @Composable
 fun RawatibPopup(
     key: PrayerTimeKey,
-    anchor: Rect,
     onDismiss: () -> Unit,
 ) {
     // زر الرجوع يغلق المنبثق ويرجع للصفحة التي قبلها — لا يخرج من التطبيق
@@ -84,13 +85,8 @@ fun RawatibPopup(
         PrayerMath.displayName(key, LocalDate.now(ZoneId.systemDefault()))
     }
     val density = LocalDensity.current
-    // **v1.96 — بلاغ المالك: «بتظهر اعلى يمين الشاشه»** — مرساة البطاقة
-    // إحداثياتُها في فضاء جذر النافذة والطبقةُ العائمة قد تكون منزاحةً
-    // عنه بأجدادها؛ يُقاس مبدأ الطبقة نفسه ويُطرح فتكون الحسبة كلها في
-    // الفضاء المحلي للطبقة فتولد المنبثقة من بطاقتها بالضبط
-    var overlayOrigin by remember { mutableStateOf(Offset.Zero) }
 
-    // الانبثاق من البطاقة — ينمو من نقطة الملامسة بزهوٍّ ربيعيٍّ
+    // الانبثاق من المركز — ينمو بزهوٍّ ربيعيٍّ
     val grow = remember(key) { Animatable(0f) }
     LaunchedEffect(key) {
         grow.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium))
@@ -110,32 +106,14 @@ fun RawatibPopup(
     val cfg = LocalConfiguration.current
     val screenWPx = with(density) { cfg.screenWidthDp.dp.toPx() }
     val screenHPx = with(density) { cfg.screenHeightDp.dp.toPx() }
-    val pad = with(density) { 10.dp.toPx() }
-    val gap = with(density) { 8.dp.toPx() }
-    val ax = if (anchor.width > 0f) {
-        anchor.center.x - overlayOrigin.x
-    } else {
-        screenWPx / 2f
-    }
-    val x = (ax - popupWPx / 2f).coerceIn(pad, (screenWPx - popupWPx - pad).coerceAtLeast(pad))
-    val anchorTop = anchor.top - overlayOrigin.y
-    val anchorBottom = anchor.bottom - overlayOrigin.y
-    val above = anchor.top > 0f && anchorTop > popupHPx + gap * 2f
-    val y = if (above) {
-        anchorTop - popupHPx - gap
-    } else {
-        val below = anchorBottom + gap
-        (if (below + popupHPx > screenHPx - pad) screenHPx - popupHPx - pad else below)
-            .coerceAtLeast(pad)
-    }
-    // نقطة الولادة على حافة اللقاء — من البطاقة صعوداً أو نزولاً
-    val pivotX = ((ax - x) / popupWPx).coerceIn(0.15f, 0.85f)
-    val pivotY = if (above) 1f else 0f
+    // v1.98 — منتصف الشاشة دائماً: توسيطٌ صريح على المسرح الموحّد
+    // (360dp) فالموضع النسبي نفسه بالضبط على كل جهازٍ مهما اختلفت شاشته
+    val x = (screenWPx - popupWPx) / 2f
+    val y = (screenHPx - popupHPx) / 2f
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .onGloballyPositioned { overlayOrigin = it.positionInRoot() }
             .background(Color.Black.copy(alpha = 0.16f))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -159,7 +137,7 @@ fun RawatibPopup(
                     scaleX = g
                     scaleY = g
                     alpha = g
-                    transformOrigin = TransformOrigin(pivotX, pivotY)
+                    transformOrigin = TransformOrigin(0.5f, 0.5f)
                 }
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
