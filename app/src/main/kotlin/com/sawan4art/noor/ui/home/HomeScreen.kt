@@ -438,6 +438,15 @@ private fun HeroCard(
                 val side = minOf(
                     CountdownLiquidMath.sideForPhysicalDrop(xdpi).dp,
                     maxWidth,
+                    // v1.97 (بلاغ المالك بلقطة هاتف آخر: «في بعض الهواتف
+                    // تنسيق و حجم الايقونات في التطبيق لا يظهر بشكل صحيح»)
+                    // — القص الرأسي: الكانفس يرسم الدائرة بـ minDimension
+                    // (الجانب الفعلي الأصغر) بينما خط الأرقام كان يُحسب من
+                    // الجانب المطلوب الأكبر، فإذا ضاقت المساحة الرأسية
+                    // (شاشة ضيقة أو fontScale كبير) صغرت الدائرة المرسومة
+                    // وفاضت الأرقام خارج السائل — الآن الجانب هو الأصغر
+                    // دائماً فالخط والدائرة من المساحة نفسها على كل جهاز
+                    maxHeight,
                     // v1.88 — السقف ٤٥٠←٥٢٠dp بعد توسيع الهيدر لعرض
                     // الشاشة كاملاً فالنقطة تملأ المستطيل بكامل أبعاده
                     520.dp,
@@ -723,19 +732,30 @@ private fun LiquidCountdown(
     val dropDp = CountdownLiquidMath.dropRadius(ringInnerDp, 0f) /
         CountdownLiquidMath.MAX_BLOB_EXTENT
     val fontSizeSp = CountdownLiquidMath.countdownFontSizeSp(dropDp)
+    // v1.97 شبكة أمان العرض (نفس بلاغ «لا يظهر بشكل صحيح»): الوتر الآمن
+    // داخل السائل = قطره × ٠٫٦٢ — لو القياس أعرض منه (أرقام أطول أو
+    // شاشة شاذة الكثافة) ينكمش الخط بنسبةٍ واحدة قبل الرسم فلا فيض
+    val safeChordPx = dropDp * 1.24f * baseDensity.density
 
     // تخطيط النصوص يُقاس مرة واحدة فقط — لا قياس في كل إطار
-    val remainingLayout = remember(remainingText, fontSizeSp, textMeasurer, fitDensity) {
-        textMeasurer.measure(
+    val remainingLayout = remember(remainingText, fontSizeSp, safeChordPx, textMeasurer, fitDensity) {
+        fun at(size: Float) = textMeasurer.measure(
             AnnotatedString(remainingText),
-            TextStyle(fontSize = fontSizeSp.sp, fontWeight = FontWeight.Black),
+            TextStyle(fontSize = size.sp, fontWeight = FontWeight.Black),
             density = fitDensity,
         )
+        var layout = at(fontSizeSp)
+        if (layout.size.width > safeChordPx && layout.size.width > 0) {
+            layout = at(fontSizeSp * (safeChordPx / layout.size.width))
+        }
+        layout
     }
-    val labelLayout = remember(fontSizeSp, textMeasurer, fitDensity) {
+    // حجم الأرقام بعد شبكة الأمان — الكلمة «المتبقي» تتبعها دائماً
+    val remainingSp = remainingLayout.layoutInput.style.fontSize.value
+    val labelLayout = remember(remainingSp, textMeasurer, fitDensity) {
         textMeasurer.measure(
             AnnotatedString("المتبقي"),
-            TextStyle(fontSize = (fontSizeSp * 0.56f).sp, fontWeight = FontWeight.Bold),
+            TextStyle(fontSize = (remainingSp * 0.56f).sp, fontWeight = FontWeight.Bold),
             density = fitDensity,
         )
     }

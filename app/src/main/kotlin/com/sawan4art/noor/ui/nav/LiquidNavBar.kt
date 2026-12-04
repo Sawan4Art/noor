@@ -13,6 +13,7 @@ import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -374,7 +375,13 @@ private fun LiquidNavBar(
         )
 
         // ===== الأيقونات =====
-        Row(Modifier.fillMaxSize()) {
+        // v1.97 توافق الأجهزة (بلاغ المالك: «اجعلها متوافقه مع كل الاجهزه»):
+        // حجم الأيقونة نسبة من خلية التبويب لا ثابت مطلق — في الهواتف الضيقة
+        // (سبع تبويبات) تتنفس الخلية ولا تتصادم الأيقونات، وفي العريضة تبقى
+        // ٣٢dp كما هي بلا أي تغيير
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val iconSize = minOf(32.dp, maxWidth / tabs.size * 0.62f)
+            Row(Modifier.fillMaxSize()) {
             tabs.forEachIndexed { index, tab ->
                 val selectedTab = index == selectedIndex
                 val iconScale by animateFloatAsState(
@@ -408,13 +415,14 @@ private fun LiquidNavBar(
                         modifier = Modifier
                             // alpha39: ٢٦ ← ٢٨dp — أيقونات الشريط أكبر معه (بلاغ المالك)
                             // alpha45: ٢٨ ← ٣٢dp — مع الشريط الأطول (بلاغ المالك)
-                            .size(32.dp)
+                            .size(iconSize)
                             .graphicsLayer {
                                 scaleX = iconScale
                                 scaleY = iconScale
                             },
                     )
                 }
+            }
             }
         }
     }
