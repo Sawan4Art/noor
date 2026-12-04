@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -195,7 +194,8 @@ fun HomeScreen(
         // هيدر التذكيرات — مكان «مواقيت اليوم» المحذوفة (بطلب المالك alpha12)
         // alpha24: يتبدل مع كل قلبٍ للثيم كذلك
         ReminderBadge(isDark = isDark)
-        Spacer(Modifier.height(8.dp))
+        // v1.99 — الفجوات ٨←٦dp: كل توفيرٍ رأسيٍّ يذهب للهيدر المربع
+        Spacer(Modifier.height(6.dp))
         PrayerTimesGrid(
             times = times, activeKey = next.key, today = today,
             onInfo = { key ->
@@ -204,7 +204,7 @@ fun HomeScreen(
                 rawatibFor = key
             },
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
         // سطر الصدقة الجارية — **جملة ثابتة غير متغيرة** بأمر المالك
         // alpha30: «التذكيرات التي في الاسفل نستبدلها بجمله ثابته غير
         // متغيره الجمله التاليه هي هذا العمل صدقة جارية لي و لأبي و أمي
@@ -212,7 +212,14 @@ fun HomeScreen(
         // تظهر هذه الجملة وحدها دائماً
         Text(
             text = SADAQAH_LINE,
-            style = MaterialTheme.typography.labelSmall,
+            // v1.99 — بلاغ المالك: «تغصر جمله هذا العمل صدقه بحيث تكون
+            // بخط اصغر غير مؤذي للشكل العام و في نفس الوقت سهل القراءه»
+            // — ١٣←١١sp (نحو ١٥٫٤ الفعلية بمقياس التطبيق المثبت) مع
+            // خفض ارتفاع السطر: أصغرَ وأهدأ ولا يزال قارئاً مريحاً
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 11.sp,
+                lineHeight = 16.sp,
+            ),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             maxLines = 2,
@@ -387,7 +394,12 @@ private fun HeroCard(
             // alpha45: الحشوة الرأسية ٢٢←١٢dp — كل توفيرٍ داخل البطاقة
             // يذهب للنقطة السائلة التي تظهر أكبر (بلاغ المالك: «كبر النقطه
             // السائله التي تعرض الوقت المتبقي مره و نص كمان»)
-            .padding(vertical = 6.dp, horizontal = 6.dp),
+            // v1.99 — بلاغ المالك: «تكبر الهيدر المربع … تكبر النقطه
+            // السائله بتاعت الوقت المتبقي الى اقصى حد ممكن» — الحشوة
+            // ٦←٤ رأسياً و٦←٢ أفقياً: العرض هو القيد الحاكم للنقطة
+            // فيربح كل شعرةٍ منها، وحلقةُ الرسم نفسها منزاحةٌ ٣dp عن حافة
+            // الكانفس فتبقى النقطة بتنفّسٍ مريحٍ عن الحواف
+            .padding(vertical = 4.dp, horizontal = 2.dp),
         contentAlignment = Alignment.TopCenter,
     ) {
         Column(
@@ -493,7 +505,8 @@ private fun HeroCard(
                     }
                 }
             }
-            Spacer(Modifier.height(4.dp))
+            // v1.99 — الفجوة ٤←٢dp: كل توفيرٍ رأسيٍّ يذهب لصندوق النقطة
+            Spacer(Modifier.height(2.dp))
             // بطاقتا التاريخ — متساويتان تماماً في العرض والارتفاع
             // (بلاغ المالك alpha45: «ظبط ايقونات التواريخ لتكون بنفس
             // المقاس لكل منها»): كل بطاقة نصف عرض الهيدر بالنص مُوسَّط
@@ -515,7 +528,8 @@ private fun HeroCard(
             }
             // صف الموقع — انتقل من البطاقة المستقلة إلى **داخل الهيدر المربع
             // تحت التواريخ مباشرة** (بطلب المالك alpha12)
-            Spacer(Modifier.height(6.dp))
+            // v1.99 — الفجوة ٦←٤dp لصالح صندوق النقطة السائلة
+            Spacer(Modifier.height(4.dp))
             HeroLocationRow(
                 city = city,
                 locating = locating,
@@ -636,7 +650,12 @@ private fun HeroChip(text: String, onClick: () -> Unit, modifier: Modifier = Mod
             1.dp,
             Color.White.copy(alpha = 0.30f),
         ),
-        modifier = modifier.heightIn(min = 30.dp),
+        // v1.99 — بلاغ المالك: «اطار التاريخ الهجري اصغر من اطار التاريخ
+        // الميلادي انا عايز الاثنين بنفس الحجم و الشكل» — ارتفاعٌ ثابتٌ
+        // مقفولٌ (32dp) بدل «الأدنى المرن»: الشريحتان بأبعادٍ متطابقةٍ
+        // بالبكسل على كل جهازٍ وبأي نصٍّ — من الدالة نفسها وحدٍّ واحدٍ
+        // وشكلٍ واحدٍ وارتفاعٍ واحدٍ لا يتغير أبداً
+        modifier = modifier.height(32.dp),
     ) {
         Text(
             text = text,
@@ -645,7 +664,7 @@ private fun HeroChip(text: String, onClick: () -> Unit, modifier: Modifier = Mod
             maxLines = 1,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 4.dp),
+                .padding(horizontal = 14.dp, vertical = 3.dp),
         )
     }
 }
@@ -885,9 +904,10 @@ private fun PrayerTimesGrid(
     // — فواصل ٦dp وارتفاعٌ بحسب المحتوى بلا ارتفاعٍ مفروضٍ ولا توسيطٍ
     // قسري، ويُحتفظ بخُطّاف النقر (لا أثر له على الشكل) — ومرساةُ
     // المنبثق انتهت مع توسيطه في v1.98
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    // v1.99 — فواصل الشبكة ٦←٤dp: شبكةٌ أكثر إحكاماً والفارق للهيدر
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         PrayerTimeKey.entries.toList().chunked(3).forEach { rowKeys ->
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 rowKeys.forEach { key ->
                     PrayerCard(
                         // يوم الجمعة: صلاة الظهر تُسمّى الجمعة (توجيه المالك alpha30)
@@ -914,7 +934,10 @@ private fun PrayerCard(
     val scheme = MaterialTheme.colorScheme
     Surface(
         onClick = onInfo,
-        shape = RoundedCornerShape(16.dp),
+        // v1.99 — بلاغ المالك: «صغر من حجم ايقونات مواقيت الصلاه» —
+        // بطاقةٌ أكثر إحكاماً (حشوة ٦←٤ وزوايا ١٦←١٤) والفارق من
+        // ارتفاعها كلُّه يذهب للهيدر المربع فوقها فيكبر مع نقطته
+        shape = RoundedCornerShape(14.dp),
         color = if (active) scheme.secondaryContainer else scheme.surface,
         border = if (active) {
             androidx.compose.foundation.BorderStroke(1.5.dp, scheme.secondary)
@@ -932,11 +955,11 @@ private fun PrayerCard(
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(vertical = 6.dp, horizontal = 6.dp),
+            modifier = Modifier.padding(vertical = 4.dp, horizontal = 4.dp),
         ) {
             Text(
                 text = name,
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelMedium,
                 color = if (active) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(1.dp))
