@@ -129,7 +129,7 @@ class QuranAudioService : Service() {
             else -> "التلاوة موقوفة مؤقتاً — $reciter"
         }
         val text = when {
-            sura.isBlank() -> "رفيق النور"
+            sura.isBlank() -> "نور المسلم"
             ayah.isBlank() -> sura
             else -> "سورة $sura • آية $ayah"
         }

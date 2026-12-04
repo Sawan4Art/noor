@@ -40,7 +40,7 @@ object UpdateNotifier {
             "تحديثات التطبيق",
             NotificationManager.IMPORTANCE_HIGH,
         ).apply {
-            description = "إشعار عند صدور نسخة جديدة من رفيق النور مع ملخص ما الجديد"
+            description = "إشعار عند صدور نسخة جديدة من نور المسلم مع ملخص ما الجديد"
             setShowBadge(true)
         }
         manager.createNotificationChannel(channel)

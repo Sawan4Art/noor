@@ -529,7 +529,7 @@ private fun SettingsHome(
                 runCatching {
                     val intent = Intent(Intent.ACTION_SENDTO).apply {
                         data = Uri.parse("mailto:yousefsawan940@gmail.com")
-                        putExtra(Intent.EXTRA_SUBJECT, "شكاوى ومقترحات — رفيق النور")
+                        putExtra(Intent.EXTRA_SUBJECT, "شكاوى ومقترحات — نور المسلم")
                     }
                     context.startActivity(
                         Intent.createChooser(intent, "شكاوى ومقترحات")
@@ -1584,7 +1584,7 @@ private fun UpdatesSection(
                         color = scheme.error,
                     )
                     Text(
-                        text = "اسمح بإشعارات رفيق النور كي يصلك تنبيه كل نسخة جديدة",
+                        text = "اسمح بإشعارات نور المسلم كي يصلك تنبيه كل نسخة جديدة",
                         style = MaterialTheme.typography.bodySmall,
                         color = scheme.onSurfaceVariant,
                     )

@@ -72,7 +72,7 @@ object QuickLaunchNotification {
                 .setSmallIcon(R.drawable.ic_stat_update)
                 .setContentTitle(
                     if (countdownValid) "متبقي حتى أذان $nextPrayerName"
-                    else "رفيق النور — التشغيل السريع",
+                    else "نور المسلم — التشغيل السريع",
                 )
                 .setContentIntent(open)
                 .setOngoing(true)

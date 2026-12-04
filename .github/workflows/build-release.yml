@@ -1,4 +1,4 @@
-name: بناء وإصدار APK — رفيق النور (كوتلن أصلي)
+name: بناء وإصدار APK — نور المسلم (كوتلن أصلي)
 
 # إعادة البناء الكاملة بلغة كوتلن + Jetpack Compose — لا ويب ولا كاباسيتور
 # عند دفع وسم v*: اختبارات + بناء + توقيع + Release — ملف واحد بلا نكهات
@@ -107,7 +107,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
-          name: رفيق النور ${{ github.ref_name }}
+          name: نور المسلم ${{ github.ref_name }}
           files: noor-almuslim-${{ github.ref_name }}.apk
           prerelease: false
           generate_release_notes: true
@@ -137,7 +137,7 @@ jobs:
           bash scripts/deploy_site_assets.sh "$VER" "$CODE" "noor-almuslim-${GITHUB_REF_NAME}.apk"
       - name: ملخص
         run: |
-          echo "### ✅ بناء رفيق النور الكوتلني نجح" >> $GITHUB_STEP_SUMMARY
+          echo "### ✅ بناء نور المسلم الكوتلني نجح" >> $GITHUB_STEP_SUMMARY
           # على main بلا وسم يبني فحصاً فقط فلا APK إصدارٍ هنا — درس run 171
           if [ -f app/build/outputs/apk/release/app-release.apk ]; then
             du -h app/build/outputs/apk/release/app-release.apk

@@ -179,7 +179,7 @@ class Release170Test {
             .put(
                 org.json.JSONObject()
                     .put("tag_name", tag)
-                    .put("name", "رفيق النور $tag")
+                    .put("name", "نور المسلم $tag")
                     .put("body", "x")
                     .put("prerelease", false)
                     .put("draft", false)

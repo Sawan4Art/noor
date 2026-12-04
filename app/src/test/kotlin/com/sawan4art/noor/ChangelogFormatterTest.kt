@@ -38,7 +38,7 @@ class ChangelogFormatterTest {
         // الجديد في التطبيق و خلاص بدون مقدمات» — فكل ما قبل العنوان
         // (الترويسة والصدقة) والعنوانُ نفسُه لا يُعرض في شاشة التطبيق،
         // والمقتبس يبقى بنزع السهم
-        val lines = ChangelogFormatter.bodyToLines("## رفيق النور v1.86\n> صدقة جارية\n\n## ما الجديد\n> صدقة جارية")
+        val lines = ChangelogFormatter.bodyToLines("## نور المسلم v1.86\n> صدقة جارية\n\n## ما الجديد\n> صدقة جارية")
         assertEquals(listOf("صدقة جارية"), lines)
     }
 
