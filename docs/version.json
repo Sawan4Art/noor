@@ -1,30 +1,30 @@
 {
-  "version": "1.98",
-  "code": 50098,
-  "apk": "noor-almuslim-v1.98.apk",
+  "version": "1.99",
+  "code": 50099,
+  "apk": "noor-almuslim-v1.99.apk",
   "size": 157092333,
-  "sha256": "86895a1e00f05b75d52617ce5ae9592ec5b36bce937bd6ba2f75a5c872795583",
+  "sha256": "4cff1f2652f75865d33514723305ed5a6d44c70bcdca104b5230ce8fc31cd07e",
   "parts": [
     {
-      "url": "https://sawan4art.github.io/noor/parts/noor-almuslim-1.98.part-00",
-      "mirror": "https://raw.githubusercontent.com/Sawan4Art/noor/site-assets/parts/noor-almuslim-1.98.part-00",
+      "url": "https://sawan4art.github.io/noor/parts/noor-almuslim-1.99.part-00",
+      "mirror": "https://raw.githubusercontent.com/Sawan4Art/noor/site-assets/parts/noor-almuslim-1.99.part-00",
       "bytes": 50331648
     },
     {
-      "url": "https://sawan4art.github.io/noor/parts/noor-almuslim-1.98.part-01",
-      "mirror": "https://raw.githubusercontent.com/Sawan4Art/noor/site-assets/parts/noor-almuslim-1.98.part-01",
+      "url": "https://sawan4art.github.io/noor/parts/noor-almuslim-1.99.part-01",
+      "mirror": "https://raw.githubusercontent.com/Sawan4Art/noor/site-assets/parts/noor-almuslim-1.99.part-01",
       "bytes": 50331648
     },
     {
-      "url": "https://sawan4art.github.io/noor/parts/noor-almuslim-1.98.part-02",
-      "mirror": "https://raw.githubusercontent.com/Sawan4Art/noor/site-assets/parts/noor-almuslim-1.98.part-02",
+      "url": "https://sawan4art.github.io/noor/parts/noor-almuslim-1.99.part-02",
+      "mirror": "https://raw.githubusercontent.com/Sawan4Art/noor/site-assets/parts/noor-almuslim-1.99.part-02",
       "bytes": 50331648
     },
     {
-      "url": "https://sawan4art.github.io/noor/parts/noor-almuslim-1.98.part-03",
-      "mirror": "https://raw.githubusercontent.com/Sawan4Art/noor/site-assets/parts/noor-almuslim-1.98.part-03",
+      "url": "https://sawan4art.github.io/noor/parts/noor-almuslim-1.99.part-03",
+      "mirror": "https://raw.githubusercontent.com/Sawan4Art/noor/site-assets/parts/noor-almuslim-1.99.part-03",
       "bytes": 6097389
     }
   ],
-  "updated": "2026-12-04T14:45:32Z"
+  "updated": "2026-12-04T17:15:38Z"
 }
