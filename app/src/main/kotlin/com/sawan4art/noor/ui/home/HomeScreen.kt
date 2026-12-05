@@ -580,13 +580,16 @@ private fun HeroLocationRow(
 ) {
     val noorColors = LocalNoorColors.current
     val gold = MaterialTheme.colorScheme.secondary
-    // v1.93 — بلاغ المالك: «خلي اسم الموقع يكون في منتصف الهيدر المربع
-    // بغض النظر عن طول الاسم دائما لازم يكون في المنتصف سواء كان طويلا
-    // او قصيرا» — الاسم مُوسَّطٌ في صندوقٍ كاملٍ والعُنوان مقصوصٌ بأمانٍ
-    // وزر التحديد وحالته على الحافة فوقه لا تزيحه عن المنتصف
-    Box(
+    // v1.100 — بلاغ المالك: «ضم ايقونه الموقع الى النص اكثر لانها حاليا
+    // على حافه الهيدر المربع» — كان الزر مُثبَّتاً على الحافة البعيدة
+    // (CenterEnd) والاسم وحده مُوسَّطاً، فيفصل بينهما مدى كاملُ البطاقة؛
+    // الآن الصفُّ كله (الاسم + الزر) **مُوسَّطٌ معاً**: يتبعان نصبَ
+    // الاسم أينما كان طولُه فتلتصق الأيقونة بالنص والصف في منتصف
+    // الهيدر تماماً
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
         modifier = Modifier.fillMaxWidth(),
-        contentAlignment = Alignment.Center,
     ) {
         Text(
             text = city,
@@ -595,18 +598,11 @@ private fun HeroLocationRow(
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 42.dp),
+            modifier = Modifier.weight(1f, fill = false),
         )
+        Spacer(Modifier.width(8.dp))
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            // v1.96 — بلاغ المالك: «ايقونه الموقع عايزها على شمال اسم
-            // الموقع و ليست على اليمين» — CenterStart في RTL = يمين الشاشة
-            // فيلتزم الحد باليسار
-            modifier = Modifier.align(Alignment.CenterEnd),
         ) {
             if (locating) {
                 CircularProgressIndicator(
@@ -644,28 +640,36 @@ private fun HeroChip(text: String, onClick: () -> Unit, modifier: Modifier = Mod
         shape = RoundedCornerShape(50),
         // v1.96 — بلاغ المالك: «مشكله في شكل اطار التاريخ الهجري حيث انه
         // انحف من اطار التاريخ الميلادي انا عايز الاثنين منسقين و بنفس
-        // الحجم» — الشريحتان من الدالة نفسها بإطارٍ صريحٍ واحدٍ (حدّ ١dp
-        // بارتفاعٍ أدنى ثابتٍ للاثنتين) فلا يختلف شكلهما أبداً
+        // الحجم» — الشريحتان من الدالة نفسها بإطارٍ صريحٍ واحدٍ فلا
+        // يختلف شكلهما أبداً
         border = androidx.compose.foundation.BorderStroke(
             1.dp,
             Color.White.copy(alpha = 0.30f),
         ),
-        // v1.99 — بلاغ المالك: «اطار التاريخ الهجري اصغر من اطار التاريخ
-        // الميلادي انا عايز الاثنين بنفس الحجم و الشكل» — ارتفاعٌ ثابتٌ
-        // مقفولٌ (32dp) بدل «الأدنى المرن»: الشريحتان بأبعادٍ متطابقةٍ
-        // بالبكسل على كل جهازٍ وبأي نصٍّ — من الدالة نفسها وحدٍّ واحدٍ
-        // وشكلٍ واحدٍ وارتفاعٍ واحدٍ لا يتغير أبداً
-        modifier = modifier.height(32.dp),
+        // v1.100 — بلاغ المالك: «خلي النص داخل اطاري التواريخ في منتصف
+        // الاطار لان النص مقطوع قليلا من اسفل» — الجذر: ارتفاع السطر
+        // المقصور (labelMedium 18sp) أدنى من الهبوط الفعلي لحروف خط
+        // القاهرة فتنقطع ذيول الحروف عند الحشوة الرأسية القسرية؛ الآن
+        // الخطُّ السطرُ أوسع (22sp) مع **توسيطٍ رأسيٍّ حقيقي** في صندوقٍ
+        // ثابتٍ بدون أي حشوةٍ رأسيةٍ تجبر القص — والنص كله ظاهرٌ من
+        // قمّته إلى ذيله في منتصف الإطار بالضبط، والشريحتان بأبعادٍ
+        // متطابقةٍ بالبكسل على كل جهاز وبأي نص
+        modifier = modifier.height(34.dp),
     ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelMedium,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 3.dp),
-        )
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+        ) {
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    lineHeight = 22.sp,
+                ),
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 
@@ -955,17 +959,17 @@ private fun PrayerCard(
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(vertical = 4.dp, horizontal = 4.dp),
+            modifier = Modifier.padding(vertical = 3.dp, horizontal = 4.dp),
         ) {
             Text(
                 text = name,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelSmall,
                 color = if (active) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(1.dp))
             Text(
                 text = time,
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = if (active) scheme.onSecondaryContainer else scheme.onBackground,
                 // v1.93 — «٠٥:٠٢ ص» في سطرٍ واحدٍ لا ينكسر حرفُ ص/م تحته
                 maxLines = 1,

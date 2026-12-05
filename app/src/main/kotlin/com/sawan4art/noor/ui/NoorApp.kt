@@ -103,6 +103,31 @@ fun NoorApp(
     CompositionLocalProvider(LocalDensity provides fixed) {
         NoorRoot(viewModel, openWidgetSettings, openWidgetId)
     }
+    // v1.100 — **ما الجديد في أعلى طبقةٍ مطلقة** — بلاغ المالك: «شاشه ما
+    // الجديد و الشاشه التعريفيه بالتطبيق زر تخطي فيهم لا يعمل حتى زر بدا
+    // الذي يظهر بعد قراءه كل الصفحات لا يعمل ايضا و يضطر المستخدم الى
+    // الخروج من التطبيق و اعاده فتحه لتخطي الشاشه» — كان الحوار مرسوماً
+    // **تحت** حوار الموقع البوابي ومزلاج الثيم فكانا يأكلان ضغطَ أزراره،
+    // ومنعُه كان معتمداً على إعادة قراءة المخزن وحدها؛ الآن يُرسم أخيراً
+    // فلا شيء فوقه يلمس أزراره، والمنع الإجباري المحلي في الViewModel
+    // (whatsNewDismissed) يغلق الشاشة في الومضة نفسها رياضياً بغضّ
+    // النظر عن أي جهازٍ أو تأخير قراءة
+    val whatsNewOnboarding by viewModel.onboardingDone.collectAsStateWithLifecycle()
+    val whatsNewDismissed by viewModel.whatsNewDismissed.collectAsStateWithLifecycle()
+    val whatsNewUiState by viewModel.uiState.collectAsStateWithLifecycle()
+    if (!whatsNewDismissed &&
+        whatsNewOnboarding == true &&
+        whatsNewUiState.settings.whatsNewSeen <
+        com.sawan4art.noor.BuildConfig.VERSION_CODE
+    ) {
+        com.sawan4art.noor.ui.onboarding.WhatsNewDialog(
+            onDismiss = {
+                viewModel.setWhatsNewSeen(
+                    com.sawan4art.noor.BuildConfig.VERSION_CODE,
+                )
+            },
+        )
+    }
 }
 
 @Composable
@@ -421,22 +446,9 @@ private fun NoorRoot(
             },
         )
     }
-    // **ما الجديد — بعد التحديث مرةً واحدةً** (بلاغ المالك v1.93:
-    // «اذا اضفنا ميزه جديده تعرض فقط الميزه الجديده عند التحديث مره
-    // واحده فقط») — ميزاتُ النسخة الحالية فقط لا السجل كله، ومن
-    // ثبّت أولاً رآها داخل الترحيب فلا يتكرر
-    if (onboardingDone == true &&
-        uiState.settings.whatsNewSeen <
-        com.sawan4art.noor.BuildConfig.VERSION_CODE
-    ) {
-        com.sawan4art.noor.ui.onboarding.WhatsNewDialog(
-            onDismiss = {
-                viewModel.setWhatsNewSeen(
-                    com.sawan4art.noor.BuildConfig.VERSION_CODE,
-                )
-            },
-        )
-    }
+    // **ما الجديد** انتقل في v1.100 إلى أعلى طبقةٍ مطلقةٍ في NoorApp نفسه
+    // (فوق كل الحواري والمزلاج كي لا يؤكل ضغط أزراره) ومعه المنع الإجباري
+    // whatsNewDismissed — بلاغ المالك: «زر تخطي لا يعمل»
 
     // حوار بوابات الموقع الإلزامي — راجع بأمر المالك 2026-11-13: «عايز
     // تنبيه بضروره فتح الموقع و البيانات لو مقفولين عند الضغط على زر

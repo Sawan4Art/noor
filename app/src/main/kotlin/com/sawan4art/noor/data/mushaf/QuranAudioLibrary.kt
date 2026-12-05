@@ -190,11 +190,42 @@ object QuranAudioLibrary {
     fun ayahFile(context: Context, reciterId: String, sura: Int, ayah: Int): File =
         File(reciterDir(context, reciterId), QuranAudioMath.ayahFileName(sura, ayah))
 
-    /** هل آية الشيخ موجودة بالجهاز؟ */
-    fun hasAyah(context: Context, reciterId: String, sura: Int, ayah: Int): Boolean {
-        val f = ayahFile(context, reciterId, sura, ayah)
-        return f.isFile && f.length() > 0L
+    /**
+     * **بصمة الصوت السحرية** — v1.100 الإصلاح الجذري الثاني لبلاغ المالك
+     * («سوره الفاتحه في بعض الاصوات لا تعمل صوتيا ولا اعلم باقي السور
+     * التي لا تعمل **بالرغم من تنزيل صوت السوره**»): الفحص الحي بأربعمئة
+     * طلبٍ أثبت أن **كل المصادر سليمة والفاتحة حيّة لكل الشيوخ** — فالجذر
+     * ليس في الشبكة بل في قبولنا أيَّ استجابةٍ 200 بحجمٍ أكبر من صفرٍ
+     * كملفٍ صوتيٍّ مكتمل: شبكةٌ تحجب المصدرَ تردّ **بصفحة HTML كود 200**
+     * فتُحفظ صفحةٌ بالغةٌ باسم mp3 وتُحسب الآية «منزّلةً» ثم يفشل المشغّل
+     * صوتياً — والصمتُ كاملٌ لا رسالة. الآن بصمة البايتات الأولى الحاكمة
+     * (المتّفق عليها بين مطوّري مشغّلات الوسائط: توقّع النمط لا الامتداد):
+     * «ID3» وسم ID3v2 أو 0xFF 0xE0 مزامنة إطار MPEG — وكل غريبٍ (HTML
+     * يبدأ بـ«<»، JSON، صفحة اعتراض) يُرفض ولا يُحفظ أبداً. دالةٌ نقيةٌ
+     * تُختبر آلياً.
+     */
+    internal fun sniffAudio(b: ByteArray, n: Int): Boolean = when {
+        // وسم ID3v2 الثلاثي البادئ لأغلب ملفات mp3 المسجّلة
+        n >= 3 && b[0] == 0x49.toByte() && b[1] == 0x44.toByte() && b[2] == 0x33.toByte() -> true
+        // مزامنة إطار MPEG الخام: أول البايت 0xFF والثاني أعلى ٣ بِتاتٍ مضمونة
+        n >= 2 && (b[0].toInt() and 0xFF) == 0xFF && (b[1].toInt() and 0xE0) == 0xE0 -> true
+        else -> false
     }
+
+    /** هل هذا الملف على القرص صوتٌ حقيقيٌّ لا ردّاً تالفاً محفوظاً؟ */
+    internal fun isAudioFile(f: File): Boolean {
+        if (!f.isFile || f.length() <= 0L) return false
+        return runCatching {
+            val b = ByteArray(3)
+            val n = f.inputStream().use { s -> s.read(b) }
+            sniffAudio(b, n)
+        }.getOrDefault(false)
+    }
+
+    /** هل آية الشيخ موجودة بالجهاز؟ — **والتالفةُ تُعتبر غائبة** فتُعاد
+     *  تنزيلها تلقائياً من طرقها دون أي إجراءٍ من المستخدم */
+    fun hasAyah(context: Context, reciterId: String, sura: Int, ayah: Int): Boolean =
+        isAudioFile(ayahFile(context, reciterId, sura, ayah))
 
     /**
      * مسار آية الشيخ **المحمَّل على الجهاز فقط** — null إن غاب الملف
@@ -203,7 +234,7 @@ object QuranAudioLibrary {
      */
     fun localAyahPath(context: Context, reciterId: String, sura: Int, ayah: Int): String? {
         val local = ayahFile(context, reciterId, sura, ayah)
-        return if (local.isFile && local.length() > 0L) local.absolutePath else null
+        return if (isAudioFile(local)) local.absolutePath else null
     }
 
     /** عدد ملفات السورة الموجودة فعلاً على القرص — مصدر العرض الوحيد */
@@ -574,9 +605,13 @@ object QuranAudioLibrary {
                             target.parentFile?.mkdirs()
                             val tmp = File(target.parentFile, "${target.name}.part")
                             FileOutputStream(tmp).use { zin.copyTo(it) }
-                            if (finalizeDownloadFile(tmp, target)) {
+                            // v1.100 — وصم البصمة قبل التسمية فلا يظل ردٌّ
+                            // تالفٌ (HTML مثلاً) باسم mp3 ولا يُحسب ناجحاً
+                            if (isAudioFile(tmp) && finalizeDownloadFile(tmp, target)) {
                                 extracted++
                                 onExtracted()
+                            } else {
+                                tmp.delete()
                             }
                         }
                     }
@@ -783,6 +818,17 @@ object QuranAudioLibrary {
             conn.disconnect()
             return@runCatching false
         }
+        // v1.100 — رفض المحتوى غير الوسائطي **قبل** حفظ بايتٍ واحدٍ:
+        // شبكةٌ حاجبةٌ تردّ صفحة HTML كود 200 فتُحفظ قديماً كملفٍ صوتيٍّ
+        // تالفٍ «منزّلٍ» لا يعمل — نصيحة مطوّري مشغّلات الوسائط (تحقق
+        // النمط لا الامتداد): text/html وjson وplain تُرفض فوراً
+        val ctype = conn.contentType ?: ""
+        val textish = ctype.contains("text/html") || ctype.contains("application/json") ||
+            ctype.contains("text/plain") || ctype.contains("application/xhtml")
+        if (textish) {
+            conn.disconnect()
+            return@runCatching false
+        }
         target.parentFile?.mkdirs()
         val tmp = File(target.parentFile, "${target.name}.part")
         conn.inputStream.use { input ->
@@ -794,6 +840,12 @@ object QuranAudioLibrary {
         // بحساب length() للملف المنقول نفسه فطوله صفرٌ دائماً — كل آيةٍ
         // نزلت سليمةً حُسبت فاشلةً وأُعيد تنزيلها خمس مرات وظلّ العدّاد
         // والشريط على صفر. الآن الحكم من حجم المؤقت قبل النقل:
+        // **وv1.100: وفحصُ البصمة السحرية قبل التسمية** فلا يظل ردٌّ تالفٌ
+        // باسم mp3 أبداً (انظر sniffAudio)
+        if (!isAudioFile(tmp)) {
+            tmp.delete()
+            return@runCatching false
+        }
         finalizeDownloadFile(tmp, target)
     }.getOrDefault(false)
 

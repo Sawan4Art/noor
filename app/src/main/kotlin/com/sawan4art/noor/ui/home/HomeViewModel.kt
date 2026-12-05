@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -60,12 +61,31 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), c
         .stateIn(viewModelScope, SharingStarted.Eagerly, AdhanPrefs())
 
     /**
-     * هل اكتملت شاشة الترحيب؟ (alpha56) — **null** حتى تُقرأ الذاكرة
-     * الحقيقية من المخزن أول مرة كي لا تومض الشاشة على من أنهى الترحيب
-     * من قبل أثناء جلب الإعدادات، وfalse تعني أول تشغيلٍ فعلي.
+     * هل اكتملت شاشة الترحيب؟ (alpha56) — **null** حتى يصدر الإعداداتُ
+     * القيمة الأولى من المخزن كي لا تومض الشاشة على من أنهى الترحيب من
+     * قبل أثناء الجلب، وfalse تعني أول تشغيلٍ فعلي.
+     *
+     * **v1.100 — الإصلاح الجذري لبلاغ المالك: «شاشه ما الجديد و الشاشه
+     * التعريفيه بالتطبيق زر تخطي فيهم لا يعمل حتى زر بدا … يضطر المستخدم
+     * الى الخروج من التطبيق و اعاده فتحه لتخطي الشاشه»** — كانت القيمة
+     * تُقرأ **مرةً واحدة** عند فتح التطبيق (`settingsOnce`) وضغطة
+     * «تخطي/ابدأ الآن» تكتب في المخزن دون أن تنعكس هنا فتبقى الشاشة
+     * معلّقةً رغم أن الكتابة نجحت، ولا تختفي إلا بإعادة فتح التطبيق.
+     * الآن مشتقٌّ من **تدفق الإعدادات الحيّ** فيتجدد لحظة كل كتابةٍ
+     * فتغلق الشاشة في الومضة نفسها.
      */
-    private val _onboardingDone = MutableStateFlow<Boolean?>(null)
-    val onboardingDone: StateFlow<Boolean?> = _onboardingDone
+    val onboardingDone: StateFlow<Boolean?> = repository.settings
+        .map { it.onboardingDone as Boolean? }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /**
+     * **منعٌ بابيٌّ إجباريٌّ لحوار «ما الجديد»** (v1.100 — البلاغ نفسه):
+     * الضغطة تضبطه في الومضة نفسها فالشرط يغلق الحوار حتى لو تعثرت
+     * إعادةُ قراءة المخزن على جهازٍ غريب — ضمانٌ مزدوجٌ فوق التدفق الحي،
+     * فلا يعود الحوار يعلق الجلسة أبداً.
+     */
+    private val _whatsNewDismissed = MutableStateFlow(false)
+    val whatsNewDismissed: StateFlow<Boolean> = _whatsNewDismissed
 
     /**
      * نبضة الثانية — تعمل والشاشة مشتركة فقط وتتوقف عند الخروج.
@@ -221,9 +241,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), c
     fun setOnboardingDone(done: Boolean) =
         viewModelScope.launch { repository.setOnboardingDone(done) }
 
-    /** تسجيل ما الجديد في النسخة الحالية — الحوار لا يعود (v1.93) */
-    fun setWhatsNewSeen(code: Int) =
+    /** تسجيل ما الجديد في النسخة الحالية — الحوار لا يعود (v1.93) —
+     *  v1.100: المنع الإجباري المحلي **فور الضغط** قبل الكتابة */
+    fun setWhatsNewSeen(code: Int) {
+        _whatsNewDismissed.value = true
         viewModelScope.launch { repository.setWhatsNewSeen(code) }
+    }
 
     /**
      * إشعار الوقت المتبقي — مفتاحٌ مستقلٌّ عن البلاطة (v1.82 بلاغ
@@ -551,12 +574,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), c
     }
 
     init {
-        // قراءة ذاكرة الترحيب مرةً واحدة — الأول تشغيلٍ فقط يراها
-        viewModelScope.launch {
-            _onboardingDone.value = runCatching {
-                repository.settingsOnce().onboardingDone
-            }.getOrDefault(true)
-        }
+        // v1.100 — ذاكرة الترحيب صارت مشتقةً من تدفق الإعدادات الحيّ
+        // (انظر تعريف onboardingDone) فلا قراءةٍ ثابتةٍ تُعطِّل الأزرار
         // أول تشغيل: بناء منبهات الأذان للأيام القادمة فوراً
         viewModelScope.launch {
             runCatching { AlarmScheduler.reschedule(getApplication()) }
