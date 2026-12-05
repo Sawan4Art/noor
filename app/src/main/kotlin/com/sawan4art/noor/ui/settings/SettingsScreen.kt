@@ -1114,16 +1114,68 @@ private fun ProphetSection() {
         }
     }
 
-    /** التفعيل وحده يعزّم صوتاً فورياً (عقد v1.87) — لا مع كل ضغطةٍ */
+    // **معاينة الصوت داخل الإعدادات** — v1.101 إصلاحٌ جذريٌّ لبلاغ المالك
+    // («عند تفعيلها و اغلاقها كذا مره يحصل جلتش و يخرج التطبيق»): كان كل
+    // تفعيلٍ يبدأ **خدمةً أماميةً** كاملةً بصوتٍ وإشعارٍ ومُعدْلاً
+    // MediaPlayer على الخيط الرئيسي — والتكرارُ السريعُ يتراكم مثيلاتُ
+    // الصوت ويجعل الخدمة تُهيَّأ وتُقتل بتعاقبٍ وثيق فتقتل العمليةُ
+    // كليّاً (RemoteServiceException). الآن المعاينة **مشغّلٌ داخليٌّ
+    // واحداً بلا خدمةٍ ولا إشعارٍ ولا خيطٍ رئيسيٍّ**: كل ضغطةٍ تُوقف
+    // السابق وتُفرِج عنه قبل الجديد فلا تراكمَ ولا سباقاً، والصوت على
+    // خيط IO — وهذا نصيحة مطوّري الوسائط (طولُ العمر بيد المُنادي لا
+    // الخدمة للأصوات القصيرة)
+    var preview by remember { mutableStateOf<android.media.MediaPlayer?>(null) }
+
+    /** معاينةٌ صوتيةٌ آمنةٌ داخل الإعدادات — تُوقف السابقة دائماً أولاً */
+    fun playPreview() {
+        preview?.let { p ->
+            runCatching { p.stop() }
+            runCatching { p.release() }
+            preview = null
+        }
+        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val p = android.media.MediaPlayer()
+            preview = p
+            runCatching {
+                p.setAudioAttributes(
+                    android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_ALARM)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build(),
+                )
+                p.setDataSource(
+                    context,
+                    android.net.Uri.parse(
+                        "android.resource://${context.packageName}/" +
+                            "${com.sawan4art.noor.R.raw.prophet_reminder}",
+                    ),
+                )
+                p.setOnCompletionListener { player ->
+                    runCatching { player.release() }
+                    if (preview === player) preview = null
+                }
+                p.prepare()
+                p.start()
+            }.onFailure {
+                runCatching { p.release() }
+                if (preview === p) preview = null
+            }
+        }
+    }
+
+    /** التفعيل وحده يعزّم صوتاً فورياً (عقد v1.87 بمعاينةٍ آمنةٍ الآن v1.101) */
     fun toggleProphet(on: Boolean) {
         val was = prophetEnabled
         prophetEnabled = on
         saveProphet(on, prophetText, prophetUnitHours)
         if (on && !was) {
-            runCatching {
-                context.startForegroundService(
-                    Intent(context, com.sawan4art.noor.alarm.ProphetReminderService::class.java),
-                )
+            playPreview()
+        } else if (!on) {
+            // الإلغاء يصمتُ المعاينة فوراً — لا صوتاً معلقاً بعد رفض المستخدم
+            preview?.let { p ->
+                runCatching { p.stop() }
+                runCatching { p.release() }
+                preview = null
             }
         }
     }
@@ -1163,9 +1215,10 @@ private fun ProphetSection() {
                     textStyle = MaterialTheme.typography.bodyMedium,
                 )
                 Spacer(Modifier.width(12.dp))
-                // شرائح الوحدة — إطاران ملوّنان يُميّزان المفعّل وبلا
-                // لفٍّ فلا ينزل حرفٌ تحت (v1.93)
-                listOf(true to "ساعة", false to "دقيقة").forEach { (hours, label) ->
+                // شرائح الوحدة — **v1.101 بلاغ المالك: «ايقونه اختيار ساعه
+                // او دقيقه عايزهم يكونوا باختصار يعني ساعه تكون حرف س
+                // و دقيقيه تكون حرف د»** — حرفٌ واحدٌ لكل وحدةٍ بحشوةٍ أضيق
+                listOf(true to "س", false to "د").forEach { (hours, label) ->
                     val selected = prophetUnitHours == hours
                     androidx.compose.material3.Surface(
                         onClick = {
@@ -1186,7 +1239,7 @@ private fun ProphetSection() {
                             color = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
                             maxLines = 1,
                             softWrap = false,
-                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp),
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
                         )
                     }
                     Spacer(Modifier.width(8.dp))

@@ -446,7 +446,10 @@ private fun HeroCard(
                 val side = minOf(
                     maxWidth,
                     maxHeight,
-                    520.dp,
+                    // v1.101 — سقف النقطة ٥٢٠←٥٦٠dp: بلاغ المالك «كبر النقطة
+                    // السائلة وكبر نص الوقت المتبقي» — الشاشات الأطول
+                    // تكبرها لحدّ أقصى أرحب
+                    560.dp,
                 ).coerceAtLeast(120.dp)
                 // نسبة التقدم اللحظية — الماضي من الفترة ÷ كاملها بقيمة
                 // متصلة (لا أعداد صحيحة) كي يتحرك السائل مع كل ثانية:
@@ -460,6 +463,10 @@ private fun HeroCard(
                     sideDp = side,
                     modifier = Modifier.size(side),
                 )
+                // v1.101 — بلاغ المالك: «كبر حجم النقطه السائله الخاصه
+                // بالوقت المتبقي و كبر نص الوقت المتبقي» — سقفُها ٥٢٠←٥٦٠dp
+                // فالشاشات الأطول تربح مباشرةً، ومع أنحاف الشريطِ تحت
+                // النقطة تربح النقطةُ والنصُّ معاً
                 // زر خطبة الجمعة — **أيقونة صغيرة عائمة** (بلاغ المالك
                 // 2026-11-13: «صغر حجم ايقونه عرض الخطبه في الرئيسيه و
                 // اجعلها ايقونه صغيره بحيث لا يتم تصغير حجم النقطه السائله
@@ -733,8 +740,11 @@ private fun LiquidCountdown(
     // بكسلٍ يُوفَّر يذهب لسطح النقطة نفسها فتظهر أكبر
     // v1.90 (بلاغ المالك: «كبر حجم النقطه السائله شويه»): الشريط
     // ٦←٤٫٥dp والهوة ١٫٥←٠٫٧٥dp — والنقطة تربح الفارق كله
-    val strokeDp = 4.5f
-    val edgeGapDp = 0.75f
+    // v1.101 (بلاغ المالك: «كبر حجم النقطه السائله و كبر نص الوقت
+    // المتبقي»): الشريط ٤٫٥←٣٫٥dp والهوة ٠٫٧٥←٠٫٥dp — النقطة تربح
+    // كلُّ فرقٍ آخر فتظهر أكبر مع نصِّها الذي يتبع قطرَها رياضياً
+    val strokeDp = 3.5f
+    val edgeGapDp = 0.5f
     val trackDp = CountdownLiquidMath.trackRadius(sideDp.value, strokeDp / 2f + edgeGapDp)
     val ringInnerDp = trackDp - strokeDp / 2f
     val dropDp = CountdownLiquidMath.dropRadius(ringInnerDp, 0f) /
@@ -908,10 +918,12 @@ private fun PrayerTimesGrid(
     // — فواصل ٦dp وارتفاعٌ بحسب المحتوى بلا ارتفاعٍ مفروضٍ ولا توسيطٍ
     // قسري، ويُحتفظ بخُطّاف النقر (لا أثر له على الشكل) — ومرساةُ
     // المنبثق انتهت مع توسيطه في v1.98
-    // v1.99 — فواصل الشبكة ٦←٤dp: شبكةٌ أكثر إحكاماً والفارق للهيدر
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    // v1.101 — بلاغ المالك: «صغر حجم ايقونات المواقيت و ضمها شويه لخلق
+    // مساحه اضافيه لزياده طول الهيدر المربع» — فواصل الشبكة ٤←٢dp: البطاقات
+    // ملتصقة أكثر والفارق كله من الارتفاع يذهب للهيدر المربع فوقها
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         PrayerTimeKey.entries.toList().chunked(3).forEach { rowKeys ->
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 rowKeys.forEach { key ->
                     PrayerCard(
                         // يوم الجمعة: صلاة الظهر تُسمّى الجمعة (توجيه المالك alpha30)
@@ -959,7 +971,7 @@ private fun PrayerCard(
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(vertical = 3.dp, horizontal = 4.dp),
+            modifier = Modifier.padding(vertical = 2.dp, horizontal = 4.dp),
         ) {
             Text(
                 text = name,
@@ -969,7 +981,9 @@ private fun PrayerCard(
             Spacer(Modifier.height(1.dp))
             Text(
                 text = time,
-                style = MaterialTheme.typography.bodyMedium,
+                // v1.101 — بلاغ المالك: «صغر حجم ايقونات المواقيت اكثر» —
+                // الوقت ١٥←١٣sp بطاقةٌ أخفّ والفارق كلُّه للهيدر
+                style = MaterialTheme.typography.bodySmall,
                 color = if (active) scheme.onSecondaryContainer else scheme.onBackground,
                 // v1.93 — «٠٥:٠٢ ص» في سطرٍ واحدٍ لا ينكسر حرفُ ص/م تحته
                 maxLines = 1,
