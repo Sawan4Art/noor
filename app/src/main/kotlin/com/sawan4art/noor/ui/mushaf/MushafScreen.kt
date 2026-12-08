@@ -1777,7 +1777,7 @@ private fun SurahChooserPanel(
             // **v1.102 — التحقق من عدد آيات السورة**: «مريم ٥٠» صحيحةٌ
             // (مريم ٩٨ آية) لكن «مريم ٥٠٠» رقمٌ أعلى من سقفها فلا قفزةً
             // خاطئةً صامتةً — يُسقَط فتظهر رسالة «لا نتائج» الدالة
-            val maxAyah = surahCounts.getOrNull((target ?: 0) - 1)
+            val maxAyah = surahCounts?.get(target)
             if (target != null && (maxAyah == null || jump.ayah <= maxAyah)) {
                 jumpResolved = target to jump.ayah
             }

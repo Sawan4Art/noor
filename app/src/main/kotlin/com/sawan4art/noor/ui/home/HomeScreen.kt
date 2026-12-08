@@ -180,7 +180,7 @@ fun HomeScreen(
         HeroCard(
     next = next,
             now = now,
-            city = city,
+            city = settings.city,
             locating = locating,
             /** v1.102 — رسالة تحديد الموقع تُعرض تحت صف الموقع */
             locationMessage = state.locationMessage,
@@ -207,7 +207,11 @@ fun HomeScreen(
                 rawatibFor = key
             },
             // v1.102 — زر خطبة الجمعة داخل بطاقة الجمعة نفسها
-            onKhutbah = if (khutbahVisible) onKhutbahClick else null,
+            onKhutbah = if (khutbahVisible) {
+                { khutbahOpen = true }
+            } else {
+                null
+            },
         )
         Spacer(Modifier.height(6.dp))
         // سطر الصدقة الجارية — **جملة ثابتة غير متغيرة** بأمر المالك
