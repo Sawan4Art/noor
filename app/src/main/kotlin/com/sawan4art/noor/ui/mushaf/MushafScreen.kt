@@ -1756,6 +1756,10 @@ private fun SurahChooserPanel(
     // السور المطابقة لاسم البحث (alpha63) — وقفزة الآية «مريم ٥٠»
     var surahMatches by remember { mutableStateOf<List<Int>>(emptyList()) }
     var surahJump by remember { mutableStateOf<Pair<Int, Int>?>(null) } // (سورة، آية)
+    // **v1.103 — رسالة السقف الحقيقي** (مواصفة المالك): «إذا كان رقم
+    // الآية أكبر من عدد آيات السورة أو أقل من ١: أظهر رسالة واضحة
+    // ومفيدة (مثلاً: سورة البقرة تحتوي على 286 آية فقط)»
+    var jumpError by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(query) {
         val q = query.trim()
         if (q.isEmpty()) {
@@ -1763,6 +1767,7 @@ private fun SurahChooserPanel(
             searching = false
             surahMatches = emptyList()
             surahJump = null
+            jumpError = null
             return@LaunchedEffect
         }
         searching = true
@@ -1774,13 +1779,18 @@ private fun SurahChooserPanel(
         if (jump != null) {
             val target = matched.firstOrNull()
                 ?: MushafSearch.matchingSurahs(jump.suraNameQuery, names).firstOrNull()
-            // **v1.102 — التحقق من عدد آيات السورة**: «مريم ٥٠» صحيحةٌ
-            // (مريم ٩٨ آية) لكن «مريم ٥٠٠» رقمٌ أعلى من سقفها فلا قفزةً
-            // خاطئةً صامتةً — يُسقَط فتظهر رسالة «لا نتائج» الدالة
+            // **v1.102 التحقق من عدد آيات السورة** وطوّره v1.103: رقمٌ
+            // أعلى من سقف السورة يعرض رسالة العدد الحقيقي بدل «لا نتائج»
             val maxAyah = surahCounts?.get(target)
             if (target != null && (maxAyah == null || jump.ayah <= maxAyah)) {
                 jumpResolved = target to jump.ayah
+                jumpError = null
+            } else if (target != null && maxAyah != null) {
+                jumpError = "سورة " + MushafSurahs.name(target) + " تحتوي على " +
+                    MushafSurahs.arabicDigits(maxAyah) + " آية فقط"
             }
+        } else {
+            jumpError = null
         }
         surahMatches = matched
         surahJump = jumpResolved
@@ -1814,7 +1824,7 @@ private fun SurahChooserPanel(
             icon = NoorIcons.Mushaf,
             accent = MaterialTheme.colorScheme.primary,
             title = "المصحف",
-            subtitle = "اختر سورة أو جزءاً أو ابحث باسمها أو «مريم ٥٠»",
+            subtitle = "اختر سورة أو جزءاً أو ابحث باسمها أو بكلمة من الآية",
             onClose = onDismiss,
         )
 
@@ -1850,7 +1860,7 @@ private fun SurahChooserPanel(
             singleLine = true,
             placeholder = {
                 Text(
-                    text = "ابحث: اسم سورة، أو كلمة من الآية، أو «مريم ٥٠»",
+                    text = "ابحث: اسم سورة، أو كلمة من الآية، أو اسم السورة ورقم آيتها",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -1880,18 +1890,29 @@ private fun SurahChooserPanel(
                 .padding(horizontal = 14.dp, vertical = 8.dp),
         )
 
-        // نتائج البحث تعلو القائمتين: قفزة الآية «مريم ٥٠» ثم السور
-        // المطابقة بالاسم ثم آيات الكلمة (alpha63 — بلاغ المالك: «اجعل
-        // البحث … يدعم البحث باسم السوره و عده كلمات او كلمه واحده و
-        // يدعم البحث برقم الايه … مثلا مريم ٥٠ فتأتي له الايه رقم ٥٠ من
-        // سوره مريم و هكذا»)
+        // v1.103 — رسالة السقف الحقيقي فوق النتائج مباشرةً
+        if (jumpError != null) {
+            Text(
+                text = jumpError,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 4.dp),
+            )
+        }
+
+        // نتائج البحث تعلو القائمتين: قفزة الآية ثم السور
+        // المطابقة بالاسم ثم آيات الكلمة
         when {
             results != null || surahMatches.isNotEmpty() -> {
                 val hits = results ?: emptyList()
                 if (hits.isEmpty() && surahMatches.isEmpty()) {
                     Text(
                         text = "لا نتائج — جرّب اسم سورة، أو كلمة من الآية " +
-                            "بلا تشكيل، أو «اسم السورة ورقم الآية» مثل: مريم ٥٠",
+                            "بلا تشكيل، أو «اسم السورة ورقم الآية» مثل: البقرة ٢٥٥",
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall,
                         textAlign = TextAlign.Center,

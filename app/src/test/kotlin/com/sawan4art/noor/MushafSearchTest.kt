@@ -129,8 +129,9 @@ class MushafSearchTest {
         assertEquals(null, MushafSearch.extractSurahJump(""))
         // والرقم وحده بلا اسمٍ لا قفزة — البحث بالآية يحتاج اسم السورة أولاً
         assertEquals(null, MushafSearch.extractSurahJump("٥٠"))
-        // ورقمٌ خارج المصحف يُرفض
-        assertEquals(null, MushafSearch.extractSurahJump("مريم 999"))
+        // ورقمٌ فوق سقف السورة يمرّ للفحص — تظهر رسالة العدد الحقيقي
+        // في الواجهة بدل رفضٍ صامت (مواصفة المالك v1.103)
+        assertEquals(999, MushafSearch.extractSurahJump("مريم 999")!!.ayah)
     }
 
     @Test

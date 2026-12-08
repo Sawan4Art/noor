@@ -112,17 +112,18 @@ class CountdownLiquidMathTest {
     @Test
     fun `خط العداد محكوم بسقف وأرضية`() {
         // alpha44 ثم v1.90 (سقف ٣٤ بعد «صغر من حجم خط ارقام الوقت
-        // المتبقي») — **v1.102 بلاغ المالك: «كبر خط الوقت المتبقى الى
-        // اقصى حد ممكن»** — السقف ٣٤←٦٤sp والأرضية ١٦ باقية، وشبكة
-        // أمان العرض في الواجهة تنكمش تلقائياً لو اتسع النص عن القطرة
-        assertTrue(CountdownLiquidMath.countdownFontSizeSp(500f) <= 64f)
+        // المتبقي») — **v1.103 بلاغ المالك: «كبر النقطه السائله … و كبر
+        // معها النص الداخلي الى اقصى حد ممكن»** — السقف ٦٤←٧٢sp
+        // والأرضية ١٦ باقية، وشبكة أمان العرض في الواجهة تنكمش
+        // تلقائياً لو اتسع النص عن القطرة
+        assertTrue(CountdownLiquidMath.countdownFontSizeSp(500f) <= 72f)
         assertTrue(CountdownLiquidMath.countdownFontSizeSp(5f) >= 16f)
         // في الهيرو الفعلي (side=216dp) الخط بارزٌ ومقروءٌ وفي حدود
         // السقف الجديد — لا أصغرَ من الأرضية ولا أكبرَ من السقف
         val track = CountdownLiquidMath.trackRadius(216f, 10f)
         val drop = CountdownLiquidMath.dropRadius(track - 4.5f, 11f)
         val fs = CountdownLiquidMath.countdownFontSizeSp(drop)
-        assertTrue("الخط في الهيرو خارج الحدود: $fs", fs in 16f..64f)
+        assertTrue("الخط في الهيرو خارج الحدود: $fs", fs in 16f..72f)
         assertTrue("الخط في الهيرو صغير جداً: $fs", fs >= 24f)
         // ولا يتجاوز أرضية المتن في أصغر قطرة معقولة — قراءة لنظر ضعيف
         assertTrue(CountdownLiquidMath.countdownFontSizeSp(44.5f) >= 16f)

@@ -84,10 +84,15 @@ object MushafSearch {
         if (trimmed.isEmpty()) return null
         val m = TRAILING_NUMBER.find(trimmed) ?: return null
         val digits = m.groupValues[1]
+        // v1.103 — أربعة أرقامٍ سقفُ التحليل (لا سورةً تتجاوز ٢٨٦): الأرقام
+        // الخارجة عن سقف السورة المبحوثة **تصل لفحص السورة** فتظهر رسالة
+        // العدد الحقيقي («سورة يس تحتوي على ٨٣ آية فقط») بدل رفضٍ صامتٍ
+        // يحوّل البحث لبحثٍ نصيٍّ مربك
+        if (digits.length > 4) return null
         val ayah = digits.map { c ->
             if (c in '٠'..'٩') c - '٠' else c - '0'
         }.reduceOrNull { acc, d -> acc * 10 + d } ?: return null
-        if (ayah !in 1..286) return null
+        if (ayah < 1) return null
         val namePart = trimmed.substring(0, m.range.first).trim()
             // «مريم آية ٥٠» / «مريم ايه ٥٠» — كلمة الآية تُسقَط (v1.102)
             .replace(Regex("\\s+(آية|ايه|آيه)$"), "")

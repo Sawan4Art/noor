@@ -681,18 +681,9 @@ object QuranAudioLibrary {
         }
         // (٤) everyayah — الشامل لكل الشيوخ
         if (downloadTo(context, QuranReciters.ayahUrl(reciter, sura, ayah), target)) return true
-        // (٤ب) v1.102 — مدير تنزيل النظام على نطاق صفحات التطبيق المضمون:
-        // رزمة HTTP مختلفةٌ كلياً عن الاتصال المباشر — على شبكةٍ تعتصر
-        // المباشرَ قد يمرُّ مديرُ النظام (وهو طريق التحديث ذاته الذي
-        // ينزّل الإصدارات بنجاحٍ على شبكة المالك) فتُنقَذ الآية بعده
-        if (runCatching {
-                val url = QuranReciters.pagesAyahUrl(reciter, sura, ayah)
-                    ?: return@runCatching false
-                DownloadStack.fetchViaManager(context, url, target)
-            }.getOrDefault(false)
-        ) {
-            return true
-        }
+        // v1.103 — الطريق (٤ب) المضاف في v1.102 أُزيل: كان تكراراً
+        // خالصاً — downloadTo نفسه يجرب مديرَ النظام بعد المخّ على **كل
+        // رابطٍ** منذ v1.93 فلا حاجة لنداءٍ مستقلٍّ على نطاقٍ واحد
         // (٥) CDN ٦٤ — للشيخ صاحب الإصدار النظير
         QuranReciters.fallbackUrl(reciter, global)?.let { url ->
             if (downloadTo(context, url, target)) return true
@@ -816,50 +807,70 @@ object QuranAudioLibrary {
         downloadViaAppStack(url, target) ||
             DownloadStack.fetchViaManager(context, url, target)
 
-    private fun downloadViaAppStack(url: String, target: File): Boolean = runCatching {
-        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 12_000
-            // مصدر التلاوات يقوده ويطوله — صبرٌ أطول ينجّي الآيات العالقة
-            readTimeout = 30_000
-            instanceFollowRedirects = true
-            // هوية متصفحٍ عادية — الفلاتر تردّ على الهوية الغريبة (v1.93)
-            setRequestProperty("User-Agent", DownloadStack.userAgent())
+    private fun downloadViaAppStack(url: String, target: File): Boolean {
+        // v1.103 — سبب الفشل الحقيقي يُلتقط ويُسجَّل (بلاغ المالك: «اضف
+        // تسجيل اخطاء واضح ومفصل يوضح بالضبط … ما هو الرابط أو المسار
+        // النهائي الذي يحاول التحميل منه وما هو كود الخطأ أو سبب الفشل
+        // الحقيقي») — كود HTTP أو نوع الاستثناء بالحرف في دفتر الأعطال
+        var failReason = ""
+        val ok = try {
+            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 12_000
+                // مصدر التلاوات يقوده ويطوله — صبرٌ أطول ينجّي الآيات العالقة
+                readTimeout = 30_000
+                instanceFollowRedirects = true
+                // هوية متصفحٍ عادية — الفلاتر تردّ على الهوية الغريبة (v1.93)
+                setRequestProperty("User-Agent", DownloadStack.userAgent())
+            }
+            conn.connect()
+            if (conn.responseCode !in 200..299) {
+                failReason = "HTTP ${conn.responseCode}"
+                conn.disconnect()
+                false
+            } else {
+                // v1.100 — رفض المحتوى غير الوسائطي **قبل** حفظ بايتٍ واحدٍ:
+                // شبكةٌ حاجبةٌ تردّ صفحة HTML كود 200 فتُحفظ قديماً كملفٍ صوتيٍّ
+                // تالفٍ «منزّلٍ» لا يعمل — نصيحة مطوّري مشغّلات الوسائط (تحقق
+                // النمط لا الامتداد): text/html وjson وplain تُرفض فوراً
+                val ctype = conn.contentType ?: ""
+                val textish = ctype.contains("text/html") || ctype.contains("application/json") ||
+                    ctype.contains("text/plain") || ctype.contains("application/xhtml")
+                if (textish) {
+                    failReason = "رد غير صوتي ($ctype)"
+                    conn.disconnect()
+                    false
+                } else {
+                    target.parentFile?.mkdirs()
+                    val tmp = File(target.parentFile, "${target.name}.part")
+                    conn.inputStream.use { input ->
+                        tmp.outputStream().use { output -> input.copyTo(output) }
+                    }
+                    conn.disconnect()
+                    // الجذر المُصلَح (alpha58 — بلاغ المالك: «يقول جاري التحميل و
+                    // الشريط لا يتقدم حتى خطوة»): الحكم على الاكتمال كان بعد rename
+                    // بحساب length() للملف المنقول نفسه فطوله صفرٌ دائماً — كل آيةٍ
+                    // نزلت سليمةً حُسبت فاشلةً وأُعيد تنزيلها خمس مرات وظلّ العدّاد
+                    // والشريط على صفر. الآن الحكم من حجم المؤقت قبل النقل:
+                    // **وv1.100: وفحصُ البصمة السحرية قبل التسمية** فلا يظل ردٌّ تالفٌ
+                    // باسم mp3 أبداً (انظر sniffAudio)
+                    if (!isAudioFile(tmp)) {
+                        failReason = "محتوى بلا بصمة صوت"
+                        tmp.delete()
+                        false
+                    } else {
+                        finalizeDownloadFile(tmp, target)
+                    }
+                }
+            }
+        } catch (t: Throwable) {
+            failReason = t.javaClass.simpleName
+            false
         }
-        conn.connect()
-        if (conn.responseCode !in 200..299) {
-            conn.disconnect()
-            return@runCatching false
+        if (!ok) {
+            com.sawan4art.noor.util.CrashLog.breadcrumb("مخّ التطبيق ✗ $failReason $url")
         }
-        // v1.100 — رفض المحتوى غير الوسائطي **قبل** حفظ بايتٍ واحدٍ:
-        // شبكةٌ حاجبةٌ تردّ صفحة HTML كود 200 فتُحفظ قديماً كملفٍ صوتيٍّ
-        // تالفٍ «منزّلٍ» لا يعمل — نصيحة مطوّري مشغّلات الوسائط (تحقق
-        // النمط لا الامتداد): text/html وjson وplain تُرفض فوراً
-        val ctype = conn.contentType ?: ""
-        val textish = ctype.contains("text/html") || ctype.contains("application/json") ||
-            ctype.contains("text/plain") || ctype.contains("application/xhtml")
-        if (textish) {
-            conn.disconnect()
-            return@runCatching false
-        }
-        target.parentFile?.mkdirs()
-        val tmp = File(target.parentFile, "${target.name}.part")
-        conn.inputStream.use { input ->
-            tmp.outputStream().use { output -> input.copyTo(output) }
-        }
-        conn.disconnect()
-        // الجذر المُصلَح (alpha58 — بلاغ المالك: «يقول جاري التحميل و
-        // الشريط لا يتقدم حتى خطوة»): الحكم على الاكتمال كان بعد rename
-        // بحساب length() للملف المنقول نفسه فطوله صفرٌ دائماً — كل آيةٍ
-        // نزلت سليمةً حُسبت فاشلةً وأُعيد تنزيلها خمس مرات وظلّ العدّاد
-        // والشريط على صفر. الآن الحكم من حجم المؤقت قبل النقل:
-        // **وv1.100: وفحصُ البصمة السحرية قبل التسمية** فلا يظل ردٌّ تالفٌ
-        // باسم mp3 أبداً (انظر sniffAudio)
-        if (!isAudioFile(tmp)) {
-            tmp.delete()
-            return@runCatching false
-        }
-        finalizeDownloadFile(tmp, target)
-    }.getOrDefault(false)
+        return ok
+    }
 
     /**
      * إنهاء تنزيلٍ ناجح: المؤقت المكتمل يُسمّى نهائياً والحكم من حجمة

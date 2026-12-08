@@ -53,6 +53,7 @@ object DownloadStack {
         val query = DownloadManager.Query().setFilterById(id)
         val deadline = System.currentTimeMillis() + WAIT_MS
         var ok = false
+        var lastStatus = -1
         while (System.currentTimeMillis() < deadline) {
             Thread.sleep(POLL_MS)
             dm.query(query)?.use { cursor ->
@@ -64,7 +65,15 @@ object DownloadStack {
                                 ok = copyFromManager(context, dm, id, target)
                                 return@use
                             }
-                            DownloadManager.STATUS_FAILED -> return@use
+                            DownloadManager.STATUS_FAILED -> {
+                                // v1.103 — سبب فشل مدير النظام الحقيقي يُسجَّل:
+                                // COLUMN_REASON (كود الخطأ من طبقة النظام نفسها)
+                                val reasonCol = cursor.getColumnIndex(
+                                    DownloadManager.COLUMN_REASON,
+                                )
+                                lastStatus = if (reasonCol >= 0) cursor.getInt(reasonCol) else -1
+                                return@use
+                            }
                         }
                     }
                 }
@@ -72,6 +81,12 @@ object DownloadStack {
             if (ok) break
         }
         runCatching { dm.remove(id) }
+        if (!ok) {
+            // v1.103 — تسجيل الفشل بالرابط الكامل وكود سبب النظام
+            com.sawan4art.noor.util.CrashLog.breadcrumb(
+                "مدير النظام ✗ (سبب $lastStatus) $url",
+            )
+        }
         ok
     }.getOrDefault(false)
 
@@ -89,6 +104,16 @@ object DownloadStack {
                 java.io.FileInputStream(pfd).use { input ->
                     tmp.outputStream().use { output -> input.copyTo(output) }
                 }
+            }
+            // **v1.103 — فحص البصمة نفسه الذي يمرّ به المباشر**: مديرُ
+            // النظام كان يحفظ أي ردٍّ كود ٢٠٠ (صفحة HTML من شبكةٍ حاجبةٍ
+            // أو بورتالٍ أسير) كملفٍ صوتيٍّ «ناجحاً» تالفاً — عين بلاغ
+            // v1.100 «الفاتحه لا تعمل صوتياً بالرغم من تنزيلها». الآن
+            // الرد غير الصوتي يُحذف قبل التسمية فتعود المحاولة فشلاً
+            // صريحاً وتمضي في الطريق التالي
+            if (!QuranAudioLibrary.isAudioFile(tmp)) {
+                tmp.delete()
+                return false
             }
             QuranAudioLibrary.finalizeDownloadFile(tmp, target)
         }
