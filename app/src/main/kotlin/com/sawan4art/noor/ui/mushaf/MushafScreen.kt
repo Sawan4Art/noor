@@ -1891,9 +1891,9 @@ private fun SurahChooserPanel(
         )
 
         // v1.103 — رسالة السقف الحقيقي فوق النتائج مباشرةً
-        if (jumpError != null) {
+        jumpError?.let { msg ->
             Text(
-                text = jumpError,
+                text = msg,
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.Bold,
