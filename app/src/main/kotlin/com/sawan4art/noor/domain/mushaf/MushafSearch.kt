@@ -76,6 +76,8 @@ object MushafSearch {
      * استخراج «اسم السورة + رقم الآية» من نصّ البحث — «مريم ٥٠» و«مريم
      * 50» و«آل عمران ٢٠٠» كلها تعود باسم السورة ورقمها، وبدون رقمٍ في
      * الذيل يعود null فالبحث باسمٍ أو كلمةٍ آيةٍ كما هو.
+     * v1.102 — صيغ أرحب: «سورة مريم ٥٠» تُسقِط السابقة، و«مريم آية ٥٠»
+     * و«مريم ايه ٥٠» تُسقِط كلمة الآية بين الاسم والرقم.
      */
     fun extractSurahJump(query: String): SurahJump? {
         val trimmed = query.trim()
@@ -87,6 +89,10 @@ object MushafSearch {
         }.reduceOrNull { acc, d -> acc * 10 + d } ?: return null
         if (ayah !in 1..286) return null
         val namePart = trimmed.substring(0, m.range.first).trim()
+            // «مريم آية ٥٠» / «مريم ايه ٥٠» — كلمة الآية تُسقَط (v1.102)
+            .replace(Regex("\\s+(آية|ايه|آيه)$"), "")
+            // «سورة مريم ٥٠» — السابقة تُسقَط
+            .replace(Regex("^(سورة|سوره|سور)\\s+"), "")
         if (namePart.isEmpty()) return null
         return SurahJump(namePart, ayah)
     }

@@ -334,12 +334,10 @@ class AlarmService : Service() {
                 .putExtra(AlarmActivity.EXTRA_NOTE, note),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val openAppPi = PendingIntent.getActivity(
-            this,
-            3,
-            Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+        // v1.102 — الضغط على الإشعار نفسه يفتح **شاشة الإيقاف** مباشرةً
+        // (بلاغ المالك: «اضف زر ايقاف للاذان في شريط الاشعارات») — لا
+        // فتحَ للتطبيق الرئيسي بعد الآن؛ زر الإيقاف في شريط الإشعارات
+        // باقٍ والشاشة تُستدعى بالضغط على جسم الإشعار أيضاً
 
         val title = when (mode) {
             MODE_IQAMAH -> "قد قامت الصلاة — $prayerName"
@@ -357,7 +355,7 @@ class AlarmService : Service() {
             .setContentTitle(title)
             .setContentText(text)
             .setOngoing(true)
-            .setContentIntent(openAppPi)
+            .setContentIntent(openPi)
             .setFullScreenIntent(openPi, true) // انبثاق فوق شاشة القفل
             .addAction(0, "إيقاف", stopPi)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
@@ -560,6 +558,10 @@ class AlarmService : Service() {
     }
 
     private fun releasePlayer() {
+        // v1.102 — الإلغاء في المسار الموحّد نفسه: أي نهايةٍ للصوت
+        // (اكتمال/خطأ/أمان/إيقاف/مكالمة) يمضي من هنا فيسقط الاهتزاز
+        // معه ولو سكت مسارٌ آخر من مسارات الإلغاء
+        VibrationRinger.cancel(this)
         safetyStop?.let { handler.removeCallbacks(it) }
         safetyStop = null
         player?.let { p ->

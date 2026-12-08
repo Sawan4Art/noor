@@ -170,11 +170,11 @@ data class UpdatePrefs(
      */
     val autoUpdateEnabled: Boolean = true,
     /**
-     * شبكة التنزيل التلقائي — **وايفاي فقط افتراضياً** (بلاغ المالك:
-     * «اضف امكانيه اختيار تنزيل التحديث التلقائي على وايفاي فقط او على
-     * اي شبكه»): true = شبكات غير محسوبة فقط، false = حتى بيانات المحمول.
+     * شبكة التنزيل التلقائي — **v1.102 بلاغ المالك: «اجعل التحديث التلقائي
+     * يعمل في الخلفيه طالما في اتصال انترنت» — الافتراضي أي شبكةٍ لا واي
+     * فاي فقط**: true = شبكات غير محسوبة فقط، false = حتى بيانات المحمول.
      */
-    val autoUpdateWifiOnly: Boolean = true,
+    val autoUpdateWifiOnly: Boolean = false,
 )
 
 /**
@@ -902,7 +902,7 @@ class SettingsRepository(private val context: Context) {
             lastNotifiedAt = p[Keys.UPDATE_NOTIFIED_AT] ?: 0L,
             dismissedVersion = p[Keys.UPDATE_DISMISSED],
             autoUpdateEnabled = p[Keys.UPDATE_AUTO_ENABLED] ?: true,
-            autoUpdateWifiOnly = p[Keys.UPDATE_AUTO_WIFI_ONLY] ?: true,
+            autoUpdateWifiOnly = p[Keys.UPDATE_AUTO_WIFI_ONLY] ?: false,
         )
     }
 

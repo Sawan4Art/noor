@@ -22,6 +22,10 @@ object AdhanSoundPlayer {
     /** سياق المعاينة الحالية — لإيقاف الاهتزاز في stop() بلا معامل (بلاغ v1.71) */
     private var playingContext: Context? = null
 
+    /** v1.102 — أمان المعاينة: نهايةٌ قسرية إن جمَد المشغّل بلا نهايةٍ ولا خطأ */
+    private val handler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
+    private var safetyStop: Runnable? = null
+
     val isPlaying: Boolean
         get() = runCatching { player?.isPlaying == true }.getOrDefault(false)
 
@@ -79,9 +83,19 @@ object AdhanSoundPlayer {
         if (vibrate) {
             VibrationRinger.startLooping(context)
         }
+        // v1.102 — أمان المعاينة (بلاغ المالك: «الاهتزاز لا يتوقف الا
+        // اذا اغلقت التطبيق»): مشغّلٌ يجمد على بعض الأجهزة بلا اكتمالٍ
+        // ولا خطأٍ كان يترك اهتزازَ المعاينة يرنّ للأبد — نهايةٌ قسرية
+        // بعد ١٠ دقائق على مسار stop الموحّد (الصوت والاهتزاز معاً)
+        safetyStop?.let { handler.removeCallbacks(it) }
+        val s = Runnable { stop() }
+        safetyStop = s
+        handler.postDelayed(s, 10 * 60_000L)
     }
 
     fun stop() {
+        safetyStop?.let { handler.removeCallbacks(it) }
+        safetyStop = null
         player?.let { p ->
             runCatching { if (p.isPlaying) p.stop() }
             runCatching { p.release() }

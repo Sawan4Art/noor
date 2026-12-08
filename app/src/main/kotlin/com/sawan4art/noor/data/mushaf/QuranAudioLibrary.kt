@@ -681,6 +681,18 @@ object QuranAudioLibrary {
         }
         // (٤) everyayah — الشامل لكل الشيوخ
         if (downloadTo(context, QuranReciters.ayahUrl(reciter, sura, ayah), target)) return true
+        // (٤ب) v1.102 — مدير تنزيل النظام على نطاق صفحات التطبيق المضمون:
+        // رزمة HTTP مختلفةٌ كلياً عن الاتصال المباشر — على شبكةٍ تعتصر
+        // المباشرَ قد يمرُّ مديرُ النظام (وهو طريق التحديث ذاته الذي
+        // ينزّل الإصدارات بنجاحٍ على شبكة المالك) فتُنقَذ الآية بعده
+        if (runCatching {
+                val url = QuranReciters.pagesAyahUrl(reciter, sura, ayah)
+                    ?: return@runCatching false
+                DownloadStack.fetchViaManager(context, url, target)
+            }.getOrDefault(false)
+        ) {
+            return true
+        }
         // (٥) CDN ٦٤ — للشيخ صاحب الإصدار النظير
         QuranReciters.fallbackUrl(reciter, global)?.let { url ->
             if (downloadTo(context, url, target)) return true

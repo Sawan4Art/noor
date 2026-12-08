@@ -112,10 +112,16 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), c
     data class HomeUiState(
         val settings: NoorSettingsState = NoorSettingsState(),
         val nowMillis: Long = System.currentTimeMillis(),
+        /** رسالة تحديد الموقع الأخيرة — null = لا رسالة (v1.102) */
+        val locationMessage: String? = null,
     )
 
-    val uiState: StateFlow<HomeUiState> = combine(settings, ticker) { s, t ->
-        HomeUiState(s, t)
+    /** رسالة الموقع — نجاحٌ صامت (null) أو سببٌ واضحٌ لعدم التحديد */
+    private val _locationMessage = MutableStateFlow<String?>(null)
+    val locationMessage: StateFlow<String?> = _locationMessage
+
+    val uiState: StateFlow<HomeUiState> = combine(settings, ticker, _locationMessage) { s, t, m ->
+        HomeUiState(s, t, m)
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5_000),
@@ -152,6 +158,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), c
             return
         }
         _locating.value = true
+        _locationMessage.value = null
         viewModelScope.launch {
             try {
                 CrashLog.breadcrumb("الموقع: البوابات مفتوحة — بدء القراءة")
@@ -164,25 +171,39 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), c
                     // فأي استثناءٍ من جلب الاسم أو الحفظ كان يُقتل به
                     // العملية. كل الشاكلة الآن محصّنة: فشلٌ يُسجَّل في دفتر
                     // الأعطال ويُعرض رسالةً بدل الإغلاق.
+                    // **v1.102 — إصلاح «يظهر دائماً موقع القاهرة»**: فشل
+                    // ترجمة الإحداثيات كان يُبدَّل صامتاً بنتيجة افتراضية
+                    // قيمُها القاهرة — فالحفظ كان يكتب «القاهرة، مصر» فوق
+                    // الموقع الحقيقي. الآن الفشل يحفظ الإحداثيات الحقيقية
+                    // (ومواقيت الصلاة تُحسب منها بدقة) تحت اسم «موقعي
+                    // الحالي» مع رسالةٍ توضّح ما حدث — لا تزييفَ بعد اليوم.
                     val geo = runCatching {
                         geocoder.reverseGeocode(coords.first, coords.second)
                     }.onFailure {
                         CrashLog.note("الموقع: فشل جلب اسم المكان", it)
-                    }.getOrElse { CityGeocoder.CityResult() }
+                    }.getOrNull()
                     // توجيه المالك alpha20: «اسم القرية أو العزبة أو الكفر أولاً
                     // ثم اسم المدينة التابعة لها» — السطر = قرية، مدينة، محافظة
-                    val city = CityGeocoder.buildLocationLabel(
-                        geo.village, geo.city, geo.region, geo.country,
-                    )
+                    val city = if (geo != null) {
+                        CityGeocoder.buildLocationLabel(
+                            geo.village, geo.city, geo.region, geo.country,
+                        )
+                    } else {
+                        _locationMessage.value =
+                            "تعذّر جلب اسم المكان من الإنترنت — حُفظت إحداثيات موقعك فمواقيت الصلاة دقيقة"
+                        "موقعي الحالي"
+                    }
                     runCatching {
                         repository.setLocation(city, coords.first, coords.second)
                     }.onFailure {
                         CrashLog.note("الموقع: فشل حفظ الموقع", it)
                     }
                 } else {
-                    // القراءة فشلت والبوابات كلها كانت مفتوحة — سكوتٌ هادئٌ
-                    // وسجلٌّ في دفتر الأعطال والموقع يبقى كما كان — حوارُ
-                    // البوابات وحدَه هو الإلزامي (أمر المالك 2026-11-13)
+                    // **v1.102 — القراءة فشلت والبوابات مفتوحة**: رسالةٌ
+                    // واضحةٌ بدل الصمت الذي يجعل المستخدم يظنّ أن الموقع
+                    // «القاهرة» الافتراضي هو نتيجة التحديد
+                    _locationMessage.value =
+                        "تعذّر قراءة موقعك — تأكد من تفعيل خدمة الموقع ومنح إذن «الموقع الدقيق» ثم أعد المحاولة"
                     CrashLog.note("الموقع: القراءة فشلت بلا نتيجة والبوابات مفتوحة", null)
                 }
             } catch (t: Throwable) {

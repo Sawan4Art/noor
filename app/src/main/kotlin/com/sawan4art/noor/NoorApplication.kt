@@ -42,6 +42,10 @@ class NoorApplication : Application() {
         UpdateManager.init(this)
         UpdateNotifier.ensureChannel(this)
         UpdateWorker.schedule(this)
+        // v1.102 — عدّاد التثبيت المجهول: نداءٌ صامتٌ واحدٌ عند أول
+        // تشغيلٍ بعد التثبيت (بلا أي بياناتٍ شخصية — إفصاحٌ كاملٌ في
+        // سياسة الخصوصية)، والرابط فارغٌ فلا اتصالً حتى يضبطه المالك
+        com.sawan4art.noor.data.telemetry.InstallPing.pingIfFirstLaunch(this)
         // الطابور الدائم لأصوات الشيوخ (alpha63) — لو ماتت العملية وسط
         // تنزيلٍ (إغلاق من الريسنتس أو إعادة تشغيل الجهاز) كان التنزيل
         // يموت صامتاً فيبدو «بعض الأصوات لا تُنزَّل»؛ الآن كل إدخالٍ في

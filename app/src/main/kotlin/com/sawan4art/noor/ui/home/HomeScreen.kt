@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Rect
@@ -177,10 +178,12 @@ fun HomeScreen(
         // المتبقي عايزك تكبرها اكثر» — الهيدر يكسر حشوة العمود فيصل
         // لعرض الشاشة كاملاً فتصير النقطة السائلة أكبر بقدر الفرق
         HeroCard(
-            next = next,
+    next = next,
             now = now,
-            city = settings.city,
+            city = city,
             locating = locating,
+            /** v1.102 — رسالة تحديد الموقع تُعرض تحت صف الموقع */
+            locationMessage = state.locationMessage,
             onDetectLocation = onDetectLocation,
             isFriday = khutbahVisible,
             onKhutbahClick = { khutbahOpen = true },
@@ -203,6 +206,8 @@ fun HomeScreen(
                 com.sawan4art.noor.util.BubbleSfx.play(context)
                 rawatibFor = key
             },
+            // v1.102 — زر خطبة الجمعة داخل بطاقة الجمعة نفسها
+            onKhutbah = if (khutbahVisible) onKhutbahClick else null,
         )
         Spacer(Modifier.height(6.dp))
         // سطر الصدقة الجارية — **جملة ثابتة غير متغيرة** بأمر المالك
@@ -374,6 +379,8 @@ private fun HeroCard(
     now: ZonedDateTime,
     city: String,
     locating: Boolean,
+    /** v1.102 — رسالة تحديد الموقع الأخيرة (نجاحٌ صامت = null) */
+    locationMessage: String? = null,
     onDetectLocation: () -> Unit,
     /** يوم الجمعة ومع تفعيل الإعدادات — يظهر زر خطبة الجمعة (alpha54/56) */
     isFriday: Boolean,
@@ -467,50 +474,10 @@ private fun HeroCard(
                 // بالوقت المتبقي و كبر نص الوقت المتبقي» — سقفُها ٥٢٠←٥٦٠dp
                 // فالشاشات الأطول تربح مباشرةً، ومع أنحاف الشريطِ تحت
                 // النقطة تربح النقطةُ والنصُّ معاً
-                // زر خطبة الجمعة — **أيقونة صغيرة عائمة** (بلاغ المالك
-                // 2026-11-13: «صغر حجم ايقونه عرض الخطبه في الرئيسيه و
-                // اجعلها ايقونه صغيره بحيث لا يتم تصغير حجم النقطه السائله
-                // الخاصه ب الوقت المتبقي بسبب زر عرض الخطبه و اكتب تحت
-                // الزر كلمه الخطبة»): **طبقة عائمة** على زاوية منطقة النقطة
-                // لا تأخذ حقلاً من ترتيب العمود فلا تلمس النقطة السائلة
-                // مساحةً واحدةً — تظل بأكبر مقاسٍ لها — والأيقونة ١٦dp
-                // داخل دائرةٍ صغيرةٍ والكلمة «الخطبة» تحتها كما أمر
-                if (isFriday) {
-                    // بلاغ المالك 2026-11-13 (الصورة بالتوضيح الأحمر):
-                    // «انقل زر عرض الخطبه فوق التاريخ مباشره لاكن بعد
-                    // مسافه من هيدر التاريخ و يكون على اليمين» — فالطبقة
-                    // العائمة انتقلت من زاوية الأعلى إلى **زاوية الأسفل**
-                    // (البداية = اليمين في RTL) فوق صفّ التواريخ مباشرة
-                    // وبمسافةٍ عنه (10dp) — ولا تزال طبقةً عائمةً لا تاخد
-                    // حقلاً من ترتيب العمود فالنقطة السائلة تظل بأكبر
-                    // مقاسٍ لها كما قيس بلاغ v1.76
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .padding(bottom = 10.dp, start = 8.dp),
-                    ) {
-                        Surface(
-                            onClick = onKhutbahClick,
-                            shape = CircleShape,
-                            color = Color.White.copy(alpha = 0.14f),
-                        ) {
-                            Icon(
-                                imageVector = NoorIcons.Mosque,
-                                contentDescription = "خطبة الجمعة",
-                                tint = MaterialTheme.colorScheme.secondary,
-                                modifier = Modifier.padding(8.dp).size(16.dp),
-                            )
-                        }
-                        Text(
-                            text = "الخطبة",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = noorColors.heroMuted,
-                            modifier = Modifier.padding(top = 2.dp),
-                        )
-                    }
-                }
+                // v1.102 — زر خطبة الجمعة **انتقل إلى بطاقة الجمعة نفسها**
+                // (بلاغ المالك: «زر عرض خطبه الجمعه اجعله يظهر في ايقونه
+                // وقت صلاه الجمعه») — الطبقة العائمة التي كانت هنا أُزيلت
+                // فالنقطة السائلة تتنفس بمساحةٍ أكبر والزر في مكانه الطبيعي
             }
             // v1.99 — الفجوة ٤←٢dp: كل توفيرٍ رأسيٍّ يذهب لصندوق النقطة
             Spacer(Modifier.height(2.dp))
@@ -542,6 +509,20 @@ private fun HeroCard(
                 locating = locating,
                 onDetectLocation = onDetectLocation,
             )
+            // v1.102 — رسالة تحديد الموقع: سببٌ واضحٌ بالعربية بدل
+            // «القاهرة» الصامتة التي ظنّ بها المستخدم أن التحديد عمل
+            if (locationMessage != null) {
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    text = locationMessage,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.secondary,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp),
+                )
+            }
         }
     }
 }
@@ -753,7 +734,11 @@ private fun LiquidCountdown(
     // v1.97 شبكة أمان العرض (نفس بلاغ «لا يظهر بشكل صحيح»): الوتر الآمن
     // داخل السائل = قطره × ٠٫٦٢ — لو القياس أعرض منه (أرقام أطول أو
     // شاشة شاذة الكثافة) ينكمش الخط بنسبةٍ واحدة قبل الرسم فلا فيض
-    val safeChordPx = dropDp * 1.24f * baseDensity.density
+    // v1.97 شبكة أمان العرض: الوتر الآمن داخل السائل — v1.102 بلاغ
+    // المالك «كبر خط الوقت المتبقى الى اقصى حد ممكن»: العامل ١٫٢٤←١٫٣٦
+    // (الوتر ٠٫٦٢←٠٫٦٨ من القطر) كي يحتمل الخطَّ الأكبر قبل انكماشِ
+    // الشبكة، ولا يزال بهامشٌ آمنٌ داخل دائرة السائل
+    val safeChordPx = dropDp * 1.36f * baseDensity.density
 
     // تخطيط النصوص يُقاس مرة واحدة فقط — لا قياس في كل إطار
     val remainingLayout = remember(remainingText, fontSizeSp, safeChordPx, textMeasurer, fitDensity) {
@@ -910,6 +895,8 @@ private fun PrayerTimesGrid(
     activeKey: PrayerTimeKey,
     today: LocalDate,
     onInfo: (PrayerTimeKey) -> Unit,
+    /** v1.102 — فتح خطبة الجمعة من بطاقتها، والفراغ يوم غير الجمعة أو مع الإيقاف */
+    onKhutbah: (() -> Unit)? = null,
 ) {
     // v1.89 — بطاقات المواقيت مضغوطة (بطاقات أصغر وخطٌ أصغر) والفارق
     // من ارتفاعها يذهب للهيدر المربع فوقها فيمتد لنصف الشاشة تقريباً
@@ -931,6 +918,12 @@ private fun PrayerTimesGrid(
                         time = TimeFormat.prayerTime(times[key]),
                         active = key == activeKey,
                         onInfo = { onInfo(key) },
+                        // v1.102 — زر الخطبة في بطاقة الجمعة وحدها (بلاغ
+                        // المالك: «اجعله يظهر في ايقونه وقت صلاه الجمعه»)
+                        khutbah = onKhutbah != null &&
+                            key == PrayerTimeKey.DHUHR &&
+                            today.dayOfWeek == DayOfWeek.FRIDAY,
+                        onKhutbah = onKhutbah,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -945,6 +938,9 @@ private fun PrayerCard(
     time: String,
     active: Boolean,
     onInfo: () -> Unit,
+    /** v1.102 — هذه بطاقة الجمعة؟ يظهر زر «الخطبة» داخلها */
+    khutbah: Boolean = false,
+    onKhutbah: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -989,6 +985,32 @@ private fun PrayerCard(
                 maxLines = 1,
                 softWrap = false,
             )
+            // v1.102 — زر خطبة الجمعة داخل بطاقتها: أيقونة المسجد صغيرةً
+            // والكلمة «الخطبة» بجوارها في سطرٍ واحدٍ مضغوطٍ داخل البطاقة
+            if (khutbah && onKhutbah != null) {
+                Spacer(Modifier.height(2.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(9.dp))
+                        .clickable(onClick = onKhutbah)
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                ) {
+                    Icon(
+                        imageVector = NoorIcons.Mosque,
+                        contentDescription = "خطبة الجمعة",
+                        tint = if (active) scheme.onSecondaryContainer else scheme.secondary,
+                        modifier = Modifier.size(13.dp),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        text = "الخطبة",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = if (active) scheme.onSecondaryContainer else scheme.secondary,
+                    )
+                }
+            }
         }
     }
 }

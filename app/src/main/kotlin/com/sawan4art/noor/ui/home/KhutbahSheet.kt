@@ -383,12 +383,28 @@ fun KhutbahEditorContent(
                             color = accent,
                         )
                         Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = KhutbahLibrary.fullText(preset),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            lineHeight = MaterialTheme.typography.bodySmall.lineHeight,
-                        )
+                        // v1.102 — النص داخل **إطارٍ** بحدٍّ واضحٍ وحشوةٍ من
+                        // كل الجهات وبخطٍ **عريض** (بلاغ المالك: «خلي الصفحه
+                        // ليها اطار و في داخلها النص و خلي النص فيها نص بخط
+                        // عريض») — فلا جزءاً متأكلاً من النص على اليمين
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = androidx.compose.foundation.BorderStroke(
+                                1.dp,
+                                MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                            ),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                text = KhutbahLibrary.fullText(preset),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                lineHeight = MaterialTheme.typography.bodySmall.lineHeight,
+                                modifier = Modifier.padding(12.dp),
+                            )
+                        }
                         Spacer(Modifier.height(14.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             SheetChip(
@@ -517,11 +533,24 @@ fun KhutbahEditorContent(
                         )
                         Spacer(Modifier.height(10.dp))
                     }
-                    Text(
-                        text = text.ifBlank { "لم تُكتب خطبة اليوم بعد — عد إلى الكتابة واكتبها" },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
+                    // v1.102 — النص داخل إطارٍ وخطٌ عريض (نفس بلاغ المالك)
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                        ),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = text.ifBlank { "لم تُكتب خطبة اليوم بعد — عد إلى الكتابة واكتبها" },
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(12.dp),
+                        )
+                    }
                     Spacer(Modifier.height(28.dp))
                 }
             }
@@ -657,23 +686,38 @@ fun KhutbahDisplaySheet(
                         Spacer(Modifier.height(12.dp))
                     }
                     val empty = savedTitle.isBlank() && savedText.isBlank() && savedImages.isEmpty()
-                    Text(
-                        text = if (empty) {
-                            "لم تُجهَّز خطبة الجمعة بعد — جهّزها من الإعدادات ← " +
-                                "خطبة الجمعة: اكتبها أو اعتمد خطبةً جاهزة، ثم تُعرض هنا يوم الجمعة."
-                        } else {
-                            savedText.ifBlank { "الخطبة صورٌ فقط — انظر الصور أعلاه" }
-                        },
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontSize = MaterialTheme.typography.bodyMedium.fontSize * textScale,
-                            lineHeight = MaterialTheme.typography.bodyMedium.lineHeight * textScale,
+                    // v1.102 — النص داخل إطارٍ بحدٍّ واضحٍ وبخطٍ عريض (بلاغ
+                    // المالك: «خلي الصفحه ليها اطار و في داخلها النص و خلي
+                    // النص فيها نص بخط عريض») — فلا جزءاً متأكلاً على اليمين
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
                         ),
-                        color = if (empty) {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
-                    )
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = if (empty) {
+                                "لم تُجهَّز خطبة الجمعة بعد — جهّزها من الإعدادات ← " +
+                                    "خطبة الجمعة: اكتبها أو اعتمد خطبةً جاهزة، ثم تُعرض هنا يوم الجمعة."
+                            } else {
+                                savedText.ifBlank { "الخطبة صورٌ فقط — انظر الصور أعلاه" }
+                            },
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontSize = MaterialTheme.typography.bodyMedium.fontSize * textScale,
+                                lineHeight = MaterialTheme.typography.bodyMedium.lineHeight * textScale,
+                            ),
+                            fontWeight = FontWeight.Bold,
+                            color = if (empty) {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                            modifier = Modifier.padding(12.dp),
+                        )
+                    }
                     Spacer(Modifier.height(28.dp))
                 }
             }
