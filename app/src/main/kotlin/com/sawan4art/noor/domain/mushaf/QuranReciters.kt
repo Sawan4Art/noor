@@ -84,21 +84,15 @@ object QuranReciters {
         // المجود (v1.85 بلاغ المالك) — مجلد everyayah ٦٤kbps ونظيره
         // ar.husarymujawwad يخدم ١٢٨ قياساً حياً فصار طريقه الأول
         Reciter("husary_mujawwad", "الحصري المجود", "Husary_Mujawwad_64kbps", "مصر", Origin.EGYPTIAN, "ar.husarymujawwad", cdnHighBitrate = true),
-        // البنا: أعلى جودةٍ آيّة-آيّة موجودةٍ في كل المصادر المفتوحة هي
-        // 32kbps — القياس الحي 2026-11-13 أثبت أن إصداره في مكتبة القرآن
-        // المفتوحة (ar.mahmoudalialbanna) ميتٌ 403 على ١٢٨ و٦٤ و٣٢ جميعاً
-        // فلا إصدار احتياطيّ له فالتنزيل من everyayah وحده
-        Reciter("al_banna", "محمود علي البنا", "mahmoud_ali_al_banna_32kbps", "مصر", Origin.EGYPTIAN),
-        // الطبلاوي: 128kbps أعلى جودةٍ له — وإصداره ar.mohamedtablawi
-        // ميتٌ 403 على كل الجودات فلا إصدار احتياطيّ
-        Reciter("tablaway", "محمد الطبلاوي", "Mohammad_al_Tablaway_128kbps", "مصر", Origin.EGYPTIAN),
+        // **v1.104 — حذف البنا والطبلاوي بأمر المالك** («شيل الاصوات
+        // التاليه البنا و الدوسري و الطبلاوي و القطامي») بعد تعذُّرِ
+        // حلّ مشكلات تنزيلهم على شبكته عبر ستة إصداراتٍ من الإصلاحات
     )
 
     // ===== الخمسة من غير المصريين — بأمر المالك وترتيبه حرفياً =====
 
     private val OTHER = listOf(
-        Reciter("qatami", "ناصر القطامي", "Nasser_Alqatami_128kbps", "السعودية", Origin.OTHER),
-        Reciter("dossary", "ياسر الدوسري", "Yasser_Ad-Dussary_128kbps", "السعودية", Origin.OTHER),
+        // **v1.104 — حذف القطامي والدوسري بأمر المالك** (البلاغ نفسه)
         Reciter("sudais", "عبد الرحمن السديس", "Abdurrahmaan_As-Sudais_192kbps", "السعودية", Origin.OTHER, "ar.abdurrahmaansudais"),
         Reciter("muaiqly", "ماهر المعيقلي", "MaherAlMuaiqly128kbps", "السعودية", Origin.OTHER, "ar.mahermuaiqly", cdnHighBitrate = true),
         Reciter("alafasy", "مشاري راشد العفاسي", "Alafasy_128kbps", "الكويت", Origin.OTHER, "ar.alafasy", cdnHighBitrate = true),
@@ -182,9 +176,10 @@ object QuranReciters {
      *  والفراغ لمن لا أصولَ له على المرآة (المجودان الجديدان v1.85:
      *  طريقُهما الأول CDN فالمرآة عنهما عبءٌ بلا أصل) */
     fun mirrorRelease(reciter: Reciter): String? = when (reciter.id) {
-        "abdelbaset", "minshawi", "husary", "al_banna", "tablaway" -> "audio-v1"
-        "alafasy", "sudais", "muaiqly", "qatami" -> "audio-v2"
-        "dossary" -> "audio-v3"
+        // v1.104 — البنا والطبلاوي والقطامي والدوسري حُذفوا بأمر المالك
+        // فأصواتُهم لم تعد تُطلب، وأصولُ المرآة باقيةٌ كما هي
+        "abdelbaset", "minshawi", "husary" -> "audio-v1"
+        "alafasy", "sudais", "muaiqly" -> "audio-v2"
         else -> null
     }
 
@@ -212,10 +207,9 @@ object QuranReciters {
      * والفراغ لمن لا فرعَ استضافةٍ له (البقية طرقُهم CDN أولاً).
      */
     fun hostAyahBranch(reciter: Reciter): String? = when (reciter.id) {
-        "dossary" -> "ayah-dossary"
-        "qatami" -> "ayah-qatami"
-        "al_banna" -> "ayah-banna"
-        "tablaway" -> "ayah-tablawy"
+        // v1.104 — أصواتُ الأربعة حُذفت بأمر المالك فلا فرعَ استضافةٍ
+        // يُطلب؛ الأفرع المرفوعة (ayah-dossary وayah-qatami وayah-banna
+        // وayah-tablawy) باقيةٌ على المستودع كما هي
         else -> null
     }
 
@@ -329,14 +323,14 @@ object QuranReciters {
             "$HOST_AYAH_RAW_BASE_URL/$it/${reciter.folder}/${QuranAudioMath.ayahFileName(sura, ayah)}"
         }
 
-    /** عدد المصريين في القائمة — خمسة بأمر المالك 2026-11-13 ثم سبعة بالمجودين (v1.85) */
-    const val EGYPTIAN_COUNT = 7
+    /** عدد المصريين في القائمة — سبعة بالمجودين ثم **خمسة** بعد حذف البنا والطبلاوي (v1.104 بأمر المالك) */
+    const val EGYPTIAN_COUNT = 5
 
-    /** عدد غير المصريين — خمسة بالضبط */
-    const val OTHER_COUNT = 5
+    /** عدد غير المصريين — خمسةٌ ثم **ثلاثة** بعد حذف القطامي والدوسري (v1.104 بأمر المالك) */
+    const val OTHER_COUNT = 3
 
-    /** المجموع الكلي — عشرة شيخاً بأمر المالك ثم اثنا عشر بالمجودين (v1.85) */
-    const val COUNT = 12
+    /** المجموع الكلي — اثنا عشر بالمجودين ثم **ثمانية** بعد حذف الأربعة (v1.104) */
+    const val COUNT = 8
 }
 
 /**

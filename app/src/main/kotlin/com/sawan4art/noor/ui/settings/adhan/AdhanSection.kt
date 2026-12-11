@@ -35,6 +35,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -180,6 +181,16 @@ fun AdhanSection(
     fun stopPreview() {
         AdhanSoundPlayer.stop()
         previewing = null
+    }
+
+    // **v1.104 — بلاغ المالك: «زر معاينه صوت الاذان لو رجعت خطوه من غير
+    // ما اوقف زر المعاينه الاذان و الاهتزاز لو مفعل بيفضل شغال حتى لو
+    // رجعت خطوه من ازرار الرجوع المفروض يفصل اوتماتك لو رجعت»** —
+    // المعاينة صوتاً واهتزازاً تُقطَع تلقائياً عند مغادرة القسم بأي
+    // طريقٍ (رجوعٌ أو تبديلُ صفحةٍ أو إغلاقُ الإعدادات كلها) —
+    // التخلص من المركّب يعني ترك المعاينة
+    DisposableEffect(Unit) {
+        onDispose { AdhanSoundPlayer.stop() }
     }
 
     fun togglePreview(kind: AdhanSoundKind, soundId: String, customPath: String) {

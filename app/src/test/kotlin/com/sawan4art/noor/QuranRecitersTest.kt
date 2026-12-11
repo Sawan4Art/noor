@@ -9,55 +9,54 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * اختبارات شيوخ التلاوة — **اثنا عشر** (عشرةٌ بأمر المالك 2026-11-13
- * «عايز فقط الاصوات التاليه…» ثم مجودا المنشاوي والحصري بأمره v1.85
- * «انا عايز اصوات تكون مجوده ان امكن مثل الشيخ المنشاوي و الحصري يعني
- * الاصوات الموجوده مجوده ضيفها») — والعقد: أسماء الملفات الموحدة
- * «٣ سورة + ٣ آية» وخريطة إصدارات المرآة المثبّتة وفروع استضافة الآيات
- * للأربعة ومعرّفات المحذوفين تسير بأمانٍ للافتراضي.
+ * اختبارات شيوخ التلاوة — **اثنا عشر** ثم **ثمانية** (v1.104 بلاغ
+ * المالك: «شيل الاصوات التاليه البنا و الدوسري و الطبلاوي و القطامي»)
+ * — والعقد: أسماء الملفات الموحدة «٣ سورة + ٣ آية» وخريطة إصدارات
+ * المرآة المثبّتة ومعرّفات المحذوفين كلهم يسير بأمانٍ للافتراضي.
  */
 class QuranRecitersTest {
 
     @Test
-    fun `القائمة اثنا عشر شيخا — العشرة بالمجودين`() {
-        assertEquals(12, QuranReciters.COUNT)
-        assertEquals(12, QuranReciters.ALL.size)
-        // المحذوفون الثلاثة عشر لا يظهرون أبداً بالمعرّف ولا بالاسم
+    fun `القائمة ثمانية شيوخ — والعشرة القديمة كلها آمنة`() {
+        assertEquals(8, QuranReciters.COUNT)
+        assertEquals(8, QuranReciters.ALL.size)
+        // المحذوفون لا يظهرون أبداً بالمعرّف ولا بالاسم — والأربعة
+        // الجدد (v1.104) مع سابقيهم
         val removed = listOf(
             "mustafa_ismail", "sowaid", "hajjaj", "neana", "jibreel",
             "juhany", "rifai", "bukhatir", "tunaiji", "shuraym",
+            "al_banna", "tablaway", "qatami", "dossary",
         )
         assertTrue(QuranReciters.ALL.none { it.id in removed })
         for (name in listOf(
             "مصطفى إسماعيل", "أيمن سويد", "الحجاج", "نائنا",
             "جبريل", "الجهني", "الرفاعي", "بو خاطر", "الطنيجي", "الشريم",
+            "البنا", "الطبلاوي", "القطامي", "الدوسري",
         )) {
             assertTrue(QuranReciters.ALL.none { it.name.contains(name) })
         }
     }
 
     @Test
-    fun `العشرة المطلوبة بأسمائهم وترتيبهم حرفيا`() {
-        // بلاغ المالك 2026-11-13 — القائمة بترتيبه حرفياً
+    fun `الثمانية المطلوبة بأسمائهم وترتيبهم حرفيا`() {
+        // القائمة بترتيب المالك الحرفي بعد حذف الأربعة (v1.104)
         assertEquals(
             listOf(
                 "abdelbaset", "minshawi", "minshawi_mujawwad", "husary",
-                "husary_mujawwad", "al_banna", "tablaway",
-                "qatami", "dossary", "sudais", "muaiqly", "alafasy",
+                "husary_mujawwad", "sudais", "muaiqly", "alafasy",
             ),
             QuranReciters.ALL.map { it.id },
         )
         for (name in listOf(
-            "عبد الباسط", "المنشاوي", "الحصري", "البنا", "الطبلاوي",
-            "القطامي", "الدوسري", "السديس", "المعيقلي", "العفاسي",
-            "المنشاوي المجود", "الحصري المجود",
+            "عبد الباسط", "المنشاوي", "الحصري", "السديس",
+            "المعيقلي", "العفاسي", "المنشاوي المجود", "الحصري المجود",
         )) {
             assertTrue(QuranReciters.ALL.any { it.name.contains(name) })
         }
     }
 
     @Test
-    fun `سبعة مصريين (الخمسة بالمجودين) وخمسة من غير المصريين`() {
+    fun `خمسة مصريين (الثلاثة بالمجودين) وثلاثة من غير المصريين`() {
         val egyptian = QuranReciters.ALL.filter { it.origin == QuranReciters.Origin.EGYPTIAN }
         val other = QuranReciters.ALL.filter { it.origin == QuranReciters.Origin.OTHER }
         assertEquals(QuranReciters.EGYPTIAN_COUNT, egyptian.size)
@@ -66,10 +65,8 @@ class QuranRecitersTest {
     }
 
     @Test
-    fun `القطامي والدوسري والعفاسي بين الشيوخ`() {
+    fun `العفاسي وعبد الباسط والمنشاوي بين الشيوخ`() {
         val names = QuranReciters.ALL.map { it.name }
-        assertTrue(names.any { it.contains("القطامي") })
-        assertTrue(names.any { it.contains("الدوسري") })
         assertTrue(names.any { it.contains("العفاسي") })
         assertTrue(names.any { it.contains("عبد الباسط") })
         assertTrue(names.any { it.contains("المنشاوي") })
@@ -77,8 +74,8 @@ class QuranRecitersTest {
 
     @Test
     fun `المعرّفات والمجلدات فريدة`() {
-        assertEquals(12, QuranReciters.ALL.map { it.id }.toSet().size)
-        assertEquals(12, QuranReciters.ALL.map { it.folder }.toSet().size)
+        assertEquals(8, QuranReciters.ALL.map { it.id }.toSet().size)
+        assertEquals(8, QuranReciters.ALL.map { it.folder }.toSet().size)
         assertTrue(QuranReciters.ALL.all { it.id.isNotBlank() && it.folder.isNotBlank() })
         assertTrue(QuranReciters.ALL.all { !it.folder.contains(' ') || it.folder.contains("_") })
     }
@@ -100,11 +97,12 @@ class QuranRecitersTest {
         assertEquals("alafasy", QuranReciters.DEFAULT_ID)
         assertEquals("alafasy", QuranReciters.byId("alafasy").id)
         assertEquals("alafasy", QuranReciters.byId("ghost").id)
-        // شيوخٌ حُذفوا بأمر المالك 2026-11-13 — إعدادُ من اختارهم في
-        // نسخةٍ قديمة يسير بأمانٍ إلى الافتراضي العفاسي
+        // شيوخٌ حُذفوا بأمر المالك 2026-11-13 والأربعة الأخيرة v1.104 —
+        // إعدادُ من اختارهم في نسخةٍ قديمة يسير بأمانٍ إلى الافتراضي العفاسي
         for (old in listOf(
             "mustafa_ismail", "sowaid", "hajjaj", "neana", "jibreel",
             "juhany", "rifai", "bukhatir", "tunaiji", "shuraym",
+            "al_banna", "tablaway", "qatami", "dossary",
         )) {
             assertEquals("alafasy", QuranReciters.byId(old).id)
         }
@@ -124,13 +122,12 @@ class QuranRecitersTest {
     }
 
     @Test
-    fun `أعلى جودة متاحة لكل شيخ — 192 لعبد الباسط والسديس و32 للبنا`() {
+    fun `أعلى جودة متاحة لكل شيخ — 192 لعبد الباسط والسديس`() {
         // بلاغ المالك: «اعلى جوده للصوت» — القياس الحي 2026-11-13 أثبت
         // أن هذه المجلدات هي أقصى الجودات الموجودة في المصادر المفتوحة
         assertEquals("Abdul_Basit_Murattal_192kbps", QuranReciters.byId("abdelbaset").folder)
         assertEquals("Abdurrahmaan_As-Sudais_192kbps", QuranReciters.byId("sudais").folder)
-        assertEquals("mahmoud_ali_al_banna_32kbps", QuranReciters.byId("al_banna").folder)
-        for (id in listOf("minshawi", "husary", "tablaway", "qatami", "dossary", "muaiqly", "alafasy")) {
+        for (id in listOf("minshawi", "husary", "muaiqly", "alafasy")) {
             assertTrue(
                 "الشيخ $id على 128kbps: ${QuranReciters.byId(id).folder}",
                 QuranReciters.byId(id).folder.contains("128"),
@@ -140,9 +137,6 @@ class QuranRecitersTest {
 
     @Test
     fun `روابط الاحتياط من مكتبة القرآن المفتوحة للشيخ صاحبها فقط`() {
-        // القطامي بلا نظيرٍ هناك — فلا رابط احتياط له
-        assertEquals(null, QuranReciters.fallbackUrl(QuranReciters.byId("qatami"), 262))
-        assertEquals(null, QuranReciters.fallbackUrl(QuranReciters.byId("dossary"), 262))
         // العفاسي بنظيره ar.alafasy وبترقيم الآية الكلي
         assertEquals(
             "https://cdn.islamic.network/quran/audio/64/ar.alafasy/262.mp3",
@@ -163,13 +157,10 @@ class QuranRecitersTest {
         // والحصري المجود يخدم ١٢٨ — قياساً حياً
         assertEquals("ar.minshawimujawwad", QuranReciters.byId("minshawi_mujawwad").fallbackEdition)
         assertEquals("ar.husarymujawwad", QuranReciters.byId("husary_mujawwad").fallbackEdition)
-        // ومن لا نظير حيٍّ له إصداره null — القياس الحي 2026-11-13 أثبت
-        // أن إصدارات البنا والطبلاوي والقطامي في المكتبة المفتوحة ميتة
-        // 403 على كل الجودات (١٢٨ و٦٤ و٣٢) فلا احتياطَ لهم
-        assertTrue(
-            listOf("al_banna", "tablaway", "qatami", "dossary")
-                .all { QuranReciters.byId(it).fallbackEdition == null },
-        )
+        // والمحذوفون الأربعة (v1.104) إعدادُهم يسير بأمانٍ — الشيخ نفسه
+        // لم يبقَ فالمعرف كله يرجع للافتراضي
+        assertEquals("alafasy", QuranReciters.byId("al_banna").id)
+        assertEquals("alafasy", QuranReciters.byId("dossary").id)
     }
 
     @Test
@@ -180,28 +171,20 @@ class QuranRecitersTest {
             "https://github.com/Sawan4Art/noor-audio/releases/download/audio-v1/Abdul_Basit_Murattal_192kbps-002.zip",
             QuranReciters.mirrorSurahUrl(QuranReciters.byId("abdelbaset"), 2),
         )
-        // جت هب يحصر ١٠٠٠ أصلٍ للإصدار — فالعفاسي (العاشر) في audio-v2
+        // جت هب يحصر ١٠٠٠ أصلٍ للإصدار — فالعفاسي في audio-v2
         assertEquals(
             "https://github.com/Sawan4Art/noor-audio/releases/download/audio-v2/Alafasy_128kbps-001.zip",
             QuranReciters.mirrorSurahUrl(QuranReciters.byId("alafasy"), 1),
-        )
-        // والدوسري وحده في audio-v3
-        assertEquals(
-            "https://github.com/Sawan4Art/noor-audio/releases/download/audio-v3/Yasser_Ad-Dussary_128kbps-114.zip",
-            QuranReciters.mirrorSurahUrl(QuranReciters.byId("dossary"), 114),
         )
         assertEquals("Alafasy_128kbps-001.zip", QuranReciters.mirrorAssetName("Alafasy_128kbps", 1))
         // خارج النطاق يسير بأمان إلى حدوده
         assertEquals("Alafasy_128kbps-001.zip", QuranReciters.mirrorAssetName("Alafasy_128kbps", 0))
         assertEquals("Alafasy_128kbps-114.zip", QuranReciters.mirrorAssetName("Alafasy_128kbps", 200))
-        // الخريطة المثبّتة بعد تقليص المالك للقائمة (2026-11-13):
-        // خمسة في v1 وأربعة في v2 والدوسري وحده في v3
-        assertEquals(5, QuranReciters.ALL.count { QuranReciters.mirrorRelease(it) == "audio-v1" })
-        assertEquals(4, QuranReciters.ALL.count { QuranReciters.mirrorRelease(it) == "audio-v2" })
-        assertEquals(1, QuranReciters.ALL.count { QuranReciters.mirrorRelease(it) == "audio-v3" })
-        assertEquals("audio-v1", QuranReciters.mirrorRelease(QuranReciters.byId("al_banna")))
-        assertEquals("audio-v2", QuranReciters.mirrorRelease(QuranReciters.byId("qatami")))
-        assertEquals("audio-v3", QuranReciters.mirrorRelease(QuranReciters.byId("dossary")))
+        // الخريطة المثبّتة بعد حذف الأربعة (v1.104):
+        // ثلاثة في v1 وثلاثة في v2 ولا إصدارَ ثالثاً مطلوباً
+        assertEquals(3, QuranReciters.ALL.count { QuranReciters.mirrorRelease(it) == "audio-v1" })
+        assertEquals(3, QuranReciters.ALL.count { QuranReciters.mirrorRelease(it) == "audio-v2" })
+        assertEquals(0, QuranReciters.ALL.count { QuranReciters.mirrorRelease(it) == "audio-v3" })
         // والمجودان الجديدان بلا أصول مرآة إطلاقاً — CDN طريقهما الأول
         assertEquals(null, QuranReciters.mirrorRelease(QuranReciters.byId("minshawi_mujawwad")))
         assertEquals(null, QuranReciters.mirrorRelease(QuranReciters.byId("husary_mujawwad")))
@@ -303,60 +286,20 @@ class QuranAudioRouteTest {
         }
         // ومن لا إصدارٍ نظير حيّ له أصلاً فالـ null دائماً — والمنشاوي
         // المجود إصداره حيٌّ على ٦٤ فقط فلا رايةَ جودةٍ عاليةٍ له
-        for (id in listOf("al_banna", "tablaway", "qatami", "dossary", "minshawi_mujawwad")) {
-            assertEquals(null, QuranReciters.cdnAyahUrl(QuranReciters.byId(id), 262))
-        }
+        assertEquals(null, QuranReciters.cdnAyahUrl(QuranReciters.byId("minshawi_mujawwad"), 262))
     }
 
     @Test
-    fun `استضافة الآيات للأربعة المعطوبين على فروع jsDelivr`() {
-        // بلاغ المالك: «الدوسري و القاطمي و البنا و الطبلاوي» — فرعٌ
-        // لكل واحدٍ بآياته الـ٦٢٣٦ تخدمها شبكة jsDelivr العالمية
-        val dossary = QuranReciters.byId("dossary")
-        // v1.86 بلاغ المالك: «شوف المشكله المره دي من كل الزوايا» —
-        // أربع شبكات jsDelivr مستقلة (Cloudflare وFastly وGcore ومخدم
-        // التجربة) تخدم الفرع نفسه فإذا أُغلق أحدها عن شبكةٍ نجت الأخرى
-        assertEquals(
-            listOf(
-                "https://cdn.jsdelivr.net/gh/Sawan4Art/noor-audio@ayah-dossary/" +
-                    "Yasser_Ad-Dussary_128kbps/002255.mp3",
-                "https://fastly.jsdelivr.net/gh/Sawan4Art/noor-audio@ayah-dossary/" +
-                    "Yasser_Ad-Dussary_128kbps/002255.mp3",
-                "https://gcore.jsdelivr.net/gh/Sawan4Art/noor-audio@ayah-dossary/" +
-                    "Yasser_Ad-Dussary_128kbps/002255.mp3",
-                "https://testingcf.jsdelivr.net/gh/Sawan4Art/noor-audio@ayah-dossary/" +
-                    "Yasser_Ad-Dussary_128kbps/002255.mp3",
-            ),
-            QuranReciters.hostedAyahUrls(dossary, 2, 255),
-        )
-        assertEquals(
-            "https://cdn.jsdelivr.net/gh/Sawan4Art/noor-audio@ayah-dossary/" +
-                "Yasser_Ad-Dussary_128kbps/002255.mp3",
-            QuranReciters.hostedAyahUrl(dossary, 2, 255),
-        )
-        // v1.87 — المصدر السابع githack بنطاقٍ مختلفٍ كلياً عن jsDelivr
-        // فحجبُ النطاقِ الواحدِ لا يميته، والفراغ لمن بلا فرع
-        assertEquals(
-            "https://raw.githack.com/Sawan4Art/noor-audio/ayah-dossary/" +
-                "Yasser_Ad-Dussary_128kbps/002255.mp3",
-            QuranReciters.hostedAyahGithackUrl(dossary, 2, 255),
-        )
-        assertEquals(null, QuranReciters.hostedAyahGithackUrl(QuranReciters.byId("alafasy"), 2, 255))
-        assertEquals(
-            "https://raw.githubusercontent.com/Sawan4Art/noor-audio/refs/heads/" +
-                "ayah-qatami/Nasser_Alqatami_128kbps/001001.mp3",
-            QuranReciters.hostedAyahRawUrl(QuranReciters.byId("qatami"), 1, 1),
-        )
-        assertEquals("ayah-banna", QuranReciters.hostAyahBranch(QuranReciters.byId("al_banna")))
-        assertEquals("ayah-tablawy", QuranReciters.hostAyahBranch(QuranReciters.byId("tablaway")))
-        // ومن لهم طريق CDN فالفراغ — طرقهم الأولى أسرع
-        for (id in listOf("abdelbaset", "minshawi", "husary", "alafasy", "sudais", "muaiqly")) {
-            assertEquals(null, QuranReciters.hostedAyahUrl(QuranReciters.byId(id), 2, 255))
-            assertEquals(null, QuranReciters.hostAyahBranch(QuranReciters.byId(id)))
+    fun `بلا فروع استضافة بعد حذف الأربعة — كل الطرق الأولى CDN`() {
+        // v1.104 بلاغ المالك: «شيل الاصوات التاليه البنا و الدوسري و
+        // الطبلاوي و القطامي» — أصواتُهم لم تعد بالقائمة فلا فرعَ
+        // استضافةٍ يُطلب لأحدٍ الآن (الأفرع المرفوعة باقيةٌ على المستودع)
+        for (reciter in QuranReciters.ALL) {
+            assertEquals(null, QuranReciters.hostAyahBranch(reciter))
+            assertEquals(null, QuranReciters.hostedAyahUrl(reciter, 2, 255))
+            assertEquals(null, QuranReciters.hostedAyahGithackUrl(reciter, 2, 255))
+            assertEquals(null, QuranReciters.hostedAyahRawUrl(reciter, 1, 1))
         }
-        // والمجودان كذلك — إصدارهما على CDN طريقة الأول
-        assertEquals(null, QuranReciters.hostAyahBranch(QuranReciters.byId("minshawi_mujawwad")))
-        assertEquals(null, QuranReciters.hostAyahBranch(QuranReciters.byId("husary_mujawwad")))
     }
 
     @Test
@@ -388,16 +331,13 @@ class QuranAudioRouteTest {
     }
 
     @Test
-    fun `بلا طريق CDN لهم المرآة أولا — بلاغ المالك 2026-11-13`() {
-        // «البنا و الطبلاوي و القطامي و الدوسري كل منهم اصواتهم لا تقبل
-        // التحميل و تفشل و باقي الاصوات تعمل بشكل جيد» — والجذر: هؤلاء
-        // الأربعة وحدهم بلا أي طريق CDN (لا ١٢٨ ولا ٦٤) فالمرآة أول
-        // طريق تنزيلهم، والستة الباقون لهم طريق CDN ينجّيهم
+    fun `كل القائمة لها طريق CDN بعد حذف الأربعة`() {
+        // الأربعة بلا طريق CDN حُذفوا (v1.104) — فالقائمة كلها الآن لها
+        // طريق CDN (جودةٌ عاليةٌ أو إصدارٌ نظير) والمرآة حشوٌ ثانٍ للجميع
         val noCdn = QuranReciters.ALL
             .filter { QuranReciters.hasNoCdnPath(it) }
             .map { it.id }
-        assertEquals(listOf("al_banna", "tablaway", "qatami", "dossary"), noCdn)
-        // والباقون الستة كلهم لهم طريق CDN (جودةٌ عاليةٌ أو إصدارٌ نظير)
+        assertTrue("لا أحد بلا طريق CDN بعد الحذف: $noCdn", noCdn.isEmpty())
         val withCdn = QuranReciters.ALL
             .filter { !QuranReciters.hasNoCdnPath(it) }
             .map { it.id }

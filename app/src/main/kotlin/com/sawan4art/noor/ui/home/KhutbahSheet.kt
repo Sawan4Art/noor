@@ -686,15 +686,17 @@ fun KhutbahDisplaySheet(
                         Spacer(Modifier.height(12.dp))
                     }
                     val empty = savedTitle.isBlank() && savedText.isBlank() && savedImages.isEmpty()
-                    // v1.102 — النص داخل إطارٍ بحدٍّ واضحٍ وبخطٍ عريض (بلاغ
-                    // المالك: «خلي الصفحه ليها اطار و في داخلها النص و خلي
-                    // النص فيها نص بخط عريض») — فلا جزءاً متأكلاً على اليمين
+                    // **v1.104 — بلاغ المالك: «نص الخطبه مرحل يمين اكثر خليه
+                    // في منتصف الشاشه و خليه داخل اطار مربع حوافه دائريه
+                    // بلون الثيم»** — النص في **منتصف الشاشة** توسيطاً كاملاً
+                    // داخل إطارٍ مربعٍ بحوافٍ دائريةٍ وحدٍّ بلون الثيم نفسه
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(18.dp),
                         color = MaterialTheme.colorScheme.surface,
                         border = androidx.compose.foundation.BorderStroke(
-                            1.dp,
-                            MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                            1.5.dp,
+                            // بلون الثيم — لا رمادي الحواف العام
+                            MaterialTheme.colorScheme.primary,
                         ),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -715,7 +717,9 @@ fun KhutbahDisplaySheet(
                             } else {
                                 MaterialTheme.colorScheme.onSurface
                             },
-                            modifier = Modifier.padding(12.dp),
+                            // توسيط الشاشة — لا مرحلةً لليمين
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(14.dp),
                         )
                     }
                     Spacer(Modifier.height(28.dp))

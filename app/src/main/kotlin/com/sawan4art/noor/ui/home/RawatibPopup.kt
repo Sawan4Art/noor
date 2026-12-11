@@ -64,7 +64,11 @@ fun RawatibPopup(
 ) {
     BackHandler(onBack = onDismiss)
     val scheme = MaterialTheme.colorScheme
-    val data = remember(key) { RawatibSunan.forKey(key) }
+    // v1.104 — سنن الرواتب لصلاة الجمعة: يومُ الظهر جمعةً تُعرض سننُها
+    // (ركعتان قبلها وأربعٌ بعدها) لا سننُ الظهر العادية
+    val today0 = remember { LocalDate.now(ZoneId.systemDefault()) }
+    val isFriday = today0.dayOfWeek == java.time.DayOfWeek.FRIDAY
+    val data = remember(key, isFriday) { RawatibSunan.forKey(key, isFriday) }
     val name = remember(key) {
         PrayerMath.displayName(key, LocalDate.now(ZoneId.systemDefault()))
     }

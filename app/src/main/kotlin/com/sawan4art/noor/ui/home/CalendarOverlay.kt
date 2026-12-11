@@ -126,18 +126,29 @@ fun CalendarOverlay(hijri: Boolean, onDismiss: () -> Unit) {
             ),
         contentAlignment = Alignment.Center,
     ) {
-        Surface(
-            shape = RoundedCornerShape(26.dp),
-            color = scheme.surface,
-            modifier = Modifier
-                .fillMaxWidth(0.93f)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = { /* داخل اللوحة لا تُغلق */ },
-                ),
+    Surface(
+        shape = RoundedCornerShape(26.dp),
+        color = scheme.surface,
+        modifier = Modifier
+            // v1.104 — بلاغ المالك: «كبر حجم صفحه التقويم لعرض كامل
+            // النصوص التي فيها بشكل واضح وصحيح لان الاجزاء السفليه من
+            // ايقونات الايام التي يكون فيها ايام العطل والاعياد تكون
+            // مقطوعه» — العرض ٠٫٩٣←٠٫٩٧ والحشوة ١٦←١٠dp فالصفحة أوسع
+            // وأرحب بأقصى ما تحتمله الشاشة
+            .fillMaxWidth(0.97f)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = { /* داخل اللوحة لا تُغلق */ },
+            ),
+    ) {
+        Column(
+            Modifier
+                .padding(10.dp)
+                // والتمرير الرأسي ضمانٌ أن ничегоً لا يُقصّ أبداً لو
+                // طال الشهرُ بالأعياد على شاشةٍ قصيرة
+                .verticalScroll(rememberScrollState()),
         ) {
-            Column(Modifier.padding(16.dp)) {
                 // الترويسة — السابق والتالي واسم الشهر بينهما (RTL: السابق يميناً)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -203,8 +214,10 @@ fun CalendarOverlay(hijri: Boolean, onDismiss: () -> Unit) {
                             val d = day++
                             Box(
                                 contentAlignment = Alignment.Center,
-                                // v1.96 — ارتفاع البطاقة يستوعب وسم الاسم/التاريخ
-                                modifier = Modifier.weight(1f).height(46.dp),
+                                // v1.104 — ارتفاع البطاقة ٤٦←٦٢dp كي يستوعب
+                                // وسمَ العُطلَ والعيد كاملاً بلا قصٍّ —
+                                // «كبرها الى اقصى حد ممكن لعرض كل النصوص»
+                                modifier = Modifier.weight(1f).height(62.dp),
                             ) {
                                 if (d in 1..daysInMonth) {
                                     val cellDate: LocalDate = if (hijri) {
@@ -270,11 +283,14 @@ fun CalendarOverlay(hijri: Boolean, onDismiss: () -> Unit) {
                                         if (smallLabel != null) {
                                             Text(
                                                 text = smallLabel,
+                                                // v1.104 — الوسم أوضح وأكبر (٧←٩sp)
+                                                // ويسمح بسطرين فاسمُ العُطلِ
+                                                // الطويل يظهر كاملاً لا مقطوعاً
                                                 style = MaterialTheme.typography.bodySmall.copy(
-                                                    fontSize = 7.sp,
-                                                    lineHeight = 8.sp,
+                                                    fontSize = 9.sp,
+                                                    lineHeight = 11.sp,
                                                 ),
-                                                maxLines = 1,
+                                                maxLines = 2,
                                                 overflow = TextOverflow.Ellipsis,
                                                 fontWeight = if (holiday != null) {
                                                     FontWeight.Bold

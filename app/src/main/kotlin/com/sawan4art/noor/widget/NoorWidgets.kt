@@ -100,8 +100,16 @@ internal fun widgetBackgroundBitmap(
         GradientDrawable.Orientation.TOP_BOTTOM,
         intArrayOf(top, bottom),
     ).apply {
-        // الحواف حادة بلا دائرية — بلاغ المالك alpha63
-        cornerRadius = 0f
+        // **v1.104 — الحواف الدائرية الكاملة** (نقلب قرار alpha63): بلاغ
+        // المالك «ادرس اراء المطورين بخصوص شكل الويدجت وطبق اراءهم بحيث
+        // يكون في ويدجت شكلها متناسق وعصري» — الدراسة (إرشادات جوجل
+        // الرسمية للتخطيطات القانونية + عينات المنصة
+        // platform-samples/glance) تجمع المطورين أن **الخلفية الدائرية
+        // cookie-shaped هي بصمة الويدجت العصرية** (نصف قطر النظام
+        // system_app_widget_background_radius ≈ ١٦dp أي ≈ ٠٫٠٦ من العرض)
+        // واتساقاً مع إطارات العناصر الدائرية (el_frame ١٤dp) والإطار
+        // الخارجي (٠٫٠٦) — فصارت السِمّة كلها دائريةً متناسقة
+        cornerRadius = w * 0.06f
     }
     drawable.alpha = (alpha.coerceIn(0f, 1f) * 255).toInt()
     val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)

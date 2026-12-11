@@ -973,11 +973,44 @@ private fun PrayerCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.padding(vertical = 2.dp, horizontal = 4.dp),
         ) {
-            Text(
-                text = name,
-                style = MaterialTheme.typography.labelSmall,
-                color = if (active) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
-            )
+            // **v1.104 — بلاغ المالك: «زر الخطبه بقا يغير شكل وحجم
+            // الايقوانات بتاعت مواقيت الصلاه فبتالى بيغيير حجم الهيدر
+            // المربع انا عايز زر عرض الخطبه مأثرش على حجم لا ايقونه و لا
+            // حجم اي حاجه تانيه»** — الجذر: سطرُ الزر المضاف داخل البطاقة
+            // (v1.102) كان يرفع ارتفاعها فيرفع الصفَّ كلَّه فينكمش الهيدر
+            // المربع. الجذري: الزر **داخل سطر الاسم نفسه** — أيقونة المسجد
+            // بجوار «الجمعة» بنفس ارتفاع السطر، فلا يتغير ارتفاعُ أي
+            // بطاقةٍ ولا الشكل يوم الجمعة أو غيره إطلاقاً، والنقر على
+            // الاسم يفتح الخطبة
+            if (khutbah && onKhutbah != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onKhutbah)
+                        .padding(horizontal = 4.dp),
+                ) {
+                    Icon(
+                        imageVector = NoorIcons.Mosque,
+                        contentDescription = "خطبة الجمعة",
+                        tint = if (active) scheme.onSecondaryContainer else scheme.secondary,
+                        modifier = Modifier.size(12.dp),
+                    )
+                    Spacer(Modifier.width(3.dp))
+                    Text(
+                        text = name,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = if (active) scheme.onSecondaryContainer else scheme.secondary,
+                    )
+                }
+            } else {
+                Text(
+                    text = name,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (active) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
+                )
+            }
             Spacer(Modifier.height(1.dp))
             Text(
                 text = time,
@@ -989,32 +1022,6 @@ private fun PrayerCard(
                 maxLines = 1,
                 softWrap = false,
             )
-            // v1.102 — زر خطبة الجمعة داخل بطاقتها: أيقونة المسجد صغيرةً
-            // والكلمة «الخطبة» بجوارها في سطرٍ واحدٍ مضغوطٍ داخل البطاقة
-            if (khutbah && onKhutbah != null) {
-                Spacer(Modifier.height(2.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(9.dp))
-                        .clickable(onClick = onKhutbah)
-                        .padding(horizontal = 8.dp, vertical = 2.dp),
-                ) {
-                    Icon(
-                        imageVector = NoorIcons.Mosque,
-                        contentDescription = "خطبة الجمعة",
-                        tint = if (active) scheme.onSecondaryContainer else scheme.secondary,
-                        modifier = Modifier.size(13.dp),
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = "الخطبة",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = if (active) scheme.onSecondaryContainer else scheme.secondary,
-                    )
-                }
-            }
         }
     }
 }
