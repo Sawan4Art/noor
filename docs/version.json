@@ -1,30 +1,30 @@
 {
-  "version": "1.103",
+  "version": "1.104",
   "code": 50103,
-  "apk": "noor-almuslim-v1.103.apk",
+  "apk": "noor-almuslim-v1.104.apk",
   "size": 157092329,
-  "sha256": "e3344a784e31b75e5c1fd6dd9b9149bed6b306ba072230409abaa1a7635b0e83",
+  "sha256": "d8af2e1c1f6191798d2841644d7fb599f33878ce636b5f49ac9f1e709b63726d",
   "parts": [
     {
-      "url": "https://sawan4art.github.io/noor/parts/noor-almuslim-1.103.part-00",
-      "mirror": "https://raw.githubusercontent.com/Sawan4Art/noor/site-assets/parts/noor-almuslim-1.103.part-00",
+      "url": "https://sawan4art.github.io/noor/parts/noor-almuslim-1.104.part-00",
+      "mirror": "https://raw.githubusercontent.com/Sawan4Art/noor/site-assets/parts/noor-almuslim-1.104.part-00",
       "bytes": 50331648
     },
     {
-      "url": "https://sawan4art.github.io/noor/parts/noor-almuslim-1.103.part-01",
-      "mirror": "https://raw.githubusercontent.com/Sawan4Art/noor/site-assets/parts/noor-almuslim-1.103.part-01",
+      "url": "https://sawan4art.github.io/noor/parts/noor-almuslim-1.104.part-01",
+      "mirror": "https://raw.githubusercontent.com/Sawan4Art/noor/site-assets/parts/noor-almuslim-1.104.part-01",
       "bytes": 50331648
     },
     {
-      "url": "https://sawan4art.github.io/noor/parts/noor-almuslim-1.103.part-02",
-      "mirror": "https://raw.githubusercontent.com/Sawan4Art/noor/site-assets/parts/noor-almuslim-1.103.part-02",
+      "url": "https://sawan4art.github.io/noor/parts/noor-almuslim-1.104.part-02",
+      "mirror": "https://raw.githubusercontent.com/Sawan4Art/noor/site-assets/parts/noor-almuslim-1.104.part-02",
       "bytes": 50331648
     },
     {
-      "url": "https://sawan4art.github.io/noor/parts/noor-almuslim-1.103.part-03",
-      "mirror": "https://raw.githubusercontent.com/Sawan4Art/noor/site-assets/parts/noor-almuslim-1.103.part-03",
+      "url": "https://sawan4art.github.io/noor/parts/noor-almuslim-1.104.part-03",
+      "mirror": "https://raw.githubusercontent.com/Sawan4Art/noor/site-assets/parts/noor-almuslim-1.104.part-03",
       "bytes": 6097385
     }
   ],
-  "updated": "2026-12-08T22:56:49Z"
+  "updated": "2026-12-11T00:22:14Z"
 }
