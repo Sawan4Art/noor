@@ -686,10 +686,13 @@ fun KhutbahDisplaySheet(
                         Spacer(Modifier.height(12.dp))
                     }
                     val empty = savedTitle.isBlank() && savedText.isBlank() && savedImages.isEmpty()
-                    // **v1.104 — بلاغ المالك: «نص الخطبه مرحل يمين اكثر خليه
-                    // في منتصف الشاشه و خليه داخل اطار مربع حوافه دائريه
-                    // بلون الثيم»** — النص في **منتصف الشاشة** توسيطاً كاملاً
-                    // داخل إطارٍ مربعٍ بحوافٍ دائريةٍ وحدٍّ بلون الثيم نفسه
+                    // **v2.1.4 — بلاغ المالك: «الإطار الملون حالياً متزحلق
+                    // لليمين وغير متزن، يجب ضبطه ليكون في منتصف الشاشة 100%
+                    // مع توحيد المسافات من اليمين والشمال … إضافة مسافات
+                    // أمان داخلية بين النص والإطار»** — حشوةٌ أفقيةٌ صريحةٌ
+                    // على الإطار نفسه (١٤dp فوق حشوة العمود ٢٠dp = ٣٤dp
+                    // متساويةٌ من الجهتين مهما حصل) ونصٌّ بحشوة أمان ٢٠dp
+                    // فلا يلتصق بحدود الإطار أبداً
                     Surface(
                         shape = RoundedCornerShape(18.dp),
                         color = MaterialTheme.colorScheme.surface,
@@ -698,7 +701,9 @@ fun KhutbahDisplaySheet(
                             // بلون الثيم — لا رمادي الحواف العام
                             MaterialTheme.colorScheme.primary,
                         ),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp),
                     ) {
                         Text(
                             text = if (empty) {
@@ -719,7 +724,7 @@ fun KhutbahDisplaySheet(
                             },
                             // توسيط الشاشة — لا مرحلةً لليمين
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(14.dp),
+                            modifier = Modifier.padding(20.dp),
                         )
                     }
                     Spacer(Modifier.height(28.dp))

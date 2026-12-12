@@ -723,6 +723,65 @@ private fun ElementPanelDialog(
                     },
                 )
 
+                Spacer(Modifier.height(12.dp))
+
+                // **v2.1.4 — خلفية العنصر الملونة بشفافيتها** (بلاغ
+                // المالك: «إضافة خلفية ملونة لكل عنصر مع التحكم في درجة
+                // الشفافية، أو بدون خلفية»)
+                Text(
+                    text = "خلفية العنصر — لونٌ خلفَ المحتوى أو بلا خلفية",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.onSurface,
+                )
+                Spacer(Modifier.height(6.dp))
+                ColorPanelChipInline(
+                    selected = customization.elementBackgrounds[key]
+                        ?: WidgetCustomization.BG_NONE,
+                    allowNone = true,
+                    noneLabel = "بلا خلفية — شفاف تماماً",
+                    onSelect = { hex ->
+                        onUpdate(
+                            customization.copy(
+                                elementBackgrounds = if (hex == WidgetCustomization.BG_NONE) {
+                                    customization.elementBackgrounds - key
+                                } else {
+                                    customization.elementBackgrounds + (key to hex)
+                                },
+                            ),
+                        )
+                    },
+                )
+                if (customization.elementBackgrounds[key]?.let {
+                        it != WidgetCustomization.BG_NONE
+                    } == true
+                ) {
+                    Spacer(Modifier.height(8.dp))
+                    val bgOpacity = customization.elementBgOpacity[key] ?: 35
+                    Text(
+                        text = "شفافية الخلفية — ${MisbahaArabic(bgOpacity)}٪",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = scheme.onSurface,
+                    )
+                    Slider(
+                        value = bgOpacity.toFloat(),
+                        onValueChange = { value ->
+                            onUpdate(
+                                customization.copy(
+                                    elementBgOpacity = customization.elementBgOpacity +
+                                        (key to value.roundToInt().coerceIn(0, 100)),
+                                ),
+                            )
+                        },
+                        valueRange = 0f..100f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = scheme.primary,
+                            activeTrackColor = scheme.primary,
+                        ),
+                    )
+                }
+
                 // ===== الظهور =====
                 if (key != WidgetCustomization.ELEMENT_NEXT) {
                     Spacer(Modifier.height(12.dp))
@@ -900,6 +959,8 @@ internal fun ColorPanelChipInline(
     allowNone: Boolean = false,
     /** للأطراف فقط: بلا خيار «تلقائي» — الإطار لونٌ صريحٌ أو بلا */
     frameOnly: Boolean = false,
+    /** نصُّ خيار «بلا» — «بلا إطار» أو «بلا خلفية» (v2.1.4) */
+    noneLabel: String = "بلا إطار",
     onSelect: (String) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
@@ -939,7 +1000,7 @@ internal fun ColorPanelChipInline(
         Text(
             text = when {
                 selected == WidgetCustomization.COLOR_AUTO -> "تلقائي — يتبع المظهر"
-                selected == WidgetCustomization.FRAME_NONE -> if (frameOnly) "بلا إطار" else "بلا إطار"
+                selected == WidgetCustomization.FRAME_NONE -> noneLabel
                 else -> "لون صريح محفوظ"
             },
             fontSize = 13.sp,

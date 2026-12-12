@@ -1,11 +1,9 @@
 package com.sawan4art.noor.ui.settings
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -54,7 +53,6 @@ import androidx.compose.ui.unit.sp
 import com.sawan4art.noor.ui.theme.AccentPalette
 import com.sawan4art.noor.util.Hijri
 import com.sawan4art.noor.widget.WidgetCustomization
-import com.sawan4art.noor.widget.WidgetPresets
 import com.sawan4art.noor.widget.WidgetStore
 import com.sawan4art.noor.widget.WidgetUpdater
 
@@ -96,6 +94,8 @@ fun WidgetSection(widgetId: Int = -1) {
     // المالك: «عايزك تكبر شاشه معاينه الويدجت»)، ومنذ بلاغ 2026-11-11
     // صارت بالحجم الأصلي («لتعرض كامل الويدجت بالحجم الاصلي»)
     var bigPreview by remember { mutableStateOf(false) }
+    // v2.1.4 — صفحة لوحة ألوان الويدجت المستقلة (بلاغ المالك أعلاه)
+    var palettePage by remember { mutableStateOf(false) }
     // زر الحفظ — بلاغ المالك alpha63: «عايز زر حفظ في اعادادات
     // الويدجت علشان احفظ التعديل في يظهر في نفس الوقت على الويدجت
     // الموجوده في الشاشه» — ولمسة حفظٍ حديثة تُطمئن صاحبها
@@ -126,75 +126,15 @@ fun WidgetSection(widgetId: Int = -1) {
     }
 
     // بلا تمريرٍ خاص — صفحة القسم نفسها تتمرّر فلا تمريرٌ مزدوج
-    Column {
-        // ===== الأشكال الستة الجاهزة — بلاغ المالك 2026-11-11:
-        // «عايز ٦ اشكال للويدجت تكون جاهزة للمستخدم ممكن يختار منهم»
-        // — ضغطةٌ على شكلٍ تُطبّقه فوراً على هذه الويدجت
-        SettingLabel("أشكال جاهزة — ستة أشكال بضغطة")
-        Text(
-            text = "وهي نفسها في قائمة ويدجتات الشاشة الرئيسية باسمها " +
-                "ومعاينتها: (اضغط مطولاً على الخلفية ← ويدجتات ← نور المسلم)",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(bottom = 8.dp),
-        )
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-        ) {
-            WidgetPresets.ALL.forEach { preset ->
-                val selected = preset.customization == customization
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = if (selected) {
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
-                    } else {
-                        MaterialTheme.colorScheme.surface
-                    },
-                    border = BorderStroke(
-                        1.dp,
-                        MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
-                    ),
-                    onClick = {
-                        apply { preset.customization }
-                    },
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                    ) {
-                        val previewBmp = presetPreviewBitmap(context, preset.index)
-                        if (previewBmp != null) {
-                            Image(
-                                bitmap = previewBmp.asImageBitmap(),
-                                contentDescription = preset.name,
-                                modifier = Modifier.size(width = 64.dp, height = 46.dp),
-                            )
-                        } else {
-                            Spacer(Modifier.height(46.dp))
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = preset.name,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                }
-            }
-        }
-
-        Spacer(Modifier.height(16.dp))
-        Text(
-            text = "ويدجت تخصّصها كما تحب: تستدلي بها من قائمة " +
-                "ويدجتات الشاشة الرئيسية، وضغطةٌ على الويدجت نفسها على شاشتك تفتح " +
-                "هذا القسم داخل التطبيق وتحرّر تخصيصها هي، وما تخفيه من عناصر " +
-                "يضمّ الباقون مكانه بأجمل توزيع.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(bottom = 14.dp),
-        )
+    // **v2.1.4 — درع الإفيضان**: الصفحة كلها داخل [AutoFitBox] —
+    // أي نافذةٍ أضيق من عرض التصميم تُصغَّر بمقياسٍ واحدٍ فلا تزحلق
+    // ولا تُقطع نصوصٌ ولا ذيولُ عناصرٍ على الحافة اليسرى
+    AutoFitBox {
+        Column {
+        // **v2.1.4 — أُزيلت الأشكال الستة الجاهزة كلياً** (بلاغ المالك:
+        // «إزالة كل أشكال الويدجت الجاهزة تماماً») — الاعتماد صار كلُّه
+        // على ضباط العناصر: تشغيل/إيقاف ولونٌ وحجمٌ وخلفيةٌ وترتيبٌ لكل
+        // عنصرٍ على حدة في المحرر التفاعلي أدناه
 
         // ===== المحرر التفاعلي (alpha61) — المعاينة الحية والسحب والزوم
         // واللوحة المنبثقة في واحدٍ — توجيه المالك: «عايز شكل الويدجت
@@ -206,20 +146,27 @@ fun WidgetSection(widgetId: Int = -1) {
         )
 
         // معاينة أكبر — بلاغ المالك alpha63: «عايزك تكبر شاشه معاينه الويدجت»
+        // **v2.1.4 — الزر أصغر** (بلاغ المالك: «تصغير زر افتح صفحة
+        // المعاينة الكاملة — كبير جداً حالياً»)
         Spacer(Modifier.height(8.dp))
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
-                text = "افتح صفحة المعاينة الكاملة ←",
-                fontSize = 13.sp,
+                text = "المعاينة الكاملة ←",
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(8.dp))
+                    .border(
+                        1.dp,
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.4f),
+                        RoundedCornerShape(8.dp),
+                    )
                     .clickable { bigPreview = true }
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
             )
             Spacer(Modifier.weight(1f))
             // زر الحفظ — بلاغ المالك alpha63: «عايز زر حفظ في اعادادات
@@ -282,12 +229,50 @@ fun WidgetSection(widgetId: Int = -1) {
 
         Spacer(Modifier.height(10.dp))
 
-        // ===== لون التطبيق =====
-        SettingLabel("لون التطبيق")
-        AccentGrid(
-            selectedId = customization.accentId,
-            onSelect = { id -> apply { it.copy(accentId = id) } },
-        )
+        // ===== v2.1.4 — لوحة ألوان الويدجت — صفحةٌ مستقلةٌ بذاتها =====
+        // (بلاغ المالك: «إضافة لوحة ألوان مخصصة للويدجت في صفحة مستقلة،
+        // تكون مطابقة في التصميم والشكل للوحة الموجودة في قسم ألوان
+        // التطبيق — لوحة مستقلة خاصة بالويدجت ولا تنقل أو تغير ألوان
+        // التطبيق الأساسية») — زرّها هنا والصفحة [WidgetPalettePage]
+        // أسفل الملف: شبكة ألوان التطبيق نفسها بالشكل نفسه لكنها تعدل
+        // ألوان الويدجت وحدها (accentId الويدجت + خطها العام + إطارها)
+        SettingLabel("لوحة ألوان الويدجت — صفحة مستقلة")
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
+            onClick = { palettePage = true },
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(
+                            AccentPalette.byId(customization.accentId).day.primary,
+                        ),
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = "افتح لوحة ألوان الويدجت — مستقلة عن ألوان التطبيق",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = "فتح ←",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
 
         Spacer(Modifier.height(16.dp))
 
@@ -390,6 +375,7 @@ fun WidgetSection(widgetId: Int = -1) {
             allowNone = true,
             onSelect = { hex -> apply { it.copy(frameColor = hex) } },
         )
+        }
     }
 
     // ===== صفحة المعاينة الكاملة (v1.71) — بلاغ المالك: «شاشه المعاينه
@@ -459,6 +445,9 @@ fun WidgetSection(widgetId: Int = -1) {
                     )
                     // جسم الصفحة — الويدجت بالحجم الأصلي بعرض الشاشة
                     // كاملاً، والتمرير الرأسي يكمل ما لا تتسع له الشاشة
+                    // **v2.1.4 — توسيط الويدجت في منتصف الشاشة** (بلاغ
+                    // المالك: «توسيط الويدجت في منتصف شاشة المعاينة بدلاً
+                    // من تزحلقه لليمين») ودرعُ الإفيضان [AutoFitBox]
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
@@ -466,13 +455,93 @@ fun WidgetSection(widgetId: Int = -1) {
                             .padding(horizontal = 12.dp, vertical = 14.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        WidgetInteractiveEditor(
-                            customization = customization,
-                            onUpdate = { next -> apply { next } },
-                            realSize = true,
-                            fullPage = true,
+                        AutoFitBox(
+                            modifier = Modifier.wrapContentWidth(Alignment.CenterHorizontally),
+                        ) {
+                            WidgetInteractiveEditor(
+                                customization = customization,
+                                onUpdate = { next -> apply { next } },
+                                realSize = true,
+                                fullPage = true,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ===== v2.1.4 — صفحة لوحة ألوان الويدجت المستقلة =====
+    // (بلاغ المالك: «إضافة لوحة ألوان مخصصة للويدجت في صفحة مستقلة،
+    // تكون مطابقة في التصميم والشكل للوحة الموجودة في قسم ألوان
+    // التطبيق — لوحة مستقلة خاصة بالويدجت ولا تنقل أو تغير ألوان
+    // التطبيق الأساسية») — الشبكة نفسها بعينها (AccentGrid بلغة
+    // قسم ألوان التطبيق) لكن كل ضغطةٍ فيها تعدل ألوان الويدجت وحدها
+    // (لونها العام + خطها + إطارها) ولا تلمس ألوان التطبيق إطلاقاً
+    if (palettePage) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { palettePage = false },
+            properties = androidx.compose.ui.window.DialogProperties(
+                usePlatformDefaultWidth = false,
+            ),
+        ) {
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "رجوع ←",
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { palettePage = false }
+                                .padding(horizontal = 8.dp, vertical = 8.dp),
+                        )
+                        Text(
+                            text = "لوحة ألوان الويدجت — مستقلة",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f),
+                            textAlign = TextAlign.Center,
                         )
                     }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "لوحةٌ خاصةٌ بالويدجت وحدها بنفس شكل لوحة ألوان " +
+                            "التطبيق — ضغطةُ لونٍ هنا تغيّر ألوان الويدجت فقط " +
+                            "ولا تمسّ ألوان التطبيق الأساسية أبداً.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    SettingLabel("لون الويدجت العام — مطابقٌ لشبكة ألوان التطبيق")
+                    AccentGrid(
+                        selectedId = customization.accentId,
+                        onSelect = { id -> apply { it.copy(accentId = id) } },
+                    )
+                    Spacer(Modifier.height(20.dp))
+                    SettingLabel("لون خط الويدجت العام")
+                    ColorPanelChipInline(
+                        selected = customization.textColor,
+                        onSelect = { hex -> apply { it.copy(textColor = hex) } },
+                    )
+                    Spacer(Modifier.height(20.dp))
+                    SettingLabel("إطار الويدجت")
+                    ColorPanelChipInline(
+                        selected = customization.frameColor,
+                        allowNone = true,
+                        onSelect = { hex -> apply { it.copy(frameColor = hex) } },
+                    )
                 }
             }
         }
@@ -656,22 +725,6 @@ private fun ToggleRow(title: String, checked: Boolean, onChange: (Boolean) -> Un
 }
 
 /**
- * معاينة الشكل الجاهز — رسم قائمة النظام نفسه (widget_preview_1..6)
- * يُصغَّر في رقاقة المحرر كي يختار المستخدم بعينٍ كما يختار من قائمة
- * الهاتف — «علشان المستخدم يقدر يفرق بينهم».
+ * معاينة الشكل الجاهز — أُزيلت مع الأشكال الجاهزة (v2.1.4 بلاغ المالك:
+ * «إزالة كل أشكال الويدجت الجاهزة تماماً»)
  */
-@Composable
-private fun presetPreviewBitmap(context: android.content.Context, index: Int): android.graphics.Bitmap? {
-    return remember(index) {
-        runCatching {
-            val id = context.resources.getIdentifier(
-                "widget_preview_$index", "drawable", context.packageName,
-            )
-            if (id != 0) {
-                android.graphics.BitmapFactory.decodeResource(context.resources, id)
-            } else {
-                null
-            }
-        }.getOrNull()
-    }
-}

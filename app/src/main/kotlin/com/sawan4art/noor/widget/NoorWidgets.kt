@@ -269,6 +269,23 @@ object WidgetRenderer {
                     child.setInt(elementRootId(key), "setBackgroundResource", res)
                 }
             }
+            // **v2.1.4 — خلفية العنصر الملونة بشفافيتها** (بلاغ المالك:
+            // «إضافة خلفية ملونة لكل عنصر مع التحكم في درجة الشفافية، أو
+            // بدون خلفية») — لونٌ صريحٌ بعتمةٍ مختارةٍ خلفَ محتوى العنصر،
+            // والغياب أو «none» يعني بلا خلفيةٍ خالصاً
+            runCatching {
+                val bg = customization.elementBackgrounds[key]
+                if (bg != null && bg != WidgetCustomization.BG_NONE) {
+                    WidgetCustomization.parseColor(bg)?.let { argb ->
+                        val opacity = customization.elementBgOpacity[key] ?: 35
+                        child.setInt(
+                            elementRootId(key),
+                            "setBackgroundColor",
+                            ((opacity.coerceIn(0, 100) * 255 / 100) shl 24) or (argb and 0x00FFFFFF),
+                        )
+                    }
+                }
+            }
             runCatching {
                 // الإضافة بالتتابع تكفي: addView يلحق بآخر العمود
                 // فترتيب الاستدعاء هو الترتيب المختار

@@ -95,6 +95,18 @@ data class WidgetCustomization(
      */
     val elementFrames: Map<String, String> = emptyMap(),
 
+    /**
+     * **v2.1.4 — خلفية كل عنصرٍ على حدة** (بلاغ المالك: «إضافة خلفية
+     * ملونة لكل عنصر مع التحكم في درجة الشفافية، أو بدون خلفية») —
+     * مفتاح ELEMENT_* إلى لون صريح «#RRGGBB»؛ الغياب أو [BG_NONE]
+     * يعني بلا خلفيةٍ خالصاً. الخلفية شرائحٌ بحوافٍ دائريةٍ خلفَ محتوى
+     * العنصر تتلون بشفافية [elementBgOpacity] المستقلة.
+     */
+    val elementBackgrounds: Map<String, String> = emptyMap(),
+
+    /** شفافية خلفية كل عنصر ٠..١٠٠ (الغياب = ٣٥٪ نصف شفافة افتراضياً) */
+    val elementBgOpacity: Map<String, Int> = emptyMap(),
+
     // ===== الإطار — بألوانٍ مختارةٍ أو بلا (alpha63) =====
     /**
      * لون الإطار حول الويدجت — «تلقائي» يتبع لون التطبيق، أو لون صريح،
@@ -144,6 +156,17 @@ data class WidgetCustomization(
         if (elementFrames.isNotEmpty()) {
             put("elementFrames", JSONObject().apply { elementFrames.forEach { (k, v) -> put(k, v) } })
         }
+        // v2.1.4 — خلفيات العناصر وشفافيتها
+        if (elementBackgrounds.isNotEmpty()) {
+            put("elementBackgrounds", JSONObject().apply {
+                elementBackgrounds.forEach { (k, v) -> put(k, v) }
+            })
+        }
+        if (elementBgOpacity.isNotEmpty()) {
+            put("elementBgOpacity", JSONObject().apply {
+                elementBgOpacity.forEach { (k, v) -> put(k, v.coerceIn(0, 100)) }
+            })
+        }
         put("frameColor", frameColor)
     }.toString()
 
@@ -156,6 +179,9 @@ data class WidgetCustomization(
 
         /** بلا إطارٍ خالصاً — بلاغ المالك alpha63: «او بدون» */
         const val FRAME_NONE = "none"
+
+        /** بلا خلفيةٍ خالصاً — v2.1.4 بلاغ المالك: «أو بدون خلفية» */
+        const val BG_NONE = "none"
 
         // ===== مفاتيح عناصر الحجم/اللون لكل عنصرٍ (alpha59) =====
         const val ELEMENT_HEADER = "header"
@@ -270,6 +296,32 @@ data class WidgetCustomization(
             return out
         }
 
+        /** v2.1.4 — خلفيات العناصر من JSON: لونٌ صريحٌ وحده (بلا تلقائي) */
+        private fun backgroundsFrom(o: JSONObject): Map<String, String> {
+            val raw = o.optJSONObject("elementBackgrounds") ?: return emptyMap()
+            val out = mutableMapOf<String, String>()
+            for (key in ELEMENT_KEYS) {
+                val v = raw.optString(key, "")
+                when {
+                    v.isEmpty() -> Unit
+                    v == BG_NONE -> out[key] = v
+                    parseColor(v) != null -> out[key] = v
+                }
+            }
+            return out
+        }
+
+        /** v2.1.4 — شفافيات خلفيات العناصر من JSON: ٠..١٠٠ */
+        private fun bgOpacitiesFrom(o: JSONObject): Map<String, Int> {
+            val raw = o.optJSONObject("elementBgOpacity") ?: return emptyMap()
+            val out = mutableMapOf<String, Int>()
+            for (key in ELEMENT_KEYS) {
+                val v = raw.optInt(key, Int.MIN_VALUE)
+                if (v != Int.MIN_VALUE) out[key] = v.coerceIn(0, 100)
+            }
+            return out
+        }
+
         /** الافتراضي — قبل أي تخصيص */
         val DEFAULT = WidgetCustomization()
 
@@ -306,6 +358,8 @@ data class WidgetCustomization(
                     elementSizes = sizesFrom(o),
                     elementColors = colorsFrom(o),
                     elementFrames = framesFrom(o),
+                    elementBackgrounds = backgroundsFrom(o),
+                    elementBgOpacity = bgOpacitiesFrom(o),
                     elementOrder = normalizeOrder(
                         buildList {
                             val arr = o.optJSONArray("elementOrder")

@@ -406,6 +406,24 @@ fun MushafScreen(
     // الآية الصاخبة الآن — تُبرَز على أسطر المصحف مزامنةً حيّة
     val playingTrack = playState.track?.takeIf { playState.playing }
 
+    // **v2.1.4 — «عرض التلفاز»** (بلاغ المالك: «إضافة ميزة جديدة لعرض
+    // الآيات مع تشغيل الصوت بأسلوب قنوات القرآن التلفزيونية، مع توفير
+    // 5 ثيمات») — الآية الجارية تُجلب منقّاةً وتتحدث حيّاً مع التلاوة
+    var tvOpen by remember { mutableStateOf(false) }
+    var tvAyah by remember { mutableStateOf<TvAyah?>(null) }
+    LaunchedEffect(playingTrack) {
+        val t = playingTrack ?: return@LaunchedEffect
+        val txt = withContext(Dispatchers.IO) {
+            MushafDb.ayahText(context, t.sura, t.ayah)
+        }
+        if (txt != null) {
+            tvAyah = TvAyah(
+                t.sura, t.ayah, MushafSurahs.name(t.sura),
+                MushafSearch.displayAyah(txt),
+            )
+        }
+    }
+
     fun clampMenu(pos: Offset): Offset {
         val w = rootSize.width.toFloat()
         val h = rootSize.height.toFloat()
@@ -635,30 +653,60 @@ fun MushafScreen(
             }
         }
 
-        // رقم الصفحة — رقاقةٌ مصغَّرةٌ في الهامش الأصفر العلوي (v1.84
-        // بلاغ المالك: «انقل رقم الصفحه في المصحف الى فوق و صغر حجم
-        // الهيدر الخاص برقم الصفحه ليناسب الجزء الاصفر الموجود في
-        // اعلى صفحات المصحف») — الهامش فوق الإطار المزخرف يقيسه
-        // الفحص البكسلي ٢٢-٣٠ بكسل صورةٍ (~١٥dp عرضاً) فالرقاقة
-        // labelSmall بحاشيةٍ شديدةِ الضغطٍ تقف فيه تماماً كأنها
-        // طبعةٌ من الطبعة نفسها، بأرقامٍ عربيةٍ تنزلق مع التقليب
+        // **v2.1.4 — رقم الصفحة أسفل الشاشة في المنتصف** (بلاغ المالك:
+        // «إظهار رقم الصفحة أسفل الشاشة في المنتصف بنفس الشكل والخط
+        // الموجود في الصورة المرجعية» — الرقم الكبير الواضح أسفل صفحة
+        // المصحف كما في المصاحف المطبوعة، يغلب ترتيب v1.84 العلوي)
+        Text(
+            text = MushafSurahs.arabicDigits(pagerState.currentPage + 1),
+            fontSize = 30.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 16.dp),
+        )
+
+        // **v2.1.4 — زر «عرض التلفاز» أعلى المصحف** — يفتح الشاشة
+        // الكاملة بأسلوب قنوات القرآن مع الثيمات الخمسة
         Surface(
             shape = RoundedCornerShape(9.dp),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
             border = androidx.compose.foundation.BorderStroke(
                 1.dp,
-                MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
             ),
+            onClick = { tvOpen = true },
             modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = if (chooserOpen) 8.dp else 6.dp),
+                .align(Alignment.TopStart)
+                .padding(start = 6.dp, top = 6.dp),
         ) {
             Text(
-                text = "صفحة ${MushafSurahs.arabicDigits(pagerState.currentPage + 1)}",
+                text = "تلفاز ▶",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp),
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+            )
+        }
+
+        if (tvOpen) {
+            TvModeOverlay(
+                current = tvAyah,
+                playing = playing,
+                onStartPlaying = {
+                    // تلاوة الصفحة الحالية كاملةً — آياتها من قاعدة الشرائح
+                    scope.launch {
+                        val page = pagerState.currentPage + 1
+                        val segs = withContext(Dispatchers.IO) {
+                            MushafDb.segments(context, page)
+                        }
+                        val sura = segs.firstOrNull()?.sura ?: return@launch
+                        startPlaylist(sura, segs.filter { it.sura == sura }.map { it.ayah })
+                    }
+                },
+                onStopPlaying = { MushafPlayer.stop() },
+                onDismiss = { tvOpen = false },
             )
         }
 
@@ -802,7 +850,15 @@ private fun MushafPage(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surface)
+            // **v2.1.4 — خلفية ورق المصحف الكريمي المتدرجة** (بلاغ المالك:
+            // «تغيير الخلفية البيضاء لصفحات المصحف لتكون مطابقة تماماً
+            // للصورة المرفقة — اللون الكريمي المتدرج») — تدرجٌ كريميٌّ
+            // كورق الطبعة، وحدود القص (crop) تبقى كما هي بالضبط
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFFF8F2E4), Color(0xFFEFE5CD)),
+                ),
+            )
             .onSizeChanged { viewSize = it }
             // الزوم بالقرص أُلغي من أصله (alpha63 — بلاغ المالك: «امنع
             // التكبير و التصغير في صفحات المصحف») — الصفحة تُعرض دوماً
@@ -2148,7 +2204,10 @@ private fun SearchHitRow(
             )
         }
         Text(
-            text = hit.text,
+            // v2.1.4 — النص المنقّى للعرض: حروفٌ متصلةٌ وتشكيلٌ في مواضعه
+            // (بلاغ المالك: «استخدام خط المصحف الصحيح وضبط محرك عرض
+            // النصوص») — البحث نفسه يبقى على النص العثماني الكامل
+            text = MushafSearch.displayAyah(hit.text),
             color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.bodySmall,
             maxLines = 2,
