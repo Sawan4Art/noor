@@ -29,7 +29,7 @@ data class TvDisplayPrefs(
     /** التصميم النشط — ٠..٥ */
     val designIndex: Int = 0,
     /** اسم القناة فوق يمين الشاشة */
-    val channelName: String = "",
+    val channelName: String = "يوسف صوان",
     /** صورة الشعار (content:// من مختار الصور) */
     val channelLogoUri: String = "",
     /** إظهار العد التنازلي للصلاة القادمة في الشريط */
@@ -53,7 +53,7 @@ object TvDisplayStore {
         context.tvDisplayStore.data.map { p ->
             TvDisplayPrefs(
                 designIndex = (p[Keys.DESIGN] ?: 0).coerceIn(0, 5),
-                channelName = p[Keys.CHANNEL_NAME] ?: "",
+                channelName = p[Keys.CHANNEL_NAME] ?: "يوسف صوان",
                 channelLogoUri = p[Keys.CHANNEL_LOGO] ?: "",
                 showCountdown = p[Keys.SHOW_COUNTDOWN] ?: true,
                 showPrayerTimes = p[Keys.SHOW_PRAYERS] ?: true,

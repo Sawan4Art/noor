@@ -78,6 +78,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
@@ -421,6 +422,8 @@ fun MushafScreen(
                 t.sura, t.ayah, MushafSurahs.name(t.sura),
                 MushafSearch.displayAyah(txt),
             )
+            // قناة الآية الحية — شاشة التلفاز (النشاط المستقل) تلتقطها
+            TvLiveAyah.ayah = tvAyah
         }
     }
 
@@ -667,8 +670,8 @@ fun MushafScreen(
                 .padding(bottom = 16.dp),
         )
 
-        // **v2.1.4 — زر «عرض التلفاز» أعلى المصحف** — يفتح الشاشة
-        // الكاملة بأسلوب قنوات القرآن مع الثيمات الخمسة
+        // **v2.1.7 — زر «عرض التلفاز» بأيقونة شاشةٍ مرسومة** بنفس نمط
+        // الأزرار المنبثقة بالمصحف — يفتح النشاط الأفقي الإجباري
         Surface(
             shape = RoundedCornerShape(9.dp),
             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
@@ -681,38 +684,39 @@ fun MushafScreen(
                 .align(Alignment.TopStart)
                 .padding(start = 6.dp, top = 6.dp),
         ) {
-            Text(
-                text = "تلفاز ▶",
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+            TvScreenGlyph(
+                Modifier
+                    .padding(horizontal = 10.dp, vertical = 7.dp)
+                    .size(width = 22.dp, height = 15.dp),
+                MaterialTheme.colorScheme.primary,
             )
         }
 
-        if (tvOpen) {
-            // **v2.1.5 — الشاشة الجديدة بالكامل**: أفقيٌّ مفروضٌ وimmersive،
-            // تتبعٌ كلمةً كلمةً، والثيمات الخمسة الفاخرة، والشريط السفلي
-            // الثلاثي — آيةُ التلاوة الحيّة تُمرَّر فتتبع الشاشة التقدم
-            TvBroadcastScreen(
-                initialAyah = tvAyah,
-                playing = playing,
-                hasRealPlayer = true,
-                onPlayPause = {
-                    if (playing) {
-                        MushafPlayer.stop()
-                    } else {
-                        scope.launch {
-                            val page = pagerState.currentPage + 1
-                            val segs = withContext(Dispatchers.IO) {
-                                MushafDb.segments(context, page)
-                            }
-                            val sura = segs.firstOrNull()?.sura ?: return@launch
-                            startPlaylist(sura, segs.filter { it.sura == sura }.map { it.ayah })
+        // **v2.1.7 — الفتح بالنشاط الأفقي الإجباري** (بلاغ المالك: الشاشة
+        // لم تكن متزنة ومرحّلة يمين لأنها Dialog فوق نافذةٍ عمودية):
+        // الزر يجهّز قناة الآية الحية وزر التشغيل الحقيقي ثم يطلق
+        // TvDisplayActivity المقفلة أفقياً من البيان
+        LaunchedEffect(tvOpen) {
+            if (!tvOpen) return@LaunchedEffect
+            tvOpen = false
+            TvLiveAyah.ayah = tvAyah
+            TvLiveAyah.hasRealPlayer = true
+            TvLiveAyah.onPlayPause = {
+                if (playing) {
+                    MushafPlayer.stop()
+                } else {
+                    scope.launch {
+                        val page = pagerState.currentPage + 1
+                        val segs = withContext(Dispatchers.IO) {
+                            MushafDb.segments(context, page)
                         }
+                        val sura = segs.firstOrNull()?.sura ?: return@launch
+                        startPlaylist(sura, segs.filter { it.sura == sura }.map { it.ayah })
                     }
-                },
-                onClose = { tvOpen = false },
+                }
+            }
+            context.startActivity(
+                android.content.Intent(context, TvDisplayActivity::class.java),
             )
         }
 
@@ -3005,4 +3009,27 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null
+}
+
+
+/**
+ * أيقونة شاشة التلفاز المرسومة — نمط الأيقونات المرسومة بالتطبيق.
+ */
+@Composable
+private fun TvScreenGlyph(modifier: Modifier, tint: Color) {
+    androidx.compose.foundation.Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(w * 0.09f)
+        drawLine(tint, Offset(w * 0.28f, h * 0.06f), Offset(w * 0.42f, h * 0.26f), w * 0.07f)
+        drawLine(tint, Offset(w * 0.72f, h * 0.06f), Offset(w * 0.58f, h * 0.26f), w * 0.07f)
+        drawRoundRect(
+            tint,
+            topLeft = Offset(w * 0.06f, h * 0.26f),
+            size = androidx.compose.ui.geometry.Size(w * 0.88f, h * 0.56f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * 0.10f),
+            style = stroke,
+        )
+        drawLine(tint, Offset(w * 0.32f, h * 0.94f), Offset(w * 0.68f, h * 0.94f), w * 0.07f)
+    }
 }

@@ -68,6 +68,7 @@ import com.sawan4art.noor.ui.settings.adhan.AdhanActions
 import com.sawan4art.noor.domain.location.LocationGate
 import com.sawan4art.noor.ui.notice.NoorNoticeDialog
 import com.sawan4art.noor.ui.update.UpdateDialog
+import com.sawan4art.noor.ui.update.WhatsNewGate
 
 /** التطبيق عربي أولاً — الاتجاه مثبت يمين-لليسار مهما كانت لغة الجهاز */
 private val AppDirection = LayoutDirection.Rtl
@@ -415,9 +416,15 @@ private fun NoorRoot(
     // لذلك الإصدار (alpha48: زر التحديث ينزّل من داخل التطبيق ويفتح مثبّت النظام)
     val dialogVisible = when (val s = updateState) {
         is UpdateUiState.Available -> dismissedVersion != s.info.versionName
-        is UpdateUiState.Failed -> s.info != null && dismissedVersion != s.info?.versionName
+        // v2.1.7 بلاغ المالك «ما الجديد تعرض بيانات قديمة دائماً»: فشلُ
+        // الفحص لم يعد يفتح حواراً بمحتوى مخزنٍ قديم — ما الجديد أصبح
+        // مساراً مستقلاً مضمّناً بالنسخة نفسها (WhatsNewGate أدنى).
+        is UpdateUiState.Failed -> false
         else -> false
     }
+    // «ما الجديد» المضمّن — مرةٌ واحدةً لكل نسخةٍ مثبتةٍ حديثاً (v2.1.7)
+    WhatsNewGate()
+
     if (dialogVisible) {
         UpdateDialog(
             state = updateState,
