@@ -52,6 +52,7 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import kotlin.math.cos
 import kotlin.math.min
+import kotlin.math.sin
 
 /**
  * **v2.1.7 — الطبقات العلوية للعرض** بإصلاحات بلاغ المالك:
@@ -309,7 +310,7 @@ fun TvDefaultLogo(design: TvDesignSpec, sizeDp: androidx.compose.ui.unit.Dp) {
         for (i in 0 until 5) {
             val a = Math.PI * 2 * i / 5.0 - Math.PI / 2
             val ax = sx + (sr * cos(a)).toFloat()
-            val ay = sy + (sr * kotlin.math.sin(a)).toFloat()
+            val ay = sy + (sr * sin(a)).toFloat()
             if (i == 0) star.moveTo(ax, ay) else star.lineTo(ax, ay)
             val a2 = a + Math.PI / 5
             star.lineTo(sx + (sr * 0.42f * cos(a2)).toFloat(), sy + (sr * 0.42f * sin(a2)).toFloat())

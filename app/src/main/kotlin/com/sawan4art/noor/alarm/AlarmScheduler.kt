@@ -202,35 +202,6 @@ object AlarmScheduler {
             if (nslot >= NOTICE_SLOTS) break
         }
 
-        // **إشعارات «حان وقت الصلاة» دائماً ولو الأذان معطل** (v2.1.7):
-        // منبهٌ هادئٌ لكل صلاةٍ فرائضٍ (بلا الشروق) — المستقبِل يهمله إذا
-        // كان الأذان مفعلاً فلا تكرار مع تنبيه الأذان الرسمي
-        var nslot = 0
-        for (dayOffset in 0..2L) {
-            val noticeDate: LocalDate = now.toLocalDate().plusDays(dayOffset)
-            val noticeTimes = PrayerMath.compute(
-                date = noticeDate,
-                lat = settings.latitude,
-                lng = settings.longitude,
-                zone = zone,
-                method = settings.method,
-                isHanafi = settings.isHanafi,
-            )
-            for (key in PrayerTimeKey.entries) {
-                if (key == PrayerTimeKey.SUNRISE) continue
-                if (nslot >= NOTICE_SLOTS) break
-                val t = noticeTimes[key]
-                if (t.isBefore(now)) continue
-                val pi = buildNoticePendingIntent(
-                    context,
-                    NOTICE_FIRST_REQUEST_CODE + nslot,
-                    PrayerMath.displayName(key, noticeDate),
-                ) ?: continue
-                setExactSafely(am, t.toInstant().toEpochMilli(), pi)
-                nslot++
-            }
-            if (nslot >= NOTICE_SLOTS) break
-        }
 
         // التجديد اليومي قرب منتصف الليل: يعيد بناء الأحداث لل أيام القادمة
         var refresh = now.toLocalDate().plusDays(1).atTime(0, 7).atZone(zone)
