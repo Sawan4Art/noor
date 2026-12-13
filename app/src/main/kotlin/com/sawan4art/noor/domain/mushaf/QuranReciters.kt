@@ -331,10 +331,10 @@ object QuranReciters {
     const val EGYPTIAN_COUNT = 5
 
     /** عدد غير المصريين — خمسةٌ ثم **ثلاثة** بعد حذف القطامي والدوسري (v1.104 بأمر المالك) */
-    const val OTHER_COUNT = 3
+    const val OTHER_COUNT = 4
 
     /** المجموع الكلي — اثنا عشر بالمجودين ثم **ثمانية** بعد حذف الأربعة (v1.104) */
-    const val COUNT = 8
+    const val COUNT = 9
 }
 
 /**

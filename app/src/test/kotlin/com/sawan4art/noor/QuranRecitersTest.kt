@@ -17,21 +17,21 @@ import org.junit.Test
 class QuranRecitersTest {
 
     @Test
-    fun `القائمة ثمانية شيوخ — والعشرة القديمة كلها آمنة`() {
-        assertEquals(8, QuranReciters.COUNT)
-        assertEquals(8, QuranReciters.ALL.size)
+    fun `القائمة تسعة شيوخ — بعد عودة ناصر القطامي (v2.1.8)`() {
+        assertEquals(9, QuranReciters.COUNT)
+        assertEquals(9, QuranReciters.ALL.size)
         // المحذوفون لا يظهرون أبداً بالمعرّف ولا بالاسم — والأربعة
         // الجدد (v1.104) مع سابقيهم
         val removed = listOf(
             "mustafa_ismail", "sowaid", "hajjaj", "neana", "jibreel",
             "juhany", "rifai", "bukhatir", "tunaiji", "shuraym",
-            "al_banna", "tablaway", "qatami", "dossary",
+            "al_banna", "tablaway", "dossary",
         )
         assertTrue(QuranReciters.ALL.none { it.id in removed })
         for (name in listOf(
             "مصطفى إسماعيل", "أيمن سويد", "الحجاج", "نائنا",
             "جبريل", "الجهني", "الرفاعي", "بو خاطر", "الطنيجي", "الشريم",
-            "البنا", "الطبلاوي", "القطامي", "الدوسري",
+            "البنا", "الطبلاوي", "الدوسري",
         )) {
             assertTrue(QuranReciters.ALL.none { it.name.contains(name) })
         }
@@ -43,13 +43,13 @@ class QuranRecitersTest {
         assertEquals(
             listOf(
                 "abdelbaset", "minshawi", "minshawi_mujawwad", "husary",
-                "husary_mujawwad", "sudais", "muaiqly", "alafasy",
+                "husary_mujawwad", "sudais", "muaiqly", "alafasy", "qatami",
             ),
             QuranReciters.ALL.map { it.id },
         )
         for (name in listOf(
             "عبد الباسط", "المنشاوي", "الحصري", "السديس",
-            "المعيقلي", "العفاسي", "المنشاوي المجود", "الحصري المجود",
+            "المعيقلي", "العفاسي", "المنشاوي المجود", "الحصري المجود", "ناصر القطامي",
         )) {
             assertTrue(QuranReciters.ALL.any { it.name.contains(name) })
         }
@@ -102,7 +102,7 @@ class QuranRecitersTest {
         for (old in listOf(
             "mustafa_ismail", "sowaid", "hajjaj", "neana", "jibreel",
             "juhany", "rifai", "bukhatir", "tunaiji", "shuraym",
-            "al_banna", "tablaway", "qatami", "dossary",
+            "al_banna", "tablaway", "dossary",
         )) {
             assertEquals("alafasy", QuranReciters.byId(old).id)
         }
@@ -290,15 +290,17 @@ class QuranAudioRouteTest {
     }
 
     @Test
-    fun `بلا فروع استضافة بعد حذف الأربعة — كل الطرق الأولى CDN`() {
-        // v1.104 بلاغ المالك: «شيل الاصوات التاليه البنا و الدوسري و
-        // الطبلاوي و القطامي» — أصواتُهم لم تعد بالقائمة فلا فرعَ
-        // استضافةٍ يُطلب لأحدٍ الآن (الأفرع المرفوعة باقيةٌ على المستودع)
+    fun `القطامي وحده بفرع استضافة ayah-qatami — والبقية بلا فرع`() {
+        // v1.104 حذف الأربعة ثم **v2.1.8 عاد ناصر القطامي** بفرعه
+        // المستضاف ayah-qatami — والبقية بلا فرع استضافة
         for (reciter in QuranReciters.ALL) {
-            assertEquals(null, QuranReciters.hostAyahBranch(reciter))
-            assertEquals(null, QuranReciters.hostedAyahUrl(reciter, 2, 255))
-            assertEquals(null, QuranReciters.hostedAyahGithackUrl(reciter, 2, 255))
-            assertEquals(null, QuranReciters.hostedAyahRawUrl(reciter, 1, 1))
+            if (reciter.id == "qatami") {
+                assertEquals("ayah-qatami", QuranReciters.hostAyahBranch(reciter))
+                assertTrue(QuranReciters.hostedAyahUrl(reciter, 2, 255) != null)
+            } else {
+                assertEquals(null, QuranReciters.hostAyahBranch(reciter))
+                assertEquals(null, QuranReciters.hostedAyahUrl(reciter, 2, 255))
+            }
         }
     }
 
@@ -337,14 +339,16 @@ class QuranAudioRouteTest {
         val noCdn = QuranReciters.ALL
             .filter { QuranReciters.hasNoCdnPath(it) }
             .map { it.id }
-        assertTrue("لا أحد بلا طريق CDN بعد الحذف: $noCdn", noCdn.isEmpty())
+        // **v2.1.8**: القطامي عاد ولا نظيرَ له على islamic.network —
+        // طريقه الأول everyayah مباشرة ثم فرع الاستضافة
+        assertEquals(listOf("qatami"), noCdn)
         val withCdn = QuranReciters.ALL
             .filter { !QuranReciters.hasNoCdnPath(it) }
             .map { it.id }
         assertEquals(
             listOf(
                 "abdelbaset", "minshawi", "minshawi_mujawwad", "husary",
-                "husary_mujawwad", "sudais", "muaiqly", "alafasy",
+                "husary_mujawwad", "sudais", "muaiqly", "alafasy", "qatami",
             ),
             withCdn,
         )
