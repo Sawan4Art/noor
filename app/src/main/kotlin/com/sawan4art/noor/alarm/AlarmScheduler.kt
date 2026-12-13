@@ -443,6 +443,24 @@ object AlarmScheduler {
         }
     }
 
+    /** PendingIntent لمنبه إشعار الوقت الهادئ — بنية حملٍ مطابقةٍ للإلغاء */
+    private fun buildNoticePendingIntent(
+        context: Context,
+        requestCode: Int,
+        prayerName: String?,
+    ): PendingIntent? {
+        val intent = Intent(context, AdhanAlarmReceiver::class.java).setAction(
+            "com.sawan4art.noor.PRAYER_NOTICE_$requestCode",
+        )
+        if (prayerName != null) {
+            intent
+                .putExtra(AdhanAlarmReceiver.EXTRA_KIND, "PRAYER_NOTICE")
+                .putExtra(AdhanAlarmReceiver.EXTRA_NAME, prayerName)
+        }
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        return PendingIntent.getBroadcast(context, requestCode, intent, flags)
+    }
+
     /** إعداد منبه دقيق — وبغير الإذن يعمل شبه دقيق (فرق ثوانٍ) بدل الانهيار */
     private fun setExactSafely(am: AlarmManager, atMillis: Long, pi: PendingIntent) {
         try {
