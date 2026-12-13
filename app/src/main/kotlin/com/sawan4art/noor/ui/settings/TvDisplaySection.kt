@@ -271,3 +271,78 @@ fun TvDisplaySection() {
         )
     }
 }
+
+
+/** البطاقات الست الملخّصة لمواصفات التصميمات (ألوان واسم وذهبي) */
+private val TvDesignsList: List<Triple<Int, String, List<Long>>>
+    get() = listOf(
+        Triple(0, "مخطوط الرقّ", listOf(0xFF3B2314, 0xFF1D1008, 0xFFD9A85C)),
+        Triple(1, "ليلة الفانوس", listOf(0xFF0E1E45, 0xFF060B20, 0xFFF0C36A)),
+        Triple(2, "المخمل الملكي", listOf(0xFF7A1220, 0xFF3A0710, 0xFFEDCB6E)),
+        Triple(3, "المحراب الزمردي", listOf(0xFF0A2E1F, 0xFF04150D, 0xFFE6C46A)),
+        Triple(4, "المدّ النيلي", listOf(0xFF16294B, 0xFF0A1226, 0xFFE3B563)),
+        Triple(5, "سِدرَة الفجر", listOf(0xFF35284A, 0xFFC98A5E, 0xFFE0A56C)),
+    )
+
+/** صفّ مفتاحٍ واحدٍ للشريط — عنوانٌ ووصفٌ ومفتاحٌ مستقلٌّ */
+@Composable
+private fun TvTickerSwitch(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = subtitle,
+                fontSize = 11.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(
+                checkedTrackColor = MaterialTheme.colorScheme.primary,
+            ),
+        )
+    }
+}
+
+/** مصغّرة الشعار المختار — صورةٌ دائريةٌ صغيرةٌ بجانب الزرّ */
+@Composable
+private fun TvLogoThumb(uri: String) {
+    val context = LocalContext.current
+    val bmp by produceState<android.graphics.Bitmap?>(null, uri) {
+        value = withContext(Dispatchers.IO) {
+            try {
+                context.contentResolver.openInputStream(Uri.parse(uri))?.use {
+                    android.graphics.BitmapFactory.decodeStream(it)
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+    if (bmp != null) {
+        androidx.compose.foundation.Image(
+            bitmap = bmp!!.asImageBitmap(),
+            contentDescription = "شعار القناة",
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape),
+        )
+    }
+}
