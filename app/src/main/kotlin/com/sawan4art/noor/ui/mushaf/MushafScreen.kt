@@ -78,6 +78,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
@@ -591,6 +592,7 @@ fun MushafScreen(
                             if (playing) MushafPlayer.stop() else playMenuOpen = true
                         },
                         onHifz = { hifzOpen = true },
+                        onTv = { tvOptionsOpen = true },
                         onBookmark = {
                             val first = MushafSelectionOps.firstOf(sel)
                             if (bookmarkSura == first.sura && bookmarkAyah == first.ayah) {
@@ -1169,6 +1171,7 @@ private fun AyahMenuCluster(
     onTafsir: () -> Unit,
     onCopy: () -> Unit,
     onShare: () -> Unit,
+    onTv: () -> Unit,
     onClose: () -> Unit,
 ) {
     val density = LocalDensity.current
@@ -1204,7 +1207,6 @@ private fun AyahMenuCluster(
         endY = half + ringPx * 0.7f,
     )
 
-    val onTv = { tvOptionsOpen = true }
     val actions = listOf(
         -90f to MenuAction("علامة مرجعية", if (bookmarkedHere) NoorIcons.QuranBookmark else NoorIcons.QuranBookmarkOutline, onBookmark),
         -30f to MenuAction("تلاوة", if (playing) NoorIcons.QuranStop else Icons.Filled.PlayArrow, onPlay),
