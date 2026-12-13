@@ -44,12 +44,13 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.sawan4art.noor.data.TvDisplayPrefs
 import com.sawan4art.noor.data.TvDisplayStore
-import com.sawan4art.noor.domain.mushaf.MushafDb
+import com.sawan4art.noor.data.mushaf.MushafDb
 import com.sawan4art.noor.domain.mushaf.MushafSearch
 import com.sawan4art.noor.domain.mushaf.MushafSurahs
 import com.sawan4art.noor.ui.mushaf.TvBroadcastScreen
 import com.sawan4art.noor.ui.mushaf.TvAyah
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * **v2.1.5 — قسم «عرض التلفاز» الجديد في الإعدادات** (بلاغ المالك:
@@ -70,6 +71,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun TvDisplaySection() {
     val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val prefs by TvDisplayStore.prefs(context).collectAsState(initial = TvDisplayPrefs())
     var showTv by remember { mutableStateOf(false) }
     // النص المخصص محلياً ثم حفظٌ مؤجلٌ عند سكون الكتابة
@@ -136,7 +138,9 @@ fun TvDisplaySection() {
                                 },
                                 shape = CircleShape,
                             )
-                            .clickable { TvDisplayStore.saveTheme(context, i) },
+                            .clickable {
+                                scope.launch { TvDisplayStore.saveTheme(context, i) }
+                            },
                         contentAlignment = Alignment.Center,
                     ) {
                         if (selected) {
@@ -196,19 +200,19 @@ fun TvDisplaySection() {
             title = "إظهار العد التنازلي",
             subtitle = "العدّاد الثابت للصلاة القادمة أقصى يمين الشريط",
             checked = prefs.showCountdown,
-            onChange = { TvDisplayStore.saveCountdownVisible(context, it) },
+            onChange = { scope.launch { TvDisplayStore.saveCountdownVisible(context, it) } },
         )
         TvTickerSwitch(
             title = "إظهار مواقيت الصلاة",
             subtitle = "مواقيت اليوم تمرّ في قسم التمرير",
             checked = prefs.showPrayerTimes,
-            onChange = { TvDisplayStore.savePrayerTimesVisible(context, it) },
+            onChange = { scope.launch { TvDisplayStore.savePrayerTimesVisible(context, it) } },
         )
         TvTickerSwitch(
             title = "إظهار النص المخصص",
             subtitle = "نصك يُلحق بتمرير الشريط أو يظهر وحده",
             checked = prefs.showCustomText,
-            onChange = { TvDisplayStore.saveCustomVisible(context, it) },
+            onChange = { scope.launch { TvDisplayStore.saveCustomVisible(context, it) } },
         )
 
         Spacer(Modifier.height(12.dp))
@@ -254,6 +258,7 @@ fun TvDisplaySection() {
             Surface(color = Color.Black, modifier = Modifier.fillMaxSize()) {
                 TvBroadcastScreen(
                     initialAyah = ayah,
+                    hasRealPlayer = false,
                     onClose = { showTv = false },
                 )
             }

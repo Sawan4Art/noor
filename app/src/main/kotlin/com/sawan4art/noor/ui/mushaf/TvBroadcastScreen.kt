@@ -70,6 +70,7 @@ import com.sawan4art.noor.data.TvDisplayStore
 import com.sawan4art.noor.domain.prayer.PrayerMath
 import com.sawan4art.noor.domain.prayer.PrayerTimeKey
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -237,11 +238,14 @@ fun TvBroadcastScreen(
     initialAyah: TvAyah?,
     /** تلاوةٌ فعليةٌ جاريةٌ (مسار المصحف) — تتحكم بها القائمة */
     playing: Boolean = false,
+    /** هل يوجد مشغّل تلاوةٍ فعليٍّ خلف الزر؟ (مسار المصحف نعم) */
+    hasRealPlayer: Boolean = false,
     /** تشغيل/إيقاف التلاوة الفعلية — يغيب في مسار الإعدادات */
     onPlayPause: () -> Unit = {},
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
+    val tvScope = androidx.compose.runtime.rememberCoroutineScope()
     BackHandler(onBack = onClose)
 
     // ===== اتجاهٌ أفقيٌّ مفروضٌ + إخفاء شريطي النظام (Immersive) =====
@@ -318,7 +322,8 @@ fun TvBroadcastScreen(
     // ===== مواقيت اليوم والعدّاد — من موقع المستخدم المحفوظ =====
     data class PrayerTicker(val countdown: String?, val line: String?)
     val ticker by produceState(PrayerTicker(null, null)) {
-        val st = com.sawan4art.noor.data.NoorSettings.settingsOnce()
+        val repo = com.sawan4art.noor.data.SettingsRepository(context)
+        val st = repo.settingsOnce()
         val zone = ZoneId.systemDefault()
         val formatter = DateTimeFormatter.ofPattern("HH:mm")
         while (true) {
@@ -411,7 +416,11 @@ fun TvBroadcastScreen(
                                     else -> "تشغيل المحاكاة ▶"
                                 }
                                 TvMenuChip(playLabel, textColor, accent) {
-                                    if (hasRealPlayer) onPlayPause() else simRunning = !simRunning
+                                    if (hasRealPlayer) {
+                                        onPlayPause()
+                                    } else {
+                                        simRunning = !simRunning
+                                    }
                                 }
                                 TvMenuChip(
                                     if (tickerEnabled) "إخفاء الشريط" else "إظهار الشريط",
@@ -441,7 +450,9 @@ fun TvBroadcastScreen(
                                             )
                                             .clickable {
                                                 simRunning = true
-                                                TvDisplayStore.saveTheme(context, i)
+                                                tvScope.launch {
+                                                    TvDisplayStore.saveTheme(context, i)
+                                                }
                                             },
                                     )
                                 }

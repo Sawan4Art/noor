@@ -697,6 +697,7 @@ fun MushafScreen(
             TvBroadcastScreen(
                 initialAyah = tvAyah,
                 playing = playing,
+                hasRealPlayer = true,
                 onPlayPause = {
                     if (playing) {
                         MushafPlayer.stop()
