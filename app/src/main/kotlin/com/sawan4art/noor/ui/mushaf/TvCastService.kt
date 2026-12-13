@@ -150,7 +150,7 @@ class TvCastService : Service() {
     private class TvCastPresentation(
         outer: Context,
         display: Display,
-        private val owner: LifecycleOwner,
+        private val owner: CastLifecycle,
     ) : android.app.Presentation(outer, display) {
 
         override fun onCreate(savedInstanceState: android.os.Bundle?) {

@@ -80,6 +80,8 @@ fun TvDisplaySection() {
     val scope = rememberCoroutineScope()
     val prefs by TvDisplayStore.prefs(context).collectAsState(initial = TvDisplayPrefs())
     var showTv by remember { mutableStateOf(false) }
+    // **v2.1.8 — مفتاح بث العرض على الشاشة الخارجية**
+    var castOn by remember { mutableStateOf(false) }
     // اسم القناة محلياً ثم حفظٌ مؤجلٌ عند سكون الكتابة
     var channelName by remember(prefs.channelName) { mutableStateOf(prefs.channelName) }
     LaunchedEffect(channelName) {
@@ -269,7 +271,6 @@ fun TvDisplaySection() {
         }
     }
 
-    var castOn by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
 
     // ===== فتح نشاط العرض الأفقي الإجباري — بآية الكرسي كافتتاحية =====
     LaunchedEffect(showTv) {
