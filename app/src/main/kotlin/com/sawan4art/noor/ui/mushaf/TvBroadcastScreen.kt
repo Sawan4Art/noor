@@ -156,6 +156,7 @@ fun TvBroadcastScreen(
             // ===== الشريط السفلي — العدّاد ولفات المواقيت =====
             if (tickerEnabled) {
                 TvTickerBar(
+                    design = design,
                     ticker = ticker,
                     scale = 1f,
                     showCountdown = prefs.showCountdown,
@@ -275,7 +276,7 @@ private fun BoxScope.CenteredStage(
                 ayahText = ayahText,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(scaledDp(20f, scale)),
+                    .padding(scaledDp(26f, scale)),
             )
         }
     }
@@ -304,7 +305,7 @@ private fun BoxScope.DesignParchment(design: TvDesignSpec, scale: Float, ayahTex
     )
     SparkleDust(12, Color(design.glow))
     GoldSweep(design, 7600)
-    CenteredStage(design, scale, 0.64f, 0.60f, ParchmentStageShape, ayahText)
+    CenteredStage(design, scale, 0.62f, 0.64f, ParchmentStageShape, ayahText)
 }
 
 // ==================================================================
@@ -336,7 +337,7 @@ private fun BoxScope.DesignMoonlitLanterns(design: TvDesignSpec, scale: Float, a
     TvLantern(design, Modifier.align(Alignment.CenterStart).padding(start = scaledDp(22f, scale)).size(scaledDp(88f, scale), scaledDp(165f, scale)), glow = glow)
     TvLantern(design, Modifier.align(Alignment.CenterEnd).padding(end = scaledDp(22f, scale)).size(scaledDp(88f, scale), scaledDp(165f, scale)), glow = 1f - glow)
     GoldSweep(design, 6800)
-    CenteredStage(design, scale, 0.72f, 0.58f, ScallopedStageShape, ayahText)
+    CenteredStage(design, scale, 0.68f, 0.60f, ScallopedStageShape, ayahText)
     TvRoses(design, Modifier.align(Alignment.BottomStart).size(scaledDp(115f, scale), scaledDp(85f, scale)), sway)
     TvRoses(design, Modifier.align(Alignment.BottomEnd).size(scaledDp(115f, scale), scaledDp(85f, scale)), -sway)
 }
@@ -370,7 +371,7 @@ private fun BoxScope.DesignRoyalCrimson(design: TvDesignSpec, scale: Float, ayah
     TvRoses(design, Modifier.align(Alignment.BottomEnd).size(scaledDp(130f, scale), scaledDp(100f, scale)), -sway)
     SparkleDust(12, Color(design.glow))
     GoldSweep(design, 7000)
-    CenteredStage(design, scale, 0.74f, 0.58f, ScallopedStageShape, ayahText)
+    CenteredStage(design, scale, 0.70f, 0.60f, ScallopedStageShape, ayahText)
 }
 
 // ==================================================================
@@ -395,7 +396,7 @@ private fun BoxScope.DesignEmeraldMihrab(design: TvDesignSpec, scale: Float, aya
     TvLantern(design, Modifier.align(Alignment.CenterEnd).padding(end = scaledDp(20f, scale)).size(scaledDp(105f, scale), scaledDp(250f, scale)), glow = 1f - glow)
     EmberFall(design)
     GoldSweep(design, 7200)
-    CenteredStage(design, scale, 0.76f, 0.56f, MihrabStageShape, ayahText)
+    CenteredStage(design, scale, 0.72f, 0.58f, MihrabStageShape, ayahText)
 }
 
 // ==================================================================
@@ -419,7 +420,7 @@ private fun BoxScope.DesignIndigoVerse(design: TvDesignSpec, scale: Float, ayahT
     }
     SparkleDust(14, Color(design.glow))
     GoldSweep(design, 6200)
-    CenteredStage(design, scale, 0.80f, 0.36f, BandStageShapeSafe, ayahText)
+    CenteredStage(design, scale, 0.74f, 0.40f, BandStageShapeSafe, ayahText)
 }
 
 private val BandStageShapeSafe = RoundedCornerShape(28)
@@ -452,7 +453,7 @@ private fun BoxScope.DesignDawnSerenity(design: TvDesignSpec, scale: Float, ayah
     PetalDrift(12, Color(0xFFF0A8B8))
     GoldSweep(design, 7800)
     SparkleDust(10, Color(design.glow))
-    CenteredStage(design, scale, 0.68f, 0.60f, ParchmentStageShape, ayahText)
+    CenteredStage(design, scale, 0.64f, 0.62f, ParchmentStageShape, ayahText)
 }
 
 /** رقاقة القائمة المصغرة — نصٌّ ذهبيٌّ بحدٍّ خافتٍ ولمسةً واحدة */

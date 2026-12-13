@@ -233,6 +233,22 @@ fun TvDisplaySection() {
 
         Spacer(Modifier.height(12.dp))
 
+        // ===== بث العرض إلى شاشةٍ خارجية (v2.1.8 بلاغ المالك): هاتفك
+        // يبقى حراً للاستخدام العادي والعرض يعمل على الشاشة الثانية =====
+        TvTickerSwitch(
+            title = "بث العرض على شاشة خارجية",
+            subtitle = "اعرض التلفاز على Chromecast/HDMI واستخدم هاتفك عادياً",
+            checked = castOn,
+            onChange = { on ->
+                castOn = on
+                if (on) {
+                    com.sawan4art.noor.ui.mushaf.TvCastService.start(context)
+                } else {
+                    com.sawan4art.noor.ui.mushaf.TvCastService.stop(context)
+                }
+            },
+        )
+
         // ===== ٤) زرّ الفتح الكبير =====
         Surface(
             shape = RoundedCornerShape(16.dp),
@@ -252,6 +268,8 @@ fun TvDisplaySection() {
             )
         }
     }
+
+    var castOn by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
 
     // ===== فتح نشاط العرض الأفقي الإجباري — بآية الكرسي كافتتاحية =====
     LaunchedEffect(showTv) {

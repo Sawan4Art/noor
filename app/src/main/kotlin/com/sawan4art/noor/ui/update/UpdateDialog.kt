@@ -19,6 +19,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -54,6 +55,7 @@ fun UpdateDialog(
     } ?: return
 
     androidx.compose.ui.window.Dialog(onDismissRequest = { onDismiss(info.versionName) }) {
+        val context = androidx.compose.ui.platform.LocalContext.current
         Surface(
             shape = RoundedCornerShape(26.dp),
             color = MaterialTheme.colorScheme.surface,
@@ -151,7 +153,17 @@ fun UpdateDialog(
                             is DownloadState.Done -> {
                                 PrimaryButton(
                                     text = "فتح مثبِّت التحديث",
-                                    onClick = { onUpdate(info.apkUrl) },
+                                    onClick = {
+                runCatching {
+                    context.startActivity(
+                        android.content.Intent(
+                            android.content.Intent.ACTION_VIEW,
+                            android.net.Uri.parse("https://sawan4art.github.io/noor/"),
+                        ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                }
+                onUpdate(info.apkUrl)
+            },
                                 )
                                 Spacer(Modifier.padding(top = 8.dp))
                                 Text(
@@ -169,7 +181,17 @@ fun UpdateDialog(
                                 Spacer(Modifier.padding(top = 10.dp))
                                 PrimaryButton(
                                     text = "إعادة المحاولة",
-                                    onClick = { onUpdate(info.apkUrl) },
+                                    onClick = {
+                runCatching {
+                    context.startActivity(
+                        android.content.Intent(
+                            android.content.Intent.ACTION_VIEW,
+                            android.net.Uri.parse("https://sawan4art.github.io/noor/"),
+                        ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                }
+                onUpdate(info.apkUrl)
+            },
                                 )
                             }
                             is DownloadState.NeedsPermission -> {
@@ -181,14 +203,34 @@ fun UpdateDialog(
                                 )
                                 Spacer(Modifier.padding(top = 10.dp))
                                 PrimaryButton(
-                                    text = "تحديث الآن",
-                                    onClick = { onUpdate(info.apkUrl) },
+                                    text = "فتح صفحة التحميل",
+                                    onClick = {
+                runCatching {
+                    context.startActivity(
+                        android.content.Intent(
+                            android.content.Intent.ACTION_VIEW,
+                            android.net.Uri.parse("https://sawan4art.github.io/noor/"),
+                        ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                }
+                onUpdate(info.apkUrl)
+            },
                                 )
                             }
                             DownloadState.Idle -> {
                                 PrimaryButton(
-                                    text = "تحديث الآن",
-                                    onClick = { onUpdate(info.apkUrl) },
+                                    text = "فتح صفحة التحميل",
+                                    onClick = {
+                runCatching {
+                    context.startActivity(
+                        android.content.Intent(
+                            android.content.Intent.ACTION_VIEW,
+                            android.net.Uri.parse("https://sawan4art.github.io/noor/"),
+                        ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                }
+                onUpdate(info.apkUrl)
+            },
                                 )
                             }
                         }

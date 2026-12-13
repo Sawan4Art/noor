@@ -394,6 +394,10 @@ fun MushafScreen(
             }
     }
 
+    // **v2.1.8 — قائمة نطاق التلفاز**
+    var tvOptionsOpen by remember { mutableStateOf(false) }
+    val tvScope = rememberCoroutineScope()
+
     // عدّ آيات السورة المحددة — لعناوين خيارات التلاوة الثلاثة
     LaunchedEffect(selection?.sura) {
         val sura = selection?.sura ?: return@LaunchedEffect
@@ -527,6 +531,42 @@ fun MushafScreen(
             )
         }
 
+        // **v2.1.8 — بطاقة نطاق عرض التلفاز** (بلاغ المالك: زر التلفاز
+        // بدل المشاركة بالسائل ويفتح قائمة تشغيلٍ شبيهة بقائمة الصوت)
+        if (tvOptionsOpen) {
+            val selTv = selection
+            if (selTv != null) {
+                PlayOptionsCard(
+                    selection = selTv,
+                    surahCount = surahCount,
+                    reciterName = QuranReciters.byId(reciterId).name,
+                    onPlay = { ayahs ->
+                        tvOptionsOpen = false
+                        tvScope.launch {
+                            val text0 = withContext(Dispatchers.IO) {
+                                runCatching { MushafDb.ayahText(context, selTv.sura, ayahs.first()) }.getOrNull()
+                            }
+                            if (text0 != null) {
+                                TvLiveAyah.ayah = TvAyah(
+                                    selTv.sura, ayahs.first(), MushafSurahs.name(selTv.sura),
+                                    MushafSearch.displayAyah(text0),
+                                )
+                            }
+                            TvLiveAyah.hasRealPlayer = true
+                            TvLiveAyah.onPlayPause = {
+                                if (playing) MushafPlayer.stop()
+                            }
+                            startPlaylist(selTv.sura, ayahs)
+                            context.startActivity(
+                                android.content.Intent(context, TvDisplayActivity::class.java),
+                            )
+                        }
+                    },
+                    onClose = { tvOptionsOpen = false },
+                )
+            }
+        }
+
         // المنغّلة السائلة أو قائمة التلاوة الثلاثة
         val at = menuAt
         if (at != null) {
@@ -534,8 +574,6 @@ fun MushafScreen(
             if (sel != null) {
                 if (playMenuOpen) {
                     PlayOptionsCard(
-                        offset = at,
-                        rootSize = rootSize,
                         selection = sel,
                         surahCount = surahCount,
                         reciterName = QuranReciters.byId(reciterId).name,
@@ -1166,13 +1204,14 @@ private fun AyahMenuCluster(
         endY = half + ringPx * 0.7f,
     )
 
+    val onTv = { tvOptionsOpen = true }
     val actions = listOf(
         -90f to MenuAction("علامة مرجعية", if (bookmarkedHere) NoorIcons.QuranBookmark else NoorIcons.QuranBookmarkOutline, onBookmark),
         -30f to MenuAction("تلاوة", if (playing) NoorIcons.QuranStop else Icons.Filled.PlayArrow, onPlay),
         30f to MenuAction("حفظ", NoorIcons.QuranHifz, onHifz),
         90f to MenuAction("تفسير", NoorIcons.QuranTafsir, onTafsir),
         150f to MenuAction("نسخ", NoorIcons.QuranCopy, onCopy),
-        210f to MenuAction("مشاركة", Icons.Filled.Share, onShare),
+        210f to MenuAction("تلفاز", TvScreenIcon, onTv),
     )
 
     Box(modifier = Modifier.offset {
@@ -1268,21 +1307,15 @@ private fun MenuButton(
  */
 @Composable
 private fun PlayOptionsCard(
-    offset: Offset,
-    rootSize: IntSize,
     selection: MushafSelection,
     surahCount: Int,
     reciterName: String,
     onPlay: (List<Int>) -> Unit,
     onClose: () -> Unit,
 ) {
-    val density = LocalDensity.current
-    val cardW = with(density) { 252.dp.roundToPx() }
-    val cardH = with(density) { 208.dp.roundToPx() }
-    val x = (offset.x.roundToInt() - cardW / 2).coerceIn(8, (rootSize.width - cardW - 8).coerceAtLeast(9))
-    val y = (offset.y.roundToInt() - cardH - with(density) { 12.dp.roundToPx() })
-        .coerceIn(8, (rootSize.height - cardH - 8).coerceAtLeast(9))
-
+    // **v2.1.8 بلاغ المالك**: قوائم القائمة المنبثقة تظهر دائماً في
+    // منتصف الشاشة بغض النظر عن موضع التحديد — القائمة الفرعية بDialog
+    androidx.compose.ui.window.Dialog(onDismissRequest = { onClose() }) {
     val appear = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         appear.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = 380f))
@@ -1294,7 +1327,6 @@ private fun PlayOptionsCard(
     val span = MushafSurahs.caption(selection)
     val accent = MaterialTheme.colorScheme.primary
 
-    Box(modifier = Modifier.offset { IntOffset(x, y) }) {
         Column(
             modifier = Modifier
                 .width(252.dp)
@@ -1361,6 +1393,9 @@ private fun PlayOptionsCard(
             ) { onPlay(MushafPlaylist.surahFull(surahCount)) }
         }
     }
+}
+
+    } // Dialog منتصف الشاشة
 }
 
 /** سطر خيار واحد في بطاقة التلاوة — أيقونة بلون الثيم وعنوان ووصفه */
@@ -3031,4 +3066,47 @@ private fun TvScreenGlyph(modifier: Modifier, tint: Color) {
         )
         drawLine(tint, Offset(w * 0.32f, h * 0.94f), Offset(w * 0.68f, h * 0.94f), w * 0.07f)
     }
+}
+
+
+/**
+ * **v2.1.8 — أيقونة شاشة التلفاز** بنمط أيقونات المواد للسائل الدائري.
+ */
+private val TvScreenIcon: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "TvScreen",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(
+            fill = androidx.compose.ui.graphics.SolidColor(androidx.compose.ui.graphics.Color.Black),
+        ) {
+            moveTo(21f, 3f)
+            horizontalLineTo(3f)
+            curveToRelative(-1.1f, 0f, -2f, 0.9f, -2f, 2f)
+            verticalLineTo(17f)
+            curveToRelative(0f, 1.1f, 0.9f, 2f, 2f, 2f)
+            horizontalLineTo(8f)
+            verticalLineTo(21f)
+            horizontalLineTo(16f)
+            verticalLineTo(19f)
+            horizontalLineTo(21f)
+            curveToRelative(1.1f, 0f, 2f, -0.9f, 2f, -2f)
+            verticalLineTo(5f)
+            curveTo(23f, 3.9f, 22.1f, 3f, 21f, 3f)
+            close()
+            moveTo(21f, 17f)
+            horizontalLineTo(3f)
+            verticalLineTo(5f)
+            horizontalLineTo(21f)
+            close()
+            moveTo(19f, 8f)
+            horizontalLineTo(8f)
+            verticalLineTo(11f)
+            horizontalLineTo(19f)
+            close()
+        }
+    }.build()
 }

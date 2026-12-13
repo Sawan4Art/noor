@@ -96,6 +96,10 @@ object QuranReciters {
         Reciter("sudais", "عبد الرحمن السديس", "Abdurrahmaan_As-Sudais_192kbps", "السعودية", Origin.OTHER, "ar.abdurrahmaansudais"),
         Reciter("muaiqly", "ماهر المعيقلي", "MaherAlMuaiqly128kbps", "السعودية", Origin.OTHER, "ar.mahermuaiqly", cdnHighBitrate = true),
         Reciter("alafasy", "مشاري راشد العفاسي", "Alafasy_128kbps", "الكويت", Origin.OTHER, "ar.alafasy", cdnHighBitrate = true),
+        // **v2.1.8 — ناصر القطامي يعود بأمر المالك**: مجلد everyayah
+        // القياسي أعلى جودةٍ له، ولا نظيرَ له على islamic.network —
+        // آياته المستضافة كاملةً على فرع المستودع ayah-qatami (jsDelivr)
+        Reciter("qatami", "ناصر القطامي", "Naser_Al_Qatami_128kbps", "فلسطين", Origin.OTHER, "ar.qatami"),
     )
 
     /** العشرة كاملة — المصريون الخمسة أولاً ثم الخمسة بترتيب المالك */
@@ -207,9 +211,9 @@ object QuranReciters {
      * والفراغ لمن لا فرعَ استضافةٍ له (البقية طرقُهم CDN أولاً).
      */
     fun hostAyahBranch(reciter: Reciter): String? = when (reciter.id) {
-        // v1.104 — أصواتُ الأربعة حُذفت بأمر المالك فلا فرعَ استضافةٍ
-        // يُطلب؛ الأفرع المرفوعة (ayah-dossary وayah-qatami وayah-banna
-        // وayah-tablawy) باقيةٌ على المستودع كما هي
+        // v1.104 حذف الأربعة ثم **v2.1.8 عاد القطامي** — فرعُ آياته
+        // المرفوع ayah-qatami باقٍ على المستودع فيخدمه مباشرة
+        "qatami" -> "ayah-qatami"
         else -> null
     }
 

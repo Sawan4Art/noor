@@ -145,6 +145,7 @@ fun rememberTvTicker(): TvTickerState {
  */
 @Composable
 fun TvTickerBar(
+    design: TvDesignSpec,
     ticker: TvTickerState,
     scale: Float,
     showCountdown: Boolean,
@@ -155,27 +156,28 @@ fun TvTickerBar(
         modifier = Modifier
             .fillMaxWidth()
             .height(scaledDp(40f, scale))
-            .background(Color.Black.copy(alpha = 0.62f)),
+            .background(Color(design.skyBottom).copy(alpha = 0.88f)),
     ) {
         androidx.compose.animation.AnimatedVisibility(visible = showCountdown && ticker.countdown != null) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .fillMaxHeight()
-                    .background(Color(0xFF17151F).copy(alpha = 0.92f)),
+                    .background(Color(design.gold).copy(alpha = 0.14f)),
             ) {
                 Text(
                     text = ticker.countdown ?: "",
                     fontSize = scaledSp(11f, scale),
                     fontWeight = FontWeight.Bold,
                     fontFamily = CairoFontFamily,
-                    color = Color(0xFFFFD166),
+                    color = Color(design.gold),
                     modifier = Modifier.padding(horizontal = scaledDp(12f, scale)),
                 )
             }
         }
         Box(Modifier.weight(1f)) {
             PairMarquee(
+                design = design,
                 pairs = ticker.pairs,
                 scale = scale,
                 visible = showPrayerTimes,
@@ -186,7 +188,7 @@ fun TvTickerBar(
 
 /** لفات الأزواج — نصٌّ واحدٌ يدخل من اليمين ويخرج يساراً ثم الزوج التالي */
 @Composable
-private fun PairMarquee(pairs: List<String>, scale: Float, visible: Boolean) {
+private fun PairMarquee(design: TvDesignSpec, pairs: List<String>, scale: Float, visible: Boolean) {
     if (!visible || pairs.isEmpty()) return
     var idx by remember { mutableIntStateOf(0) }
     var boxW by remember { mutableIntStateOf(0) }
@@ -208,18 +210,20 @@ private fun PairMarquee(pairs: List<String>, scale: Float, visible: Boolean) {
         idx = (idx + 1) % pairs.count()
     }
 
-    Box(
-        Modifier
-            .fillMaxSize()
-            .onSizeChanged { boxW = it.width },
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        Modifier.fillMaxSize(),
         contentAlignment = Alignment.CenterStart,
     ) {
+        val boxPx = with(androidx.compose.ui.platform.LocalDensity.current) {
+            maxWidth.toPx().toInt()
+        }
+        androidx.compose.runtime.SideEffect { boxW = boxPx }
         Text(
             text = pairs[idx],
             fontSize = scaledSp(11f, scale),
             fontWeight = FontWeight.Bold,
             fontFamily = CairoFontFamily,
-            color = Color.White.copy(alpha = 0.88f),
+            color = Color(design.gold),
             maxLines = 1,
             onTextLayout = { textW = it.size.width },
             modifier = Modifier.offset { IntOffset(offset.value.toInt(), 0) },
@@ -265,7 +269,16 @@ fun TvChannelBadge(
                     .clip(CircleShape),
             )
         } else {
-            TvDefaultLogo(design, scaledDp(40f, scale))
+            Image(
+                painter = androidx.compose.ui.res.painterResource(
+                    com.sawan4art.noor.R.drawable.tv_default_logo,
+                ),
+                contentDescription = "الشعار الافتراضي",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(scaledDp(40f, scale))
+                    .clip(CircleShape),
+            )
         }
         Spacer(Modifier.height(scaledDp(4f, scale)))
         Text(

@@ -20,6 +20,8 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.sp
+import com.sawan4art.noor.R
+import androidx.compose.ui.text.font.Font
 import com.sawan4art.noor.ui.theme.CairoFontFamily
 
 /**
@@ -73,7 +75,7 @@ fun TvAyahStage(
                         style = TextStyle(
                             fontSize = sp.sp,
                             lineHeight = (sp * 1.9f).sp,
-                            fontFamily = CairoFontFamily,
+                            fontFamily = androidx.compose.ui.text.font.FontFamily(Font(R.font.uthmanic_hafs)),
                             textAlign = TextAlign.Center,
                         ),
                         constraints = Constraints(maxWidth = usableW, maxHeight = Int.MAX_VALUE),
@@ -97,7 +99,7 @@ fun TvAyahStage(
                     text = ayahText,
                     fontSize = fitSp.sp,
                     lineHeight = (fitSp * 1.9f).sp,
-                    fontFamily = CairoFontFamily,
+                    fontFamily = androidx.compose.ui.text.font.FontFamily(Font(R.font.uthmanic_hafs)),
                     textAlign = TextAlign.Center,
                     color = androidx.compose.ui.graphics.Color(design.textColor),
                     softWrap = true,

@@ -414,28 +414,11 @@ private fun NoorRoot(
 
     // حوار «ما الجديد» — يظهر مرة لكل نسخة، والاستبعاد يخفي كل حالاتها
     // لذلك الإصدار (alpha48: زر التحديث ينزّل من داخل التطبيق ويفتح مثبّت النظام)
-    val dialogVisible = when (val s = updateState) {
-        is UpdateUiState.Available -> dismissedVersion != s.info.versionName
-        // v2.1.7 بلاغ المالك «ما الجديد تعرض بيانات قديمة دائماً»: فشلُ
-        // الفحص لم يعد يفتح حواراً بمحتوى مخزنٍ قديم — ما الجديد أصبح
-        // مساراً مستقلاً مضمّناً بالنسخة نفسها (WhatsNewGate أدنى).
-        is UpdateUiState.Failed -> false
-        else -> false
-    }
-    // «ما الجديد» المضمّن — مرةٌ واحدةً لكل نسخةٍ مثبتةٍ حديثاً (v2.1.7)
-    WhatsNewGate()
-
-    if (dialogVisible) {
-        UpdateDialog(
-            state = updateState,
-            download = downloadState,
-            onDismiss = UpdateManager::dismiss,
-            onUpdate = { _ ->
-                updateInfo(updateState)?.let { UpdateManager.downloadAndInstall(it) }
-            },
-            onRetry = UpdateManager::checkNow,
-        )
-    }
+    // **v2.1.8 — حوار التحديث لم يعد يظهر تلقائياً**: بلاغ المالك
+    // «شاشتين ما الجديد بعد التحديث الأولى الجديدة والثانية القديمة
+    // ازل القديمة» — «ما الجديد» أصبح حواراً واحداً مضمّناً
+    // (WhatsNewGate أعلاه)، والحوار القديم من الشبكة يُفتح فقط بضغطة
+    // المستخدم من صفحة التحديثات بالإعدادات أو من إشعار النسخة الجديدة.
 
     // **شاشة الترحيب — أول تثبيتٍ فقط** (بلاغ المالك v1.93: «شاشه
     // ترحيبيه بالتطبيق و بكيفيه استخدامه و بكل مميزات تعرض لاول مره

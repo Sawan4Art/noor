@@ -244,7 +244,11 @@
             android:configChanges="orientation|screenSize|keyboardHidden|screenLayout"
             android:exported="false"
             android:launchMode="singleTop" />
-</application>
+        <service
+            android:name=".ui.mushaf.TvCastService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+    </application>
 
     <!--
       حزمة الأذونات الكاملة (بطلب المالك 2026-10-30) — كل ميزة قادمة تجد إذنها جاهزاً:
