@@ -237,49 +237,6 @@ private fun PairMarquee(design: TvDesignSpec, pairs: List<String>, scale: Float,
 }
 
 @Composable
-private fun PairMarquee(design: TvDesignSpec, pairs: List<String>, scale: Float, visible: Boolean) {
-    if (!visible || pairs.isEmpty()) return
-    var idx by remember { mutableIntStateOf(0) }
-    var boxW by remember { mutableIntStateOf(0) }
-    var textW by remember { mutableIntStateOf(0) }
-    val offset = remember { Animatable(0f) }
-
-    LaunchedEffect(pairs) { idx = 0 }
-    LaunchedEffect(idx, boxW, textW, pairs) {
-        if (boxW <= 0 || textW <= 0) return@LaunchedEffect
-        val start = boxW.toFloat()
-        val end = -textW.toFloat()
-        val duration = ((start - end) / 0.055f).toInt().coerceIn(6000, 26000)
-        offset.snapTo(start)
-        offset.animateTo(
-            end,
-            tween(durationMillis = duration, easing = LinearEasing),
-        )
-        delay(350)
-        idx = (idx + 1) % pairs.count()
-    }
-
-    androidx.compose.foundation.layout.BoxWithConstraints(
-        Modifier.fillMaxSize(),
-        contentAlignment = Alignment.CenterStart,
-    ) {
-        val boxPx = with(androidx.compose.ui.platform.LocalDensity.current) {
-            maxWidth.toPx().toInt()
-        }
-        androidx.compose.runtime.SideEffect { boxW = boxPx }
-        Text(
-            text = pairs[idx],
-            fontSize = scaledSp(11f, scale),
-            fontWeight = FontWeight.Bold,
-            fontFamily = CairoFontFamily,
-            color = Color(design.gold),
-            maxLines = 1,
-            onTextLayout = { textW = it.size.width },
-            modifier = Modifier.offset { IntOffset(offset.value.toInt(), 0) },
-        )
-    }
-}
-
 /** شعار القناة — دائرة فوقها الاسم؟ لا: الدائرة والاسم تحتها كأي قناة */
 @Composable
 fun TvChannelBadge(
