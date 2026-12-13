@@ -17,7 +17,7 @@ import org.junit.Test
 class QuranRecitersTest {
 
     @Test
-    fun `القائمة تسعة شيوخ — بعد عودة ناصر القطامي (v2.1.8)`() {
+    fun `القائمة تسعة شيوخ — بعد عودة ناصر القطامي`() {
         assertEquals(9, QuranReciters.COUNT)
         assertEquals(9, QuranReciters.ALL.size)
         // المحذوفون لا يظهرون أبداً بالمعرّف ولا بالاسم — والأربعة
