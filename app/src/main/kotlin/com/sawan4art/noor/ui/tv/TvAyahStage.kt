@@ -1,0 +1,128 @@
+package com.sawan4art.noor.ui.tv
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.sp
+import com.sawan4art.noor.ui.theme.CairoFontFamily
+
+/**
+ * **v2.1.6 — مساحة عرض الآيات المحكومة هندسياً** — أهم نقطةٍ بالبلاغ:
+ *
+ * - تعرض **الآية التي يقرؤها القارئ حاليّاً فقط** — لا سابقةٍ ولا تالية.
+ * - **لونٌ واحدٌ ثابتٌ** من مواصفة التصميم — **بلا تلوينٍ ولا Highlight
+ *   ولا تظليلٍ** لأي كلمةٍ أو حرفٍ إطلاقاً.
+ * - **نظامُ قياسٍ مسبق**: قبل العرض يقيس [rememberTextMeasurer] النص
+ *   كاملاً وينقص حجم الخط خطوةً نصف-point حتى يلتزم النصُّ حدود
+ *   المساحة — **حمايةٌ مزدوجة**: الحلقةُ تضمن الالتزام و`clipToBounds`
+ *   يمنع أي خروجٍ مرئيٍّ مهما حدث.
+ * - **التشكيل القرآني الكامل آمن**: سطرُ العرض ١.٩×حجم الخط فلا تُقص
+ *   الحركاتُ ولا المدودُ أعلى الأسطر أو أسفلها.
+ * - **أسطرٌ تلقائية**: النص ينكسر وفق عرض المساحة بـ`softWrap`.
+ * - **بلا وميضٍ عند الانتقال**: يُستبدل النصُّ مباشرةً بعد قياسه،
+ *   وطبقات الخلفية والزخارف والحركة أعلى المستوى لا تُعاد بناءً — فتستمر
+ *   حركةُ الشاشة أثناء تحديث الآية بسلاسة.
+ */
+@Composable
+fun TvAyahStage(
+    design: TvDesignSpec,
+    scale: Float,
+    ayahText: String,
+    modifier: Modifier = Modifier,
+    /** الحد الأعلى للخط بوحدات المرجع (يتناسب تلقائياً مع الشاشة) */
+    maxSpBase: Float = 30f,
+    minSpBase: Float = 15f,
+) {
+    BoxWithSize(modifier.clipToBounds()) { boxWpx, boxHpx ->
+        val measurer = rememberTextMeasurer()
+        // حمايةٌ داخلية: فراغٌ حول النص حتى لا يلامس الحدَّ الذهبي
+        val guard = scaledDp(12f, scale)
+        val guardPx = with(LocalDensity.current) { guard.toPx() }
+        val usableW = (boxWpx - guardPx * 2).toInt().coerceAtLeast(1)
+        val usableH = (boxHpx - guardPx * 2).toInt().coerceAtLeast(1)
+
+        // ===== نظام القياس المسبق وتحجيم الخط التلقائي =====
+        var fitSp by remember(ayahText, usableW, usableH, scale) {
+            mutableFloatStateOf(0f)
+        }
+        LaunchedEffect(ayahText, usableW, usableH, scale) {
+            if (ayahText.isBlank()) {
+                fitSp = 0f
+            } else {
+                var sp = maxSpBase * scale
+                val minSp = minSpBase * scale
+                while (sp > minSp) {
+                    val layout = measurer.measure(
+                        text = ayahText,
+                        style = TextStyle(
+                            fontSize = sp.sp,
+                            lineHeight = (sp * 1.9f).sp,
+                            fontFamily = CairoFontFamily,
+                            textAlign = TextAlign.Center,
+                        ),
+                        constraints = Constraints(maxWidth = usableW, maxHeight = Int.MAX_VALUE),
+                    )
+                    if (layout.size.height <= usableH) break
+                    sp -= 0.5f
+                }
+                fitSp = sp.coerceAtLeast(minSp)
+            }
+        }
+
+        // عرضٌ بلا تلوينٍ ولا تمييزٍ — لونٌ واحدٌ ثابتٌ دائماً
+        if (fitSp > 0f) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(guard),
+                contentAlignment = Alignment.Center,
+            ) {
+                androidx.compose.material3.Text(
+                    text = ayahText,
+                    fontSize = fitSp.sp,
+                    lineHeight = (fitSp * 1.9f).sp,
+                    fontFamily = CairoFontFamily,
+                    textAlign = TextAlign.Center,
+                    color = androidx.compose.ui.graphics.Color(design.textColor),
+                    softWrap = true,
+                    maxLines = Int.MAX_VALUE,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * صندوقٌ يبلّغ مقاسه الفعلي بالبكسل — أساس حكم المساحة: كل حسابات
+ * القياس تجري على **المقاس الحقيقي** للرقعة في هذه الشاشة تحديداً.
+ */
+@Composable
+fun BoxWithSize(
+    modifier: Modifier = Modifier,
+    content: @Composable (widthPx: Int, heightPx: Int) -> Unit,
+) {
+    var sizePx by remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    androidx.compose.foundation.layout.Box(
+        modifier.onSizeChanged { sizePx = it },
+    ) {
+        if (sizePx != androidx.compose.ui.unit.IntSize.Zero) {
+            content(sizePx.width, sizePx.height)
+        }
+    }
+}

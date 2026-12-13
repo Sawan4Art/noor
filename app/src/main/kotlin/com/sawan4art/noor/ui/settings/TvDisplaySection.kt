@@ -1,5 +1,8 @@
 package com.sawan4art.noor.ui.settings
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -29,12 +32,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -47,140 +52,133 @@ import com.sawan4art.noor.data.TvDisplayStore
 import com.sawan4art.noor.data.mushaf.MushafDb
 import com.sawan4art.noor.domain.mushaf.MushafSearch
 import com.sawan4art.noor.domain.mushaf.MushafSurahs
-import com.sawan4art.noor.ui.mushaf.TvBroadcastScreen
 import com.sawan4art.noor.ui.mushaf.TvAyah
+import com.sawan4art.noor.ui.mushaf.TvBroadcastScreen
+import com.sawan4art.noor.ui.theme.CairoFontFamily
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
- * **v2.1.5 — قسم «عرض التلفاز» الجديد في الإعدادات** (بلاغ المالك:
- * «Create a new TV Display Settings Section … Use DataStore to save
- * all these preferences») — فيه:
+ * **v2.1.6 — قسم «عرض التلفاز» بنظام التصميمات الستة المرسومة**
+ * (بلاغ المالك: ٦ تصميماتٍ قرآنيةٍ متحركةٍ بالكود) — فيه:
  *
- * 1. **محدد الثيم**: خمس دوائر بألوان الثيمات الخمسة نفسها، الضغطة
- *    تحفظ الاختيار في DataStore فوراً فتُطبقه الشاشة عند إطلاقها.
- * 2. **النص المخصص**: خانة كتابةٍ اسم المستخدم أو الشركة، تحفظ في
- *    DataStore بأثرٍ مؤجلٍ نصف ثانيةٍ بعد آخر كتابة.
- * 3. **مفاتيح الشريط الثلاثة**: إظهار العد التنازلي، إظهار مواقيت
- *    الصلاة، إظهار النص المخصص — كلٌّ مستقلٌّ بذاته.
- * 4. **زرّ الفتح الكبير**: يطلق شاشة التلفاز بالثيم والنص والمفاتيح
- *    المحفوظة، وتعرض آيةَ الكرسي كافتتاحيةٍ سينمائية.
- *
- * الشاشة نفسها تقرأ هذه القيم عند كل إطلاقٍ فتطبقها حرفياً.
+ * 1. **محدد التصميم**: ست بطاقاتٍ مصغرةٍ بألوان كل تصميمٍ واسمه،
+ *    الضغطة تحفظ الاختيار في DataStore فوراً.
+ * 2. **هوية القناة**: خانة اسم القناة وزرّ اختيار صورة الشعار من
+ *    الهاتف — يظهران معاً صغيرين أعلى يمين الشاشة كأي قناةٍ تلفزيونية
+ *    (بدل خانة النص المخصص المنسوخة من الشريط بأمر المالك).
+ * 3. **مفاتيح الشريط**: «إظهار العد التنازلي» و«إظهار مواقيت الصلاة»
+ *    — كلٌّ مستقلٌّ ويُحفظ في DataStore.
+ * 4. **زرّ الفتح الكبير**: يطلق شاشة التلفاز بالتصميم المحفوظ وآية
+ *    الكرسي كافتتاحية.
  */
 @Composable
 fun TvDisplaySection() {
     val context = LocalContext.current
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val scope = rememberCoroutineScope()
     val prefs by TvDisplayStore.prefs(context).collectAsState(initial = TvDisplayPrefs())
     var showTv by remember { mutableStateOf(false) }
-    // النص المخصص محلياً ثم حفظٌ مؤجلٌ عند سكون الكتابة
-    var customText by remember(prefs.customText) { mutableStateOf(prefs.customText) }
-    LaunchedEffect(customText) {
-        if (customText != prefs.customText) {
+    // اسم القناة محلياً ثم حفظٌ مؤجلٌ عند سكون الكتابة
+    var channelName by remember(prefs.channelName) { mutableStateOf(prefs.channelName) }
+    LaunchedEffect(channelName) {
+        if (channelName != prefs.channelName) {
             delay(500)
-            TvDisplayStore.saveCustomText(context, customText)
+            TvDisplayStore.saveChannel(context, channelName, prefs.channelLogoUri)
         }
     }
-    // ألوان الثيمات الخمسة للدوائر — مطابقة شاشة التلفاز نفسها
-    val themeColors = listOf(
-        0xFF41175C to 0xFF16091F,
-        0xFF2E1B0C to 0xFF100803,
-        0xFF0C4A32 to 0xFF03150E,
-        0xFF0B1B3A to 0xFF050B1C,
-        0xFFF7F8FA to 0xFFE2E6EC,
-    )
-    val themeAccents = listOf(
-        0xFFC4A6F4, 0xFFD9A441, 0xFF7BE8B0, 0xFF9AE6F4, 0xFF5B6472,
-    )
-    val themeNames = listOf(
-        "سينمائي بنفسجي", "محراب ملكي", "زمردي فاخر", "زجاجي شفاف", "مينمال نظيف",
-    )
+    // مختار الشعار — صورةٌ من الهاتف تُحفظ بصيغةٍ نصيةٍ في DataStore
+    val logoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent(),
+    ) { uri: Uri? ->
+        uri?.let { scope.launch { TvDisplayStore.saveChannel(context, channelName, it.toString()) } }
+    }
 
     Column {
         SettingLabel("عرض التلفاز")
         Text(
-            text = "شاشة عرض الآيات بأسلوب قنوات القرآن التلفزيونية — " +
-                "أفقيةٌ كاملةُ الشاشة، بتتبعٍ كلمةً كلمةً، وخمسة ثيماتٍ فاخرة، " +
-                "وشريطٍ سفليٍّ للعدّاد والمواقيت ونصك المخصص.",
+            text = "ستة تصميماتٍ قرآنيةٍ متحركةٍ مرسومةٍ بالكود بالكامل — " +
+                "خلفياتٌ وزخارفٌ وفوانيسٌ ونجومٌ ومياهٌ تتحرك بهدوءٍ دون تقطيع، " +
+                "ومساحةُ الآيات محكومةٌ هندسياً تعرض الآية الحالية فقط بلونٍ واحدٍ " +
+                "بلا تمييزٍ ولا تلوين، وشريطٌ سفليٌّ بعدّاد الصلاة القادمة ومواقيت اليوم.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 10.dp),
         )
 
-        // ===== ١) محدد الثيم — خمس دوائر =====
+        // ===== ١) محدد التصميم — ست بطاقات =====
         Text(
-            text = "الثيم النشط",
+            text = "التصميم النشط",
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
         )
         Spacer(Modifier.height(8.dp))
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(bottom = 4.dp),
-        ) {
-            themeColors.forEachIndexed { i, (top, bottom) ->
-                val selected = i == prefs.themeIndex
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(Brush.verticalGradient(listOf(Color(top), Color(bottom))))
-                            .border(
-                                width = if (selected) 2.5.dp else 1.dp,
-                                color = if (selected) {
-                                    Color(themeAccents[i])
-                                } else {
-                                    MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                                },
-                                shape = CircleShape,
-                            )
-                            .clickable {
-                                scope.launch { TvDisplayStore.saveTheme(context, i) }
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (selected) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            TvDesignsList.chunked(3).forEach { rowItems ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    rowItems.forEach { (index, name, colors) ->
+                        val top = colors[0]
+                        val bottom = colors[1]
+                        val gold = colors[2]
+                        val selected = index == prefs.designIndex
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.weight(1f),
+                        ) {
                             Box(
                                 modifier = Modifier
-                                    .size(12.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(themeAccents[i])),
+                                    .fillMaxWidth()
+                                    .height(52.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Brush.verticalGradient(listOf(Color(top), Color(bottom))))
+                                    .border(
+                                        width = if (selected) 2.dp else 1.dp,
+                                        color = if (selected) Color(gold) else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
+                                        shape = RoundedCornerShape(12.dp),
+                                    )
+                                    .clickable { scope.launch { TvDisplayStore.saveDesign(context, index) } },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = (index + 1).toString(),
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = Color(gold),
+                                    fontFamily = CairoFontFamily,
+                                )
+                            }
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                text = name,
+                                fontSize = 10.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
                             )
                         }
                     }
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = themeNames[i],
-                        fontSize = 10.sp,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                    )
+                    // تعبئة الصف الناقص
+                    repeat(3 - rowItems.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }
 
         Spacer(Modifier.height(14.dp))
 
-        // ===== ٢) النص المخصص =====
+        // ===== ٢) هوية القناة — الاسم والشعار =====
         Text(
-            text = "النص المخصص للشريط (اسمك أو اسم الشركة)",
+            text = "هوية القناة (تظهر أعلى يمين الشاشة)",
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
         )
         Spacer(Modifier.height(6.dp))
         OutlinedTextField(
-            value = customText,
-            onValueChange = { customText = it.take(120) },
-            placeholder = { Text("مثال: دار النور للنشر") },
+            value = channelName,
+            onValueChange = { channelName = it.take(48) },
+            placeholder = { Text("مثال: قناة نور المسلم") },
             singleLine = true,
             shape = RoundedCornerShape(12.dp),
             colors = OutlinedTextFieldDefaults.colors(
@@ -192,10 +190,34 @@ fun TvDisplaySection() {
                 .fillMaxWidth()
                 .padding(horizontal = 4.dp, vertical = 2.dp),
         )
+        Spacer(Modifier.height(8.dp))
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+            onClick = { logoPicker.launch("image/*") },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            ) {
+                Text(
+                    text = if (prefs.channelLogoUri.isBlank()) "🖼 اختر صورة الشعار من الهاتف"
+                    else "🖼 تم اختيار الشعار — اضغط للتغيير",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(Modifier.weight(1f))
+                if (prefs.channelLogoUri.isNotBlank()) {
+                    TvLogoThumb(prefs.channelLogoUri)
+                }
+            }
+        }
 
         Spacer(Modifier.height(10.dp))
 
-        // ===== ٣) مفاتيح الشريط الثلاثة =====
+        // ===== ٣) مفاتيح الشريط =====
         TvTickerSwitch(
             title = "إظهار العد التنازلي",
             subtitle = "العدّاد الثابت للصلاة القادمة أقصى يمين الشريط",
@@ -207,12 +229,6 @@ fun TvDisplaySection() {
             subtitle = "مواقيت اليوم تمرّ في قسم التمرير",
             checked = prefs.showPrayerTimes,
             onChange = { scope.launch { TvDisplayStore.savePrayerTimesVisible(context, it) } },
-        )
-        TvTickerSwitch(
-            title = "إظهار النص المخصص",
-            subtitle = "نصك يُلحق بتمرير الشريط أو يظهر وحده",
-            checked = prefs.showCustomText,
-            onChange = { scope.launch { TvDisplayStore.saveCustomVisible(context, it) } },
         )
 
         Spacer(Modifier.height(12.dp))
@@ -240,7 +256,7 @@ fun TvDisplaySection() {
     // ===== شاشة التلفاز — تفتح بآية الكرسي كافتتاحية =====
     if (showTv) {
         val ayah by produceState<TvAyah?>(null) {
-            val text = MushafDb.ayahText(context, 2, 255)
+            val text = withContext(Dispatchers.IO) { MushafDb.ayahText(context, 2, 255) }
             if (text != null) {
                 value = TvAyah(
                     2, 255, MushafSurahs.name(2),
@@ -265,6 +281,17 @@ fun TvDisplaySection() {
         }
     }
 }
+
+/** البطاقات الست الملخّصة لمواصفات التصميمات (ألوان واسم وذهبي) */
+private val TvDesignsList: List<Triple<Int, String, List<Long>>>
+    get() = listOf(
+        Triple(0, "مخطوط الرقّ", listOf(0xFF3B2314, 0xFF1D1008, 0xFFD9A85C)),
+        Triple(1, "ليلة الفانوس", listOf(0xFF0E1E45, 0xFF060B20, 0xFFF0C36A)),
+        Triple(2, "المخمل الملكي", listOf(0xFF7A1220, 0xFF3A0710, 0xFFEDCB6E)),
+        Triple(3, "المحراب الزمردي", listOf(0xFF0A2E1F, 0xFF04150D, 0xFFE6C46A)),
+        Triple(4, "المدّ النيلي", listOf(0xFF16294B, 0xFF0A1226, 0xFFE3B563)),
+        Triple(5, "سِدرَة الفجر", listOf(0xFF35284A, 0xFFC98A5E, 0xFFE0A56C)),
+    )
 
 /** صفّ مفتاحٍ واحدٍ للشريط — عنوانٌ ووصفٌ ومفتاحٌ مستقلٌّ */
 @Composable
@@ -299,6 +326,32 @@ private fun TvTickerSwitch(
             colors = SwitchDefaults.colors(
                 checkedTrackColor = MaterialTheme.colorScheme.primary,
             ),
+        )
+    }
+}
+
+/** مصغّرة الشعار المختار — صورةٌ دائريةٌ صغيرةٌ بجانب الزرّ */
+@Composable
+private fun TvLogoThumb(uri: String) {
+    val context = LocalContext.current
+    val bmp by produceState<android.graphics.Bitmap?>(null, uri) {
+        value = withContext(Dispatchers.IO) {
+            try {
+                context.contentResolver.openInputStream(Uri.parse(uri))?.use {
+                    android.graphics.BitmapFactory.decodeStream(it)
+                }
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+    if (bmp != null) {
+        androidx.compose.foundation.Image(
+            bitmap = bmp!!.asImageBitmap(),
+            contentDescription = "شعار القناة",
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape),
         )
     }
 }

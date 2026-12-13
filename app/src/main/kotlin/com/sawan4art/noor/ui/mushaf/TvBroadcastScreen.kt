@@ -7,231 +7,67 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.sawan4art.noor.data.TvDisplayPrefs
 import com.sawan4art.noor.data.TvDisplayStore
-import com.sawan4art.noor.domain.prayer.PrayerMath
-import com.sawan4art.noor.domain.prayer.PrayerTimeKey
+import com.sawan4art.noor.ui.theme.CairoFontFamily
+import com.sawan4art.noor.ui.tv.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.time.ZoneId
-import java.time.ZonedDateTime
-import java.time.format.DateTimeFormatter
-import kotlin.math.roundToInt
 
 /**
- * **v2.1.5 — «عرض التلفاز» من الصفر بأمر المالك** («URGENT REBUILD …
- * COMPLETELY REWRITE the UI … DO NOT use default Compose layouts. Use
- * advanced drawing, gradients, and animations»):
- *
- * - **شاشةٌ أفقيةٌ مفروضةٌ سينمائية**: الاتجاه يُقفل landscape وشريطا
- *   النظام يختفيان (Immersive) عند الفتح ويعودان عند الإغلاق.
- * - **تتبعٌ كلمةً كلمة**: النص يُبنى بـ [buildAnnotatedString] والكلمة
- *   النشطة تتقدم كل ٥٠٠ ملّي وتتلوّن بلون التمييز (أحمرٍ أو خاصٍّ بالثيم).
- * - **قائمةٌ علويةٌ تخفى ذاتياً**: ضغطةٌ على الشاشة تُظهرها أو تخفيها،
- *   وتختفي وحدها بعد ٣ ثوانٍ — الإغلاق والتشغيل/الإيقاف ومبدّل الثيمات
- *   ومفتاح الشريط السفلي.
- * - **الثيمات الخمسة الفاخرة** بأشكالٍ مختلفةٍ فعلًا: سينمائيٌّ بنفسجيٌّ
- *   بكبسولةٍ متوهجةٍ وأضواء استوديو ضبابية، محرابٌ ملكيٌّ بحدٍّ ذهبيٍّ
- *   متوهجٍ ومدبّب، كبسولةٌ زمرديةٌ، بطاقةٌ زجاجيةٌ شفافةٌ على ليلٍ أزرق،
- *   وبطاقةٌ بيضاءٌ نظيفةٌ بظلٍ ناعم.
- * - **شريطٌ سفليٌّ متقدمٌ بثلاثة أجزاءٍ مستقلة**: عدّادٌ تنازليٌّ ثابتٌ
- *   أقصى اليمين للصلاة القادمة، ومواقيت اليوم تمرّ بنصٍّ مخصصٍ يُلحق
- *   بها — كلٌّ منها مفتاحُ ظهورٍ مستقلٌّ من DataStore يُقرأ عند
- *   الإطلاق ويُغلَّف بـ [AnimatedVisibility].
+ * **v2.1.6 — «عرض التلفاز» بنظام التصميمات الستة المرسومة بالكود**
+ * (بلاغ المالك الكامل) — الحاوية تُقفل أفقيةً بوضع Immersive، وتعرض
+ * التصميمَ النشط من DataStore بكل طبقاته: خلفيةٌ مرسومة، زخارفٌ
+ * معمارية، مؤثراتٌ حيةٌ هادئة، ومساحةُ الآيات المحكومة التي تعرض
+ * الآية الحالية فقط بلونٍ واحدٍ بلا تمييز — وشعارُ القناة أعلى اليمين،
+ * والشريطُ السفلي بعدّادِ الصلاة القادمة وتمريرِ المواقيت، والقائمة
+ * العلوية تخفى ذاتياً بعد ٣ ثوانٍ وتبقى على الهاتف وتخفى أثناء البث.
  */
-
-/** آيةٌ معروضةٌ على شاشة التلفاز — السورة والرقم والاسم والنص */
-data class TvAyah(
-    val sura: Int,
-    val ayah: Int,
-    val suraName: String,
-    val text: String,
-)
-
-/** نوع حاوية النص — كل ثيمٍ بشكله */
-private enum class TvContainer { CAPSULE, MIHRAB, GLASS, CARD }
-
-/** مواصفة الثيم الواحد — ألوان الخلفية والنص والتوهج وشكل الحاوية */
-private data class TvThemeSpec(
-    val name: String,
-    val bgTop: Long,
-    val bgBottom: Long,
-    /** شعاعي؟ (الثيم السينمائي) أو تدرجٍ رأسي */
-    val radial: Boolean = false,
-    val text: Long,
-    val accent: Long,
-    /** لون الكلمة النشطة — أحمرٌ أو خاصٌّ بالثيم */
-    val highlight: Long,
-    val container: TvContainer,
-    val isDark: Boolean = true,
-)
-
-/** الثيمات الخمسة — بلاغ المالك: خمسة أشكالٍ مختلفةٍ بالألوان والشكل */
-private val TvThemes = listOf(
-    // ١) سينمائي بنفسجي — مطابق للصورة المرجعية: بنفسجٌ داكنٌ شعاعي
-    //    وأضواء استوديو وكبسولةٌ سوداءٌ بحدٍّ أبيضٍ بنفسجيٍّ متوهج
-    TvThemeSpec(
-        "سينمائي بنفسجي",
-        bgTop = 0xFF41175C, bgBottom = 0xFF16091F, radial = true,
-        text = 0xFFF2EAFE, accent = 0xFFC4A6F4, highlight = 0xFFFF5252,
-        container = TvContainer.CAPSULE,
-    ),
-    // ٢) محراب ملكي — بنّيٌّ إلى أسودٍ وحدٌّ ذهبيٌّ متوهجٌ ونصٌّ ذهبي
-    TvThemeSpec(
-        "محراب ملكي",
-        bgTop = 0xFF2E1B0C, bgBottom = 0xFF100803,
-        text = 0xFFF3D48B, accent = 0xFFD9A441, highlight = 0xFFFF6B4A,
-        container = TvContainer.MIHRAB,
-    ),
-    // ٣) زمردي — أخضرٌ داكنٌ وكبسولةٌ بحدٍّ فاتحٍ متوهجٍ ونصٌّ عاجي
-    TvThemeSpec(
-        "زمردي فاخر",
-        bgTop = 0xFF0C4A32, bgBottom = 0xFF03150E,
-        text = 0xFFF6F1E4, accent = 0xFF7BE8B0, highlight = 0xFFFF5252,
-        container = TvContainer.CAPSULE,
-    ),
-    // ٤) زجاجي — أزرقُ منتصفِ الليلٍ وبطاقةٌ شفافةٌ ونصٌّ سماوي
-    TvThemeSpec(
-        "زجاجي شفاف",
-        bgTop = 0xFF0B1B3A, bgBottom = 0xFF050B1C,
-        text = 0xFF67E8F9, accent = 0xFF9AE6F4, highlight = 0xFFFF7A7A,
-        container = TvContainer.GLASS,
-    ),
-    // ٥) مينمال — رماديٌّ أبيضٌ ناعمٌ وبطاقةٌ بيضاءٌ بظلٍ ونصٌّ فحمي
-    TvThemeSpec(
-        "مينمال نظيف",
-        bgTop = 0xFFF7F8FA, bgBottom = 0xFFE2E6EC,
-        text = 0xFF2D3138, accent = 0xFF5B6472, highlight = 0xFFD32F2F,
-        container = TvContainer.CARD, isDark = false,
-    ),
-)
-
-/**
- * شكل المحراب الملكي — قوسٌ مدببٌ إسلاميٌّ بمسارٍ مرسومٍ يدوياً:
- * جوانبٌ مستقيمةٌ تنتهي بقمةٍ مدبّبةٍ بمنحنيين بيزيه متقابلين.
- */
-private val MihrabShape = GenericShape { size, _ ->
-    val w = size.width
-    val h = size.height
-    moveTo(w * 0.05f, h)
-    lineTo(w * 0.05f, h * 0.34f)
-    cubicTo(w * 0.05f, h * 0.10f, w * 0.32f, h * 0.055f, w * 0.5f, h * 0.04f)
-    cubicTo(w * 0.68f, h * 0.055f, w * 0.95f, h * 0.10f, w * 0.95f, h * 0.34f)
-    lineTo(w * 0.95f, h)
-    close()
-}
-
-/** أسماء المواقيت العربية للشريط السفلي */
-private val PrayerArabicNames = mapOf(
-    PrayerTimeKey.FAJR to "الفجر",
-    PrayerTimeKey.SUNRISE to "الشروق",
-    PrayerTimeKey.DHUHR to "الظهر",
-    PrayerTimeKey.ASR to "العصر",
-    PrayerTimeKey.MAGHRIB to "المغرب",
-    PrayerTimeKey.ISHA to "العشاء",
-)
-
-/** ثوانٍ متبقية إلى ساعةٌ عدّادٍ ٠١:٢٠:٣٠ */
-private fun countdownText(seconds: Int): String {
-    val s = seconds.coerceAtLeast(0)
-    return "%02d:%02d:%02d".format(s / 3600, (s % 3600) / 60, s % 60)
-}
-
-/**
- * رقمٌ إلى حروفٍ عربيةٍ كاملة (٢٩ ← التاسعة والعشرون) — للتسمية
- * السفلية أسلوب قنوات القرآن التلفزيونية.
- */
-private fun arabicWords(n: Int): String {
-    val units = listOf(
-        "", "الواحدة", "الثانية", "الثالثة", "الرابعة", "الخامسة", "السادسة",
-        "السابعة", "الثامنة", "التاسعة",
-    )
-    val teens = listOf(
-        "العاشرة", "الحادية عشرة", "الثانية عشرة", "الثالثة عشرة",
-        "الرابعة عشرة", "الخامسة عشرة", "السادسة عشرة", "السابعة عشرة",
-        "الثامنة عشرة", "التاسعة عشرة",
-    )
-    val tens = listOf(
-        "", "", "العشرون", "الثلاثون", "الأربعون", "الخمسون",
-        "الستون", "السبعون", "الثمانون", "التسعون",
-    )
-    val hundreds = listOf(
-        "", "المئة", "المئتان", "الثلاثمئة", "الأربعمئة", "الخسمئة", "الستمئة",
-    )
-    if (n <= 0) return ""
-    val parts = mutableListOf<String>()
-    val h = n / 100
-    val rest = n % 100
-    if (h > 0 && h < hundreds.size) parts.add(hundreds[h])
-    if (rest in 1..9) parts.add(units[rest])
-    else if (rest in 10..19) parts.add(teens[rest - 10])
-    else if (rest >= 20) {
-        val u = rest % 10
-        val t = rest / 10
-        if (u > 0) parts.add(units[u] + " و" + tens[t]) else parts.add(tens[t])
-    }
-    return parts.joinToString(" و")
-}
-
 @Composable
 fun TvBroadcastScreen(
     /** الآية الافتتاحية — آية التلاوة الحية من المصحف أو آية الكرسي من الإعدادات */
@@ -245,7 +81,7 @@ fun TvBroadcastScreen(
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
-    val tvScope = androidx.compose.runtime.rememberCoroutineScope()
+    val tvScope = rememberCoroutineScope()
     BackHandler(onBack = onClose)
 
     // ===== اتجاهٌ أفقيٌّ مفروضٌ + إخفاء شريطي النظام (Immersive) =====
@@ -269,44 +105,9 @@ fun TvBroadcastScreen(
     }
 
     // ===== تفضيلات التلفاز من DataStore — تُقرأ عند الإطلاق =====
-    val prefs by TvDisplayStore.prefs(context)
-        .collectAsState(initial = TvDisplayPrefs())
-    val theme = TvThemes[prefs.themeIndex.coerceIn(0, TvThemes.lastIndex)]
-    val bgTop = Color(theme.bgTop)
-    val bgBottom = Color(theme.bgBottom)
-    val textColor = Color(theme.text)
-    val accent = Color(theme.accent)
-    val highlight = Color(theme.highlight)
-    val borderColor = Color(theme.bgTop).copy(alpha = 0.35f)
-
-    // ===== تتبعٌ كلمةً كلمة — ٥٠٠ ملّيٍ للكلمة بنصٍّ متحركٍ منسقٍ =====
-    val words = remember(initialAyah) {
-        initialAyah?.text?.split(" ")?.filter { it.isNotBlank() } ?: emptyList()
-    }
-    var wordIndex by remember(initialAyah) { mutableIntStateOf(0) }
-    var simRunning by remember(initialAyah) { mutableStateOf(true) }
-    LaunchedEffect(initialAyah, simRunning) {
-        if (words.isEmpty()) return@LaunchedEffect
-        if (!simRunning) return@LaunchedEffect
-        while (wordIndex < words.size - 1) {
-            delay(500)
-            wordIndex++
-        }
-    }
-    val annotated = remember(wordIndex, words, highlight) {
-        buildAnnotatedString {
-            words.forEachIndexed { i, w ->
-                if (i == wordIndex) {
-                    withStyle(SpanStyle(color = highlight, fontWeight = FontWeight.Black)) {
-                        append(w)
-                    }
-                } else {
-                    withStyle(SpanStyle(color = Color(theme.text))) { append(w) }
-                }
-                if (i < words.lastIndex) append(" ")
-            }
-        }
-    }
+    val prefs by TvDisplayStore.prefs(context).collectAsState(initial = TvDisplayPrefs())
+    val design = TvDesigns[prefs.designIndex.coerceIn(0, TvDesigns.lastIndex)]
+    val ticker = rememberTvTicker()
 
     // ===== القائمة العلوية — تُخفى ذاتياً بعد ٣ ثوانٍ =====
     var menuVisible by rememberSaveable { mutableStateOf(true) }
@@ -316,45 +117,8 @@ fun TvBroadcastScreen(
             menuVisible = false
         }
     }
-    // مفتاح الشريط السفلي من القائمة — إظهار/إخفاء للجلسة
     var tickerEnabled by rememberSaveable { mutableStateOf(true) }
 
-    // ===== مواقيت اليوم والعدّاد — من موقع المستخدم المحفوظ =====
-    data class PrayerTicker(val countdown: String?, val line: String?)
-    val ticker by produceState(PrayerTicker(null, null)) {
-        val repo = com.sawan4art.noor.data.SettingsRepository(context)
-        val st = repo.settingsOnce()
-        val zone = ZoneId.systemDefault()
-        val formatter = DateTimeFormatter.ofPattern("HH:mm")
-        while (true) {
-            val now = ZonedDateTime.now(zone)
-            val times = try {
-                PrayerMath.compute(
-                    date = LocalDate.now(zone),
-                    lat = st.latitude, lng = st.longitude, zone = zone,
-                    method = st.method, isHanafi = st.isHanafi,
-                )
-            } catch (_: Exception) {
-                null
-            }
-            if (times != null) {
-                val next = PrayerMath.nextPrayer(times, now)
-                val line = PrayerTimeKey.entries.joinToString(" • ") { key ->
-                    PrayerArabicNames[key] + " " + times[key].format(formatter)
-                }
-                value = PrayerTicker(
-                    countdown = "متبقي على " + next.arabicName + ": " +
-                        countdownText(next.remainingSeconds),
-                    line = line,
-                )
-            } else {
-                value = PrayerTicker(null, null)
-            }
-            delay(1_000)
-        }
-    }
-
-    // ===== الشاشة =====
     Dialog(
         onDismissRequest = onClose,
         properties = DialogProperties(
@@ -362,322 +126,468 @@ fun TvBroadcastScreen(
             decorFitsSystemWindows = false,
         ),
     ) {
-        Surface(color = Color.Transparent, modifier = Modifier.fillMaxSize()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        if (theme.radial) {
-                            Brush.radialGradient(
-                                colors = listOf(bgTop, bgBottom),
-                                center = Offset.Unspecified,
-                            )
-                        } else {
-                            Brush.verticalGradient(listOf(bgTop, bgBottom))
-                        },
-                    )
-                    // ضغطةٌ على أي مكانٍ تُبدّل القائمة العلوية (تخفى ذاتياً)
-                    .pointerInput(Unit) {
-                        detectTapGestures { menuVisible = !menuVisible }
-                    },
-            ) {
-                // أضواء الاستوديو الضبابية (bokeh) — الثيم السينمائي حصراً
-                if (theme.radial) {
-                    BokehLights(accent = accent)
-                }
-
-                Column(
-                    modifier = Modifier
+        Surface(color = Color.Black, modifier = Modifier.fillMaxSize()) {
+            // Box الخارجي: التصميم+الشريط عمودياً والقائمة فوق الجميع
+            // في نطاق BoxScope خالصٍ بلا مستقبلٍ متضارب
+            Box(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize()) {
+                // ===== التصميم النشط — يملأ المساحة فوق الشريط =====
+                Box(
+                    Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 20.dp, vertical = 10.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                        .weight(1f)
+                        // ضغطةٌ على أي مكانٍ تُبدّل القائمة العلوية
+                        .pointerInput(Unit) {
+                            detectTapGestures { menuVisible = !menuVisible }
+                        },
                 ) {
-                    // القائمة العلوية — إغلاق/تشغيل/شريط/ثيمات — تخفى ذاتياً
-                    AnimatedVisibility(
-                        visible = menuVisible,
-                        enter = slideInVertically { -it } + fadeIn(),
-                        exit = slideOutVertically { -it } + fadeOut(),
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = Color.Black.copy(alpha = 0.55f),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    TvScaledStage { scale ->
+                        TvDesignRoot(
+                            design = design,
+                            scale = scale,
+                            ayahText = initialAyah?.text ?: "",
+                            prefs = prefs,
+                        )
+                    }
+
+                    // شعار القناة أعلى اليمين — دائماً ظاهرٌ كأي قناةٍ تلفزيونية
+                    TvScaledStage { scale ->
+                        Box(Modifier.fillMaxSize()) {
+                            Box(
+                                Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(scaledDp(14f, scale)),
                             ) {
-                                TvMenuChip("إغلاق ✕", textColor, accent) { onClose() }
-                                val playLabel = when {
-                                    hasRealPlayer && playing -> "إيقاف التلاوة ⏸"
-                                    hasRealPlayer -> "تشغيل التلاوة ▶"
-                                    simRunning -> "إيقاف المحاكاة ⏸"
-                                    else -> "تشغيل المحاكاة ▶"
-                                }
-                                TvMenuChip(playLabel, textColor, accent) {
-                                    if (hasRealPlayer) {
-                                        onPlayPause()
-                                    } else {
-                                        simRunning = !simRunning
-                                    }
-                                }
-                                TvMenuChip(
-                                    if (tickerEnabled) "إخفاء الشريط" else "إظهار الشريط",
-                                    textColor, accent,
-                                ) { tickerEnabled = !tickerEnabled }
-                                Spacer(Modifier.weight(1f))
-                                // مبدّل الثيمات الخمسة — دوائر بألوان كل ثيم
-                                TvThemes.forEachIndexed { i, t ->
-                                    val selected = i == prefs.themeIndex
-                                    Box(
-                                        modifier = Modifier
-                                            .size(if (selected) 26.dp else 22.dp)
-                                            .clip(CircleShape)
-                                            .background(
-                                                Brush.verticalGradient(
-                                                    listOf(Color(t.bgTop), Color(t.bgBottom)),
-                                                ),
-                                            )
-                                            .border(
-                                                width = if (selected) 2.dp else 1.dp,
-                                                color = if (selected) {
-                                                    Color(t.accent)
-                                                } else {
-                                                    Color(t.accent).copy(alpha = 0.5f)
-                                                },
-                                                shape = CircleShape,
-                                            )
-                                            .clickable {
-                                                simRunning = true
-                                                tvScope.launch {
-                                                    TvDisplayStore.saveTheme(context, i)
-                                                }
-                                            },
-                                    )
-                                }
+                                TvChannelBadge(
+                                    design = design,
+                                    scale = scale,
+                                    channelName = prefs.channelName,
+                                    channelLogoUri = prefs.channelLogoUri,
+                                )
                             }
                         }
                     }
+                }
 
-                    Spacer(Modifier.weight(1f))
-
-                    if (initialAyah == null) {
-                        Text(
-                            text = "شاشة عرض التلفاز — اختر آيةً من المصحف لتشغيلها هنا",
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = textColor,
-                            textAlign = TextAlign.Center,
-                        )
-                    } else {
-                        // التسمية العلوية — اسم السورة والآية بالحروف
-                        Text(
-                            text = "سورة ${initialAyah.suraName} · آية " +
-                                arabicWords(initialAyah.ayah),
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = accent,
-                            letterSpacing = 1.5.sp,
-                        )
-                        Spacer(Modifier.height(16.dp))
-
-                        // ===== حاوية النص — شكلٌ لكل ثيم =====
-                        val containerShape: Shape = when (theme.container) {
-                            TvContainer.CAPSULE -> RoundedCornerShape(50)
-                            TvContainer.MIHRAB -> MihrabShape
-                            TvContainer.GLASS -> RoundedCornerShape(28.dp)
-                            TvContainer.CARD -> RoundedCornerShape(24.dp)
-                        }
-                        val containerBg = when (theme.container) {
-                            TvContainer.CAPSULE -> Color.Black.copy(alpha = 0.82f)
-                            TvContainer.MIHRAB -> Color.Black.copy(alpha = 0.55f)
-                            TvContainer.GLASS -> Color.White.copy(alpha = 0.10f)
-                            TvContainer.CARD -> Color.White.copy(alpha = 0.96f)
-                        }
-                        val containerBorder = when (theme.container) {
-                            TvContainer.CAPSULE -> Color(0xFFE9DBFF).copy(alpha = 0.9f)
-                            TvContainer.MIHRAB -> accent.copy(alpha = 0.95f)
-                            TvContainer.GLASS -> Color.White.copy(alpha = 0.22f)
-                            TvContainer.CARD -> Color.Black.copy(alpha = 0.06f)
-                        }
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(0.94f)
-                                // التوهج: ظلٌّ عالٍ بلون الثيم حول الحاوية
-                                .shadow(
-                                    elevation = 30.dp,
-                                    shape = containerShape,
-                                    spotColor = accent.copy(alpha = if (theme.isDark) 0.85f else 0.25f),
-                                    ambientColor = accent.copy(alpha = if (theme.isDark) 0.5f else 0.15f),
-                                )
-                                .background(containerBg, containerShape)
-                                .border(2.dp, containerBorder, containerShape)
-                                .verticalScroll(rememberScrollState()),
-                        ) {
-                            Text(
-                                text = annotated,
-                                fontSize = 28.sp,
-                                lineHeight = 50.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = textColor,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 30.dp, vertical = 26.dp),
-                            )
-                        }
-                        Spacer(Modifier.height(16.dp))
-
-                        // التسمية السفلية — كبسولةٌ شفافةٌ بحدٍّ رفيعٍ
-                        // بأسلوب قنوات القرآن التلفزيونية
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = Color.Black.copy(alpha = if (theme.isDark) 0.35f else 0.06f),
-                            border = androidx.compose.foundation.BorderStroke(
-                                1.dp,
-                                accent.copy(alpha = 0.55f),
-                            ),
-                        ) {
-                            Text(
-                                text = "سورة ${initialAyah.suraName}: " +
-                                    arabicWords(initialAyah.ayah),
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = accent.copy(alpha = 0.9f),
-                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.weight(1f))
-
-                    // ===== الشريط السفلي المتقدم — ثلاثة أجزاءٍ مستقلة =====
-                    AnimatedVisibility(
-                        visible = tickerEnabled,
-                        enter = slideInVertically { it } + fadeIn(),
-                        exit = slideOutVertically { it } + fadeOut(),
-                    ) {
-                        TickerRow(
-                            countdown = ticker.countdown,
-                            prayersLine = ticker.line,
-                            customText = prefs.customText,
-                            showCountdown = prefs.showCountdown,
-                            showPrayerTimes = prefs.showPrayerTimes,
-                            showCustomText = prefs.showCustomText,
-                        )
-                    }
+                // ===== الشريط السفلي — العدّاد والمواقيت =====
+                if (tickerEnabled) {
+                    TvTickerBar(
+                        ticker = ticker,
+                        scale = 1f,
+                        showCountdown = prefs.showCountdown,
+                        showPrayerTimes = prefs.showPrayerTimes,
+                    )
                 }
             }
-        }
-    }
-}
 
-/**
- * أضواء الاستوديو الضبابية (bokeh) — دوائرٌ بأحجامٍ ومواضعٍ ثابتةٍ
- * بألوان الثيم وطبقاتُ شفافيةٍ متدرجةٍ تحاكي التوهج الناعم في الكانفس.
- */
-@Composable
-private fun BokehLights(accent: Color) {
-    Canvas(Modifier.fillMaxSize()) {
-        val specs = listOf(
-            Triple(0.12f, 0.18f, 0.16f), Triple(0.85f, 0.12f, 0.20f),
-            Triple(0.70f, 0.30f, 0.10f), Triple(0.22f, 0.55f, 0.13f),
-            Triple(0.92f, 0.62f, 0.17f), Triple(0.45f, 0.10f, 0.09f),
-            Triple(0.06f, 0.85f, 0.14f), Triple(0.60f, 0.88f, 0.11f),
-            Triple(0.33f, 0.78f, 0.08f), Triple(0.78f, 0.45f, 0.07f),
-            Triple(0.15f, 0.35f, 0.07f), Triple(0.50f, 0.50f, 0.10f),
-        )
-        specs.forEachIndexed { i, (cx, cy, r) ->
-            val color = when (i % 3) {
-                0 -> accent.copy(alpha = 0.16f)
-                1 -> Color(0xFFB77CF8).copy(alpha = 0.13f)
-                else -> Color(0xFF7FD9F4).copy(alpha = 0.10f)
-            }
-            val center = Offset(cx * size.width, cy * size.height)
-            val radius = r * size.minDimension
-            // ثلاث حلقاتٍ شفافةٍ متدرجةٍ = بوههٌ ناعمٌ بلا blur
-            drawCircle(color.copy(alpha = 0.05f), radius * 1.8f, center)
-            drawCircle(color.copy(alpha = 0.09f), radius * 1.35f, center)
-            drawCircle(color, radius, center)
-            drawCircle(color.copy(alpha = 0.25f), radius * 0.45f, center)
-        }
-    }
-}
-
-/**
- * الشريط السفلي — ارتفاعٌ ٦٠dp بخلفيةٍ سوداءٍ شبه شفافة:
- * الجزء أ (أقصى اليمين): عدّادٌ تنازليٌّ ثابتٌ بخلفيةٍ داكنةٍ مميزة.
- * الجزء ب/ج: تمريرٌ أفقيٌّ دائمٌ لمواقيت اليوم مع النص المخصص.
- * كلٌّ منها مفتاحُ ظهورٍ مستقلٌّ يُغلَّف بـ [AnimatedVisibility].
- */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun TickerRow(
-    countdown: String?,
-    prayersLine: String?,
-    customText: String,
-    showCountdown: Boolean,
-    showPrayerTimes: Boolean,
-    showCustomText: Boolean,
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(60.dp)
-            .background(Color.Black.copy(alpha = 0.55f)),
-    ) {
-        // الجزء أ — العدّاد الثابت أقصى اليمين بخلفيةٍ داكنةٍ مميزة
-        AnimatedVisibility(visible = showCountdown && countdown != null) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .fillMaxHeight()
-                    .background(Color(0xFF17151F).copy(alpha = 0.92f)),
+            // القائمة العلوية — إغلاق/تشغيل/شريط + مبدّل التصميمات الستة
+            // فوق الجميع في نطاق BoxScope خالصٍ
+            AnimatedVisibility(
+                visible = menuVisible,
+                enter = slideInVertically { -it } + fadeIn(),
+                exit = slideOutVertically { -it } + fadeOut(),
+                modifier = Modifier.align(Alignment.TopCenter),
             ) {
-                Text(
-                    text = countdown ?: "",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFFFFD166),
-                    modifier = Modifier.padding(horizontal = 18.dp),
-                )
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color.Black.copy(alpha = 0.55f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    ) {
+                        TvMenuChip("إغلاق ✕", Color.White, Color(design.gold)) { onClose() }
+                        val playLabel = when {
+                            hasRealPlayer && playing -> "إيقاف التلاوة ⏸"
+                            hasRealPlayer -> "تشغيل التلاوة ▶"
+                            else -> "تلاوة الصفحة ▶"
+                        }
+                        if (hasRealPlayer) {
+                            TvMenuChip(playLabel, Color.White, Color(design.gold)) { onPlayPause() }
+                        }
+                        TvMenuChip(
+                            if (tickerEnabled) "إخفاء الشريط" else "إظهار الشريط",
+                            Color.White, Color(design.gold),
+                        ) { tickerEnabled = !tickerEnabled }
+                        Spacer(Modifier.weight(1f))
+                        // مبدّل التصميمات الستة — دوائر بألوان كل تصميم
+                        TvDesigns.forEachIndexed { i, t ->
+                            val selected = i == prefs.designIndex
+                            Box(
+                                modifier = Modifier
+                                    .size(if (selected) 26.dp else 22.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.verticalGradient(
+                                            listOf(Color(t.skyTop), Color(t.skyBottom)),
+                                        ),
+                                    )
+                                    .border(
+                                        width = if (selected) 2.dp else 1.dp,
+                                        color = if (selected) Color(t.gold) else Color(t.gold).copy(alpha = 0.5f),
+                                        shape = CircleShape,
+                                    )
+                                    .clickable {
+                                        tvScope.launch { TvDisplayStore.saveDesign(context, i) }
+                                    },
+                            )
+                        }
+                    }
+                }
             }
         }
-        // الجزء ب/ج — التمرير: مواقيت اليوم + النص المخصص (كلٌّ بمفتاحه)
-        val showScroller = (showPrayerTimes && prayersLine != null) ||
-            (showCustomText && customText.isNotBlank())
-        AnimatedVisibility(visible = showScroller, modifier = Modifier.weight(1f)) {
-            val scroll = buildString {
-                if (showPrayerTimes && prayersLine != null) append(prayersLine)
-                if (showPrayerTimes && showCustomText && customText.isNotBlank()) {
-                    append("  •  ")
-                }
-                if (showCustomText && customText.isNotBlank()) append(customText)
-            }
-            Text(
-                text = scroll,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color.White.copy(alpha = 0.88f),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .basicMarquee(iterations = Int.MAX_VALUE)
-                    .padding(horizontal = 14.dp),
+    }
+    }
+}
+
+/**
+ * جذر التصميم الواحد — يفصل الطبقات بالترتيب المطلوب: خلفية، زخارف،
+ * مؤثرات، ثم رقعة الآيات فوقها، فشعار القناة.
+ */
+@Composable
+private fun TvDesignRoot(
+    design: TvDesignSpec,
+    scale: Float,
+    ayahText: String,
+    prefs: TvDisplayPrefs,
+) {
+    Box(Modifier.fillMaxSize()) {
+        when (prefs.designIndex) {
+            0 -> DesignParchment(design, scale, ayahText)
+            1 -> DesignMoonlitLanterns(design, scale, ayahText)
+            2 -> DesignRoyalCrimson(design, scale, ayahText)
+            3 -> DesignEmeraldMihrab(design, scale, ayahText)
+            4 -> DesignIndigoVerse(design, scale, ayahText)
+            else -> DesignDawnSerenity(design, scale, ayahText)
+        }
+    }
+}
+
+/** حدٌّ الرقعة + توهجٌ ذهبيٌّ ناعمٌ حولها بظلٍّ ملوّنٍ بلون التصميم */
+private fun Modifier.androidx_border_glow(
+    design: TvDesignSpec,
+    borderScale: Float,
+    shape: androidx.compose.ui.graphics.Shape,
+): Modifier = this
+    .shadow(
+        elevation = scaledDp(22f, borderScale),
+        shape = shape,
+        spotColor = Color(design.gold).copy(alpha = 0.65f),
+        ambientColor = Color(design.gold).copy(alpha = 0.35f),
+    )
+    .border(
+        width = scaledDp(3.2f, borderScale),
+        color = Color(design.stageBorder),
+        shape = shape,
+    )
+
+// ==================================================================
+// ٠) مخطوط الرقّ — مكتبةٌ خشبيةٌ برقٍّ وفانوسٍ ومصحفٍ وريشة
+// ==================================================================
+@Composable
+private fun BoxScope.DesignParchment(design: TvDesignSpec, scale: Float, ayahText: String) {
+    val glow = rememberPulse(2600)
+    val sway = rememberSway(7000)
+    TvBackdrop(design)
+    TvBackdropFrame(design, scale)
+    Canvas(Modifier.fillMaxSize()) {
+        // أرضية المكتب الخشبية
+        drawWoodFloor(size.height * 0.80f, Color(0xFF5A3A20), Color(0xFF3A2410))
+        // مصحف مغلق يسار + ريشة ومحبرة
+        drawClosedMushaf(size.width * 0.16f, size.height * 0.82f, size.width * 0.22f, Color(0xFF2A1A10), Color(design.gold))
+        drawQuill(size.width * 0.33f, size.height * 0.84f, size.height * 0.24f, Color(0xFFF3EAD7), Color(0xFF14100C))
+    }
+    // فانوس نحاسي يمين يتوهج بنبضٍ هادئ
+    TvLantern(
+        design, Modifier
+            .align(Alignment.CenterEnd)
+            .padding(end = scaledDp(30f, scale))
+            .size(scaledDp(120f, scale), scaledDp(210f, scale)),
+        glow = glow,
+    )
+    SparkleDust(12, Color(design.glow))
+    GoldSweep(design, 7600)
+    // رقعة الرقّ الورقية
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .fillMaxSize(0.78f)
+                .padding(horizontal = scaledDp(130f, scale), vertical = scaledDp(70f, scale))
+                .background(Color(design.stageColor), ParchmentStageShape)
+                .androidx_border_glow(design, scale, ParchmentStageShape)
+                .drawBehind {
+                    // ظلٌّ دافئٌ داخل حواف الرقّ
+                    drawRoundRect(
+                        Color(0xFFB98A4A).copy(alpha = 0.16f),
+                        style = Stroke(width = 26f),
+                    )
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            TvAyahStage(
+                design, scale, ayahText,
+                Modifier.fillMaxSize().padding(scaledDp(20f, scale)),
             )
         }
     }
 }
 
-/** رقاقة القائمة العلوية — حدٌّ بلون الثيم ونصٌّ بلون الشاشة */
+// ==================================================================
+// ١) ليلة الفانوس — قمرٌ ومسجدٌ أبيضٌ وشلالٌ وزهورٌ وفوانيسٌ معلقة
+// ==================================================================
 @Composable
-private fun TvMenuChip(
-    text: String,
-    color: Color,
-    accent: Color,
-    onClick: () -> Unit,
-) {
+private fun BoxScope.DesignMoonlitLanterns(design: TvDesignSpec, scale: Float, ayahText: String) {
+    val sway = rememberSway(6200)
+    val glow = rememberPulse(2400)
+    TvBackdrop(design)
+    TwinklingStars(30, design.gold)
+    DriftingClouds(4, 46000, 0xFF9FB4D8)
+    Canvas(Modifier.fillMaxSize()) {
+        // القمر الكامل المتوهج يمين أعلى
+        drawMoon(Offset(size.width * 0.82f, size.height * 0.16f), size.width * 0.055f, Color(0xFFFDF6E0), false, Color(design.glow))
+        // المسجد الأبيض المضاء خلف الرقعة
+        drawMasjidSilhouette(
+            size.height * 0.52f, size.width * 0.52f,
+            Color(0xFF243B6B), Color(design.glow).copy(alpha = 0.75f),
+        )
+        // نخلتان يتمايلان على الطرفين
+        drawPalm(size.width * 0.06f, size.height * 0.62f, size.height * 0.30f, Color(0xFF123055), sway * 0.05f)
+        drawPalm(size.width * 0.95f, size.height * 0.60f, size.height * 0.26f, Color(0xFF123055), -sway * 0.05f)
+        // النهر والشلال أسفل
+        drawWaterBody(size.height * 0.84f, Color(0xFF0A1B3C), Color(0xFF3C5E8F))
+        val wx = size.width * 0.80f
+        for (i in 0 until 5) {
+            drawRect(
+                Color(0xFFDDEBF5).copy(alpha = 0.5f),
+                topLeft = Offset(wx + i * size.width * 0.020f, size.height * 0.80f),
+                size = Size(size.width * 0.009f, size.height * 0.045f),
+            )
+        }
+    }
+    WaterShimmer(design, 0.84f)
+    // فانوسان معلقان متوهجان على الطرفين
+    TvLantern(design, Modifier.align(Alignment.CenterStart).padding(start = scaledDp(24f, scale)).size(scaledDp(90f, scale), scaledDp(170f, scale)), glow = glow)
+    TvLantern(design, Modifier.align(Alignment.CenterEnd).padding(end = scaledDp(24f, scale)).size(scaledDp(90f, scale), scaledDp(170f, scale)), glow = 1f - glow)
+    GoldSweep(design, 6800)
+    // الرقعة العاجية الكبيرة بأركانها المقوسة
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .padding(horizontal = scaledDp(150f, scale), vertical = scaledDp(64f, scale))
+                .background(Color(design.stageColor), ScallopedStageShape)
+                .androidx_border_glow(design, scale, ScallopedStageShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            TvAyahStage(
+                design, scale, ayahText,
+                Modifier.fillMaxSize().padding(scaledDp(22f, scale)),
+            )
+        }
+    }
+    // زهور وردية بالزوايا تتمايل بخفةٍ
+    TvRoses(design, Modifier.align(Alignment.BottomStart).size(scaledDp(120f, scale), scaledDp(90f, scale)), sway)
+    TvRoses(design, Modifier.align(Alignment.BottomEnd).size(scaledDp(120f, scale), scaledDp(90f, scale)), -sway)
+}
+
+// ==================================================================
+// ٢) المخمل الملكي — ستائرٌ حمراء وإطارٌ أرابيسكٌ وفوانيسٌ وورود
+// ==================================================================
+@Composable
+private fun BoxScope.DesignRoyalCrimson(design: TvDesignSpec, scale: Float, ayahText: String) {
+    val sway = rememberSway(5800)
+    val glow = rememberPulse(2700)
+    TvBackdrop(design)
+    Canvas(Modifier.fillMaxSize()) {
+        drawDamaskPattern(Color(design.gold), 0.06f)
+        // أفق مسجدٍ حمراءً باهتاً أسفل الرقعة
+        drawMasjidSilhouette(size.height * 0.70f, size.width * 0.50f, Color(0xFFB23A48).copy(alpha = 0.5f), null)
+        // أرضية رخامية لامعة
+        drawRect(Color(0xFF6B0F1C), topLeft = Offset(0f, size.height * 0.78f), size = Size(size.width, size.height * 0.22f))
+        drawRect(
+            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.10f), Color.Transparent)),
+            topLeft = Offset(0f, size.height * 0.78f), size = Size(size.width, size.height * 0.10f),
+        )
+        // مصحف على حاملٍ يمين الزاوية
+        drawOpenMushahif(size.width * 0.13f, size.height * 0.86f, size.width * 0.17f, Color(0xFF5A0812), Color(0xFFF6EDD8), Color(design.gold))
+    }
+    TvCurtains(design)
+    TvCornerArabesque(design, 0)
+    TvCornerArabesque(design, 1)
+    TvCornerArabesque(design, 2)
+    TvCornerArabesque(design, 3)
+    TvLantern(design, Modifier.align(Alignment.CenterStart).padding(start = scaledDp(30f, scale)).size(scaledDp(100f, scale), scaledDp(190f, scale)), glow = glow)
+    TvLantern(design, Modifier.align(Alignment.CenterEnd).padding(end = scaledDp(30f, scale)).size(scaledDp(100f, scale), scaledDp(190f, scale)), glow = 1f - glow)
+    TvRoses(design, Modifier.align(Alignment.BottomStart).size(scaledDp(140f, scale), scaledDp(110f, scale)), sway)
+    TvRoses(design, Modifier.align(Alignment.BottomEnd).size(scaledDp(140f, scale), scaledDp(110f, scale)), -sway)
+    SparkleDust(12, Color(design.glow))
+    GoldSweep(design, 7000)
+    // الرقعة المخملية الأغمق بحدٍّ ذهبيٍّ متوهج
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .padding(horizontal = scaledDp(160f, scale), vertical = scaledDp(70f, scale))
+                .background(Color(design.stageColor), ScallopedStageShape)
+                .androidx_border_glow(design, scale, ScallopedStageShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            TvAyahStage(
+                design, scale, ayahText,
+                Modifier.fillMaxSize().padding(scaledDp(22f, scale)),
+            )
+        }
+    }
+}
+
+// ==================================================================
+// ٣) المحراب الزمردي — إطارٌ ذهبيٌ كبيرٌ ومساحةٌ خضراءٌ ومسجدٌ مضيء
+// ==================================================================
+@Composable
+private fun BoxScope.DesignEmeraldMihrab(design: TvDesignSpec, scale: Float, ayahText: String) {
+    val sway = rememberSway(6600)
+    val glow = rememberPulse(3000)
+    TvBackdrop(design)
+    TwinklingStars(22, design.gold)
+    Canvas(Modifier.fillMaxSize()) {
+        // هلالٌ ليليٌّ ومسجدٌ أخضرٌ مضيءٌ أعلى الخلفية
+        drawMoon(Offset(size.width * 0.78f, size.height * 0.12f), size.width * 0.035f, Color(0xFFF7EFD4), false, Color(design.glow))
+        drawMasjidSilhouette(size.height * 0.34f, size.width * 0.56f, Color(0xFF0E4630), Color(design.glow).copy(alpha = 0.7f))
+        // نخيلٌ على الطرفين فوق خط الأرض
+        drawPalm(size.width * 0.09f, size.height * 0.36f, size.height * 0.16f, Color(0xFF0A3221), sway * 0.04f)
+        drawPalm(size.width * 0.92f, size.height * 0.35f, size.height * 0.15f, Color(0xFF0A3221), -sway * 0.04f)
+        // سجادةٌ خضراءٌ بأقواسٍ ذهبيةٍ أسفل
+        drawPrayerCarpet(size.width * 0.5f, size.height * 0.88f, size.width * 0.55f, size.height * 0.12f, Color(0xFF0E3F29), Color(design.gold))
+        // نبتةٌ يمين الزاوية السفلى
+        drawPottedPlant(size.width * 0.90f, size.height * 0.94f, size.height * 0.16f, Color(0xFF2E7D46), Color(0xFFB98A4A), Color(design.gold), sway)
+        // مصحفٌ مفتوحٌ يسار الأسفل
+        drawOpenMushahif(size.width * 0.12f, size.height * 0.94f, size.width * 0.16f, Color(0xFF5A3A18), Color(0xFFF6EDD8), Color(design.gold))
+    }
+    // فانوسان عموديان طويلان على الجانبين
+    TvLantern(design, Modifier.align(Alignment.CenterStart).padding(start = scaledDp(22f, scale)).size(scaledDp(110f, scale), scaledDp(260f, scale)), glow = glow)
+    TvLantern(design, Modifier.align(Alignment.CenterEnd).padding(end = scaledDp(22f, scale)).size(scaledDp(110f, scale), scaledDp(260f, scale)), glow = 1f - glow)
+    EmberFall(design)
+    GoldSweep(design, 7200)
+    // الرقعة الزمردية الداكنة بشكل المحراب بحدٍّ ذهبيٍّ سميك
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .padding(horizontal = scaledDp(165f, scale), vertical = scaledDp(58f, scale))
+                .background(Color(design.stageColor), MihrabStageShape)
+                .androidx_border_glow(design, scale, MihrabStageShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            TvAyahStage(
+                design, scale, ayahText,
+                Modifier.fillMaxSize().padding(scaledDp(24f, scale)),
+            )
+        }
+    }
+}
+
+// ==================================================================
+// ٤) المدّ النيلي — ماندالاٌ ذهبيةٌ ومسجدٌ بخطٍّ ذهبيٍّ وشريطُ الآيات
+// ==================================================================
+@Composable
+private fun BoxScope.DesignIndigoVerse(design: TvDesignSpec, scale: Float, ayahText: String) {
+    TvBackdrop(design)
+    Canvas(Modifier.fillMaxSize()) {
+        drawIndigoPattern(Color(design.gold))
+        // ماندالا ذهبية يسار الوسط (خلف الرقعة)
+        drawMandala(Offset(size.width * 0.20f, size.height * 0.30f), size.width * 0.11f, Color(design.gold), 0.55f)
+        drawMandala(Offset(size.width * 0.20f, size.height * 0.30f), size.width * 0.075f, Color(0xFFE8A85C), 0.45f)
+        // مسجدٌ بخطٍّ ذهبيٍّ يمين الوسط مع نجومه
+        drawMasjidSilhouette(size.height * 0.26f, size.width * 0.34f, Color(design.gold).copy(alpha = 0.55f), null)
+        for (i in 0 until 12) {
+            val fx = ((i * 137) % 991) / 991f * 0.34f + 0.58f
+            val fy = ((i * 71) % 613) / 613f * 0.20f + 0.03f
+            drawCircle(Color(design.glow).copy(alpha = 0.6f), size.width * 0.0022f, Offset(fx * size.width, fy * size.height))
+        }
+        // هلالٌ صغيرٌ أعلى يمين
+        drawMoon(Offset(size.width * 0.86f, size.height * 0.10f), size.width * 0.028f, Color(design.gold).copy(alpha = 0.85f), false, Color(design.glow))
+        // مصحفٌ مفتوحٌ يسار الأسفل
+        drawOpenMushahif(size.width * 0.14f, size.height * 0.96f, size.width * 0.17f, Color(0xFF0D1830), Color(0xFFF6EDD8), Color(design.gold))
+    }
+    SparkleDust(14, Color(design.glow))
+    GoldSweep(design, 6200)
+    // شريط الآيات الأوسط بنيلٍ أغمق
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .fillMaxWidth(0.86f)
+                .fillMaxHeight(0.44f)
+                .background(Color(design.stageColor), BandStageShapeSafe)
+                .androidx_border_glow(design, scale, BandStageShapeSafe),
+            contentAlignment = Alignment.Center,
+        ) {
+            TvAyahStage(
+                design, scale, ayahText,
+                Modifier.fillMaxSize().padding(scaledDp(18f, scale)),
+            )
+        }
+    }
+}
+
+private val BandStageShapeSafe = RoundedCornerShape(28)
+
+// ==================================================================
+// ٥) سِدرَة الفجر — شمسٌ ساطعةٌ وسحبٌ ورديةٌ وبتلاتٌ تتناثر
+// ==================================================================
+@Composable
+private fun BoxScope.DesignDawnSerenity(design: TvDesignSpec, scale: Float, ayahText: String) {
+    val sway = rememberSway(7000)
+    val glow = rememberPulse(4200)
+    TvBackdrop(design)
+    DriftingClouds(5, 38000, 0xFFF2C9A8)
+    Canvas(Modifier.fillMaxSize()) {
+        // شمس الفجر المنخفضة بأشعتها — تلمع بنبضٍ بطيء
+        drawDawnSun(
+            Offset(size.width * 0.72f, size.height * 0.24f),
+            size.width * 0.045f,
+            Color(0xFFFFE9B8).copy(alpha = 0.85f + glow * 0.15f),
+            Color(0xFFFFC97A),
+        )
+        // مسجدٌ ظلّيٌّ أسفل الخلفية
+        drawMasjidSilhouette(size.height * 0.62f, size.width * 0.58f, Color(0xFF5A3A55).copy(alpha = 0.55f), Color(design.gold).copy(alpha = 0.4f))
+        // نخيلٌ يتمايل
+        drawPalm(size.width * 0.07f, size.height * 0.64f, size.height * 0.24f, Color(0xFF4A3358), sway * 0.05f)
+        drawPalm(size.width * 0.94f, size.height * 0.66f, size.height * 0.20f, Color(0xFF4A3358), -sway * 0.05f)
+        // أرضيةٌ رخاميةٌ دافئةٌ تلمع
+        drawRect(Color(0xFFD9B48F), topLeft = Offset(0f, size.height * 0.80f), size = Size(size.width, size.height * 0.20f))
+        drawRect(
+            Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.Transparent)),
+            topLeft = Offset(0f, size.height * 0.80f), size = Size(size.width, size.height * 0.08f),
+        )
+    }
+    PetalDrift(12, Color(0xFFF0A8B8))
+    GoldSweep(design, 7800)
+    SparkleDust(10, Color(design.glow))
+    // الرقعة البيضاء الفاتحة
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .padding(horizontal = scaledDp(150f, scale), vertical = scaledDp(64f, scale))
+                .background(Color(design.stageColor), ParchmentStageShape)
+                .androidx_border_glow(design, scale, ParchmentStageShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            TvAyahStage(
+                design, scale, ayahText,
+                Modifier.fillMaxSize().padding(scaledDp(20f, scale)),
+            )
+        }
+    }
+}
+
+/** رقاقة القائمة العلوية — حدٌّ بلون التصميم ونصٌّ أبيض */
+@Composable
+private fun TvMenuChip(text: String, color: Color, accent: Color, onClick: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = Color.Transparent,
@@ -688,6 +598,7 @@ private fun TvMenuChip(
             text = text,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
+            fontFamily = CairoFontFamily,
             color = color,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
         )
