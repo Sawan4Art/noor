@@ -1395,9 +1395,6 @@ private fun PlayOptionsCard(
     }
 }
 
-    } // Dialog منتصف الشاشة
-}
-
 /** سطر خيار واحد في بطاقة التلاوة — أيقونة بلون الثيم وعنوان ووصفه */
 @Composable
 private fun PlayOptionRow(
