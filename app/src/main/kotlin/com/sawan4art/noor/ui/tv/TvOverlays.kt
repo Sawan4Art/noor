@@ -196,7 +196,7 @@ private fun PairMarquee(pairs: List<String>, scale: Float, visible: Boolean) {
             tween(durationMillis = duration, easing = LinearEasing),
         )
         delay(350)
-        idx = (idx + 1) % pairs.size
+        idx = (idx + 1) % pairs.count()
     }
 
     Box(
