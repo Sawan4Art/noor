@@ -106,12 +106,20 @@ fun rememberTvTicker(): TvTickerState {
                     com.sawan4art.noor.domain.prayer.PrayerTimeKey.MAGHRIB to "المغرب",
                     com.sawan4art.noor.domain.prayer.PrayerTimeKey.ISHA to "العشاء",
                 )
-                val k = com.sawan4art.noor.domain.prayer.PrayerTimeKey
                 // أزواج اللفات — الفجر أولها فلا يغيب أبداً
                 val pairs = listOf(
-                    listOf(k.FAJR, k.SUNRISE),
-                    listOf(k.DHUHR, k.ASR),
-                    listOf(k.MAGHRIB, k.ISHA),
+                    listOf(
+                        com.sawan4art.noor.domain.prayer.PrayerTimeKey.FAJR,
+                        com.sawan4art.noor.domain.prayer.PrayerTimeKey.SUNRISE,
+                    ),
+                    listOf(
+                        com.sawan4art.noor.domain.prayer.PrayerTimeKey.DHUHR,
+                        com.sawan4art.noor.domain.prayer.PrayerTimeKey.ASR,
+                    ),
+                    listOf(
+                        com.sawan4art.noor.domain.prayer.PrayerTimeKey.MAGHRIB,
+                        com.sawan4art.noor.domain.prayer.PrayerTimeKey.ISHA,
+                    ),
                 ).map { two ->
                     two.joinToString("  •  ") { key -> names[key] + " " + times[key].format(fmt) }
                 }
