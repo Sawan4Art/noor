@@ -1872,71 +1872,52 @@ private fun UpdatesSection(
         is UpdateUiState.Failed -> updateState.info
         else -> null
     }
-    if (apkInfo != null) {
-        val clipboard = LocalClipboardManager.current
-        var linkCopied by remember { mutableStateOf(false) }
-        TextButton(
+    // **v2.1.9 — زرا الموقع الدائمان** (بلاغ المالك): فتح الموقع
+    // ومشاركة رابطه — دائمان بقسم التحديثات وسهولة الوصول
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Button(
             onClick = {
-                clipboard.setText(AnnotatedString(apkInfo.apkUrl))
-                linkCopied = true
+                runCatching {
+                    context.startActivity(
+                        android.content.Intent(
+                            android.content.Intent.ACTION_VIEW,
+                            android.net.Uri.parse("https://sawan4art.github.io/noor/"),
+                        ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                }
             },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.weight(1f),
         ) {
-            Text(
-                text = if (linkCopied) "تم نسخ رابط التحميل — افتحه في أي متصفح" else "نسخ رابط التحميل (احتياط)",
-                style = MaterialTheme.typography.labelMedium,
-                color = scheme.secondary,
-            )
+            Icon(Icons.Filled.Language, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("فتح الموقع")
+        }
+        Button(
+            onClick = {
+                runCatching {
+                    context.startActivity(
+                        android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(
+                                android.content.Intent.EXTRA_TEXT,
+                                "تطبيق نور المسلم — المصحف والتلاوة:\nhttps://sawan4art.github.io/noor/",
+                            )
+                        },
+                    )
+                }
+            },
+            modifier = Modifier.weight(1f),
+        ) {
+            Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("مشاركة الرابط")
         }
     }
 }
 
-/** نص حالة التحديث بلغة مفهومة لكل حالة */
-/** اختيار شبكة التنزيل التلقائي — قرصٌ اختياري بلغة بطاقات التطبيق */
-
-        // **v2.1.9 — زرا الموقع الدائمان** (بلاغ المالك: «اضف زر فتح
-        // الموقع الخاص بالتطبيق داخل قسم التحديثات بشكل دائم لسهوله
-        // الوصول له واضف له زر مشاركه يسمح بمشاركه رابط الموقع»)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(
-                onClick = {
-                    runCatching {
-                        context.startActivity(
-                            android.content.Intent(
-                                android.content.Intent.ACTION_VIEW,
-                                android.net.Uri.parse("https://sawan4art.github.io/noor/"),
-                            ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
-                        )
-                    }
-                },
-                modifier = Modifier.weight(1f),
-            ) {
-                Icon(Icons.Filled.Language, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("فتح الموقع")
-            }
-            Button(
-                onClick = {
-                    runCatching {
-                        context.startActivity(
-                            android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(
-                                    android.content.Intent.EXTRA_TEXT,
-                                    "تطبيق نور المسلم — المصحف والتلاوة:
-https://sawan4art.github.io/noor/",
-                                )
-                            },
-                        )
-                    }
-                },
-                modifier = Modifier.weight(1f),
-            ) {
-                Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("مشاركة الرابط")
-            }
-        }
 @Composable
 private fun NetworkOption(
     label: String,
