@@ -201,7 +201,11 @@ object PrayerMath {
             if (t.isAfter(now)) {
                 nextKey = key
                 target = t
-                previous = if (i > 0) times[order[i - 1]] else times[PrayerTimeKey.ISHA]
+                // **v2.1.10 — الصلاة السابقة للفجر هي عشاء اليوم السابق**
+                // (بلاغ المالك): كان يُلتقط عشاء اليوم نفسه الذي لم يأتِ
+                // بعدُ قبيل الفجر فتنقلب النافذة سالبةً وتتشوه نسبةُ التقدم
+                previous = if (i > 0) times[order[i - 1]]
+                else times[PrayerTimeKey.ISHA].minusDays(1)
                 found = true
                 break
             }

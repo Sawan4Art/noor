@@ -15,6 +15,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.draw.drawIntoCanvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -1050,39 +1051,46 @@ private fun DrawScope.drawMushafPage(
     /** لون إبراز التلاوة الجارية — أعمق من التحديد لنفس لون الثيم */
     playingColor: Color = Color.Transparent,
 ) {
-    drawImage(
-        image = bitmap,
-        // **v2.1.9**: الرسم من أعلى الإطار الأخضر المزخرف — الهامش
-        // الورقي فوقه مقصوصٌ كلياً (70 مرجعياً قياساً بكسلياً حياً)
-        srcOffset = IntOffset(t.srcX0.roundToInt(), t.srcY0.roundToInt()),
-        // الارتفاع يقصّ عند حد الإطار السفلي — الشريط الأصفر المطبوع
-        // خارج الرسم كلياً (v1.83) والرقم رقاقةٌ بلون الثيم
-        srcSize = IntSize(
-            (t.srcX1 - t.srcX0).roundToInt(),
-            (t.srcY1 - t.srcY0).roundToInt(),
-        ),
-        dstOffset = IntOffset(t.dstLeft.roundToInt(), t.dstTop.roundToInt()),
-        dstSize = IntSize(t.dstWidth.roundToInt(), t.dstHeight.roundToInt()),
-        filterQuality = FilterQuality.High,
-    )
-
-    // **v2.1.9 — خلفية مريحة للعين**: طبقة عاجيةٌ رماديةٌ بتدرجٍ طفيف
-    // فوق ورق الصفحة بدل البيضاء النقية (بلاغ المالك)
-    drawRect(
-        brush = Brush.verticalGradient(
-            listOf(
-                Color(0xFFE9E7DE).copy(alpha = 0.5f),
-                Color(0xFFF4F2EA).copy(alpha = 0.32f),
-                Color(0xFFE7E4D8).copy(alpha = 0.48f),
+    // **v2.1.10 — صباغةُ الورق عاجياً بالتحويل اللوني**: مصفوفةٌ تحوّل
+    // الأبيضَ/الورقَ إلى عاجٍ مريحٍ (البُسُد الأسود يظل أسودَ النص)
+    // ر×0.955+5 ، ض×0.94+8 ، ب×0.88+16 — على الصورة نفسها لا طبقةٌ فوقها
+    val paperTint = android.graphics.Paint().apply {
+        colorFilter = android.graphics.ColorMatrixColorFilter(
+            android.graphics.ColorMatrix(
+                floatArrayOf(
+                    0.955f, 0f, 0f, 0f, 5f,
+                    0f, 0.94f, 0f, 0f, 8f,
+                    0f, 0f, 0.88f, 0f, 16f,
+                    0f, 0f, 0f, 1f, 0f,
+                ),
             ),
-            startY = t.dstTop,
-            endY = t.dstTop + t.dstHeight,
-        ),
-        topLeft = Offset(t.dstLeft, t.dstTop),
-        size = Size(t.dstWidth, t.dstHeight),
-    )
+        )
+        isFilterBitmap = true
+    }
+    drawIntoCanvas { canvas ->
+        canvas.nativeCanvas.drawBitmap(
+            bitmap.asAndroidBitmap(),
+            android.graphics.Rect(
+                t.srcX0.roundToInt(),
+                t.srcY0.roundToInt(),
+                t.srcX1.roundToInt(),
+                (t.srcY0 + (t.srcY1 - t.srcY0)).roundToInt(),
+            ),
+            android.graphics.Rect(
+                t.dstLeft.roundToInt(),
+                t.dstTop.roundToInt(),
+                (t.dstLeft + t.dstWidth).roundToInt(),
+                (t.dstTop + t.dstHeight).roundToInt(),
+            ),
+            paperTint,
+        )
+    }
 
-    val segs = segments ?: return
+    // **v2.1.10 — لون الورق نفسه تُغيَّر لا طبقةٌ فوقه** (توجيه المالك:
+    // «انا كان قصدي بتغيير لون خلفيه اوراق المصحف بتغيير اللون الابيض
+    // الذي وراء النصوص مش اضافه طبقه تعتيم فوق الصفحات») — التحويل
+    // اللوني أدناه يعيد صباغة الورق عاجياً ويحفظ النصَّ كالأسود.
+        val segs = segments ?: return
 
     // تنظيف زوايا الإشارات العلوية خارج الإطار — الصفحات المقصوصة فقط،
     // بلون ورق الطبعة نفسه فلا يُعرف الفرق بين المطلوي والمطبوع

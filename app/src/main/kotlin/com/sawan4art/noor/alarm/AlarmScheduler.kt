@@ -94,7 +94,12 @@ object AlarmScheduler {
         // ومعها التنبيهات قبل/بعد أذان كل صلاة (alpha61) — منبهاتٌ دقيقة
         // كالأذان نفسه ولو الجهاز نائم.
         // أحداث الأذان الصوتية فقط عند تفعيله (بلاغ المالك v2.1.7)
-        val events = if (adhanOn) buildList {
+        // **v2.1.10 — إصلاح الجذر** (بلاغ المالك: الكتم الصامت لا يعمل
+        // مع إيقاف الأذان): كان البناء كله داخل `if (adhanOn)` فرعًا
+        // خارجياً فلا يُنفَّذ فرعُ الكتم الداخلي أبداً — الآن البناء
+        // موحَّدٌ وشرط الأذان داخليٌّ فقط: الكتم يُجدول حتى مع إيقاف
+        // الأذان، والأذان الصوتي وفواصله وتنبيهاته لا تُبنى إلا بتشغيله
+        val events = buildList {
             for (dayOffset in 0..2L) {
                 val date: LocalDate = now.toLocalDate().plusDays(dayOffset)
                 val times = PrayerMath.compute(
@@ -119,7 +124,7 @@ object AlarmScheduler {
                                 name = PrayerMath.displayName(key, date),
                             ),
                         )
-                    } else {
+                    } else if (adhanOn) {
                         addAll(
                             AdhanPlan.eventsForPrayer(
                                 key = key,
@@ -144,9 +149,7 @@ object AlarmScheduler {
                     }
                 }
             }
-        }.sortedBy { it.at.toInstant().toEpochMilli() } else {
-            emptyList()
-        }
+        }.sortedBy { it.at.toInstant().toEpochMilli() }
 
         var slot = 0
         for (event in events) {
@@ -215,7 +218,17 @@ object AlarmScheduler {
      * التالية. رقم الطلب 2800 خارج نطاق الأحداث (3000+) ونطاق التجديد
      * اليومي (2900) كي لا يُلغى مع أيٍّ منهما.
      */
-    private const val QUICK_REFRESH_REQUEST_CODE = 2800
+    internal const val QUICK_REFRESH_REQUEST_CODE = 2800
+
+    /**
+     * **v2.1.10 — هويةٌ مستقلةٌ لكل موعد** (بلاغ المالك): كان الرقم
+     * 2800 ثابتاً داخل حلقة جدولة عدة مواعيد فتتشارك كل المنبهات
+     * هويةَ PendingIntent الواحدة ويستبدل بعضُها بعضاً فلا يبقى إلا
+     * آخرها — الآن كل موعدٍ رقمَه (2800 + ترتيبه) وهويةٌ مستقلةٌ
+     * ثابتةٌ بين عمليات الجدولة، والإلغاء الشامل يمسحها كلها
+     * بالنطاق [2800, 2800+QUICK_REFRESH_SLOTS).
+     */
+    internal const val QUICK_REFRESH_SLOTS = 16
 
     private fun scheduleQuickRefresh(
         context: Context,
@@ -223,31 +236,33 @@ object AlarmScheduler {
         events: List<com.sawan4art.noor.domain.adhan.AdhanEvent>,
     ) {
         runCatching {
-            // لحظة كل أذان (بلا إقامة ولا كتم) — ومنبهٌ واحدٌ يكفي بعدها:
-            // المستقبِل يعيد الحساب من الإعدادات فيجد الصلاة التالية
+            // لحظة كل أذان (بلا إقامة ولا كتم) — وكل لحظةٍ منبهٌ بهويتها
+            // الخاصة فلا موعدٌ يُفقد باستبدالٍ موعدٍ آخر
             val adhanTimes = events
                 .filter { it.kind == AdhanEventKind.ADHAN }
                 .map { it.at.toInstant().toEpochMilli() }
                 .distinct()
                 .sorted()
-            for (at in adhanTimes) {
+            for ((i, at) in adhanTimes.withIndex()) {
+                if (i >= QUICK_REFRESH_SLOTS) break
                 val pi = PendingIntent.getBroadcast(
                     context,
-                    QUICK_REFRESH_REQUEST_CODE,
+                    QUICK_REFRESH_REQUEST_CODE + i,
                     Intent(context, AdhanAlarmReceiver::class.java).setAction(
                         "com.sawan4art.noor.QUICK_REFRESH",
                     ).putExtra(AdhanAlarmReceiver.EXTRA_KIND, "QUICK_REFRESH"),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 )
-                // منبه واحد قابلة للإلغاء بالنفس الرقم يُستبدل بآخر — فالجدولة
-                // تسلسلية والبث عند كل لحظة أذان يفعلها للصلاة التالية مباشرة
                 setExactSafely(am, at, pi)
             }
         }
     }
 
     /** منبه «حان وقت الصلاة» قبل الأذان بثانية — خارج كل النطاقات */
-    private const val COMING_REQUEST_CODE = 2700
+    internal const val COMING_REQUEST_CODE = 2700
+
+    /** عدد خانات إشعار «حان وقت الصلاة» — هويةٌ لكل موعد (v2.1.10) */
+    internal const val COMING_SLOTS = 16
 
     /** منبه تذكير الصلاة على النبي — خارج كل النطاقات كذلك */
     const val PROPHET_REMINDER_REQUEST_CODE = 2600
@@ -269,14 +284,19 @@ object AlarmScheduler {
                 .distinct()
                 .sorted()
             val now = System.currentTimeMillis()
-            for (adhanAt in adhanTimes) {
+            // **v2.1.10 — هويةٌ مستقلةٌ لكل إشعارٍ حان** (بلاغ المالك):
+            // كان 2700 ثابتاً فتتشارك كل الإشعارات الهويةَ نفسها وتُستبدل
+            // بعضُها بعضاً — الآن كل موعدٍ (2700 + ترتيبه) مستقرٌّ
+            // بين الجدولات ويُلغى شاملاً بنطاق [2700, 2700+COMING_SLOTS)
+            for ((i, adhanAt) in adhanTimes.withIndex()) {
+                if (i >= COMING_SLOTS) break
                 // قبل الأذان بثانيةٍ واحدةٍ بالضبط — والماضي يُتخطى
                 val at = adhanAt - 1_000L
                 if (at <= now) continue
                 val first = events.first { it.kind == AdhanEventKind.ADHAN && it.at.toInstant().toEpochMilli() == adhanAt }
                 val pi = PendingIntent.getBroadcast(
                     context,
-                    COMING_REQUEST_CODE,
+                    COMING_REQUEST_CODE + i,
                     Intent(context, AdhanAlarmReceiver::class.java)
                         .setAction("com.sawan4art.noor.COMING")
                         .putExtra(AdhanAlarmReceiver.EXTRA_KIND, "COMING")
@@ -348,16 +368,32 @@ object AlarmScheduler {
         am.cancel(buildRefreshPendingIntent(context))
         // منبهات تجديد عدّاد الإشعار (v1.80) والحان (v1.86) وتذكير النبي
         // (v1.86) — تلغى مع البقية
-        runCatching {
-            am.cancel(
-                PendingIntent.getBroadcast(
-                    context,
-                    COMING_REQUEST_CODE,
-                    Intent(context, AdhanAlarmReceiver::class.java)
-                        .setAction("com.sawan4art.noor.COMING"),
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                ),
-            )
+        // **v2.1.10** — إلغاء شاملٌ لنطاقات الهويات المستقلة
+        for (code in COMING_REQUEST_CODE until COMING_REQUEST_CODE + COMING_SLOTS) {
+            runCatching {
+                am.cancel(
+                    PendingIntent.getBroadcast(
+                        context,
+                        code,
+                        Intent(context, AdhanAlarmReceiver::class.java)
+                            .setAction("com.sawan4art.noor.COMING"),
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                    ),
+                )
+            }
+        }
+        for (code in QUICK_REFRESH_REQUEST_CODE until QUICK_REFRESH_REQUEST_CODE + QUICK_REFRESH_SLOTS) {
+            runCatching {
+                am.cancel(
+                    PendingIntent.getBroadcast(
+                        context,
+                        code,
+                        Intent(context, AdhanAlarmReceiver::class.java)
+                            .setAction("com.sawan4art.noor.QUICK_REFRESH"),
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                    ),
+                )
+            }
         }
         runCatching { am.cancel(prophetPendingIntent(context)) }
         runCatching {

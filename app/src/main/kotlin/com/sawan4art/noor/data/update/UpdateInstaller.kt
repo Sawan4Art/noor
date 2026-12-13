@@ -73,6 +73,42 @@ object UpdateInstaller {
     fun canInstall(context: Context): Boolean =
         Build.VERSION.SDK_INT < 26 || context.packageManager.canRequestPackageInstalls()
 
+    /**
+     * **v2.1.10 — بصمة SHA-256 لملفٍ على القرص** — حسابٌ نقٌيٌّ قابلٌ
+     * للاختبار، تُبنى عليه حكمةُ الرفض بكل مسارات التنزيل.
+     */
+    internal fun sha256Of(file: File): String? {
+        if (!file.exists() || file.length() <= 0L) return null
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        FileInputStream(file).use { input ->
+            val buffer = ByteArray(1 shl 16)
+            while (true) {
+                val read = input.read(buffer)
+                if (read <= 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    /**
+     * **v2.1.10 — حِكْمُ الرفض النقي** (بلاغ المالك): لا تثبيتَ بلا
+     * بصمةٍ موثوقةٍ من مصدر التحديث، ولا يُمرَّر ملفٌ خالفها —
+     * والتحققُ من الحجم ليس بديلاً عن التحقق من السلامة.
+     */
+    internal sealed interface ShaResult {
+        data object Ok : ShaResult
+        data object MissingDigest : ShaResult
+        data object Mismatch : ShaResult
+        data object Unreadable : ShaResult
+    }
+
+    internal fun verifyApkSha(file: File, expectedSha256: String): ShaResult {
+        if (expectedSha256.isBlank()) return ShaResult.MissingDigest
+        val actual = sha256Of(file) ?: return ShaResult.Unreadable
+        return if (actual.equals(expectedSha256, ignoreCase = true)) ShaResult.Ok else ShaResult.Mismatch
+    }
+
     /** فتح صفحة «السماح من هذا المصدر» — خطوة واحدة تُمنح مرة واحدة فقط */
     fun openInstallPermissionSettings(context: Context) {
         if (Build.VERSION.SDK_INT < 26) return
@@ -139,6 +175,27 @@ object UpdateInstaller {
                 return DownloadState.Failed(
                     "اكتمل التنزيل بناقص (${part.length()} من $total) — أعد المحاولة سيكمل الباقي",
                 )
+            }
+            // **v2.1.10 — بصمة SHA-256 إجبارية قبل أي تثبيت** (بلاغ المالك):
+            // التنزيل الكامل والمستأنف كلاهما يمر هنا — غيابُ البصمة
+            // من بيان التحديث أو خلافُها يرفض الملفَ ويحذفه فوراً؛ فالتحقق
+            // من الحجم وحده ليس بديلاً عن التحقق من السلامة
+            when (val sha = verifyApkSha(part, info.sha256)) {
+                ShaResult.Ok -> Unit
+                ShaResult.MissingDigest ->
+                    return DownloadState.Failed(
+                        "بيان التحديث بلا بصمة SHA-256 — التنزيل مرفوضٌ احتياطاً. حدّث قائمة المصادر أو أعد المحاولة لاحقاً",
+                    )
+                ShaResult.Mismatch -> {
+                    part.delete()
+                    return DownloadState.Failed(
+                        "بصمة SHA-256 لا تطابق بيان التحديث — الملف تالفٌ أو مُعبَّثٌ به وحُذف. أعد التنزيل من جديد",
+                    )
+                }
+                ShaResult.Unreadable -> {
+                    part.delete()
+                    return DownloadState.Failed("تعذّر قراءة ملف التنزيل للتحقق منه — أعد المحاولة من جديد")
+                }
             }
             if (!part.renameTo(final)) {
                 part.delete()
@@ -234,7 +291,10 @@ object UpdateInstaller {
         for (index in info.parts.indices) File(dir, "$PART_FILE.src$index").delete()
 
         // بصمةُ السلامة قبل فتح المثبّت — أصلٌ تالفٌ لا يُعرض على المثبّت أبداً
-        if (info.sha256.isNotBlank()) {
+        // **v2.1.10 — البصمة إلزامية** — بلا بصمةٍ لا لمَّ: السقوط للأصل
+        // الذي يفحص بالبصمة الإجبارية نفسه
+        if (info.sha256.isBlank()) return null
+        if (true) {
             val actual = digest.digest().joinToString("") { "%02x".format(it) }
             if (!actual.equals(info.sha256, ignoreCase = true)) {
                 // كل الأجزاء تُمسح — فجزءٌ تالفٌ بالحجم الصحيح لا يعاد

@@ -703,9 +703,18 @@ object QuranAudioLibrary {
      */
     suspend fun fetchSingleAyah(context: Context, reciterId: String, sura: Int, ayah: Int): Boolean =
         withContext(Dispatchers.IO) {
+            val reciter = QuranReciters.byId(reciterId)
             val target = ayahFile(context, reciterId, sura, ayah)
             if (target.isFile && target.length() > 0L) return@withContext true
-            fetchAyahFile(context, QuranReciters.byId(reciterId), sura, ayah, target)
+            // **v2.1.10 — السورة كاملةً مرةً واحدة** (توجيه المالك: «انا
+            // عايز الاصوات تحمل السوره كامله مره واحده و ليس على ايات
+            // و بعد كده يشتغل الاصوات على ايات»): أول آيةٍ غائبةٍ من
+            // سورةٍ تنزّل ضغطتها الكاملة وتُفكّ إلى ملفات الآيات فتخدم
+            // بقيةَ سورةٍ من القرص دون أي شبكة، وتفشلُ الضغطةُ يسقط
+            // للطريق الآيّة-بآيّة كخطةٍ بديلةٍ لم يُحذف.
+            val byZip = runCatching { downloadSurahZip(context, reciter, sura) }.getOrDefault(false)
+            if (byZip && target.isFile && target.length() > 0L) return@withContext true
+            fetchAyahFile(context, reciter, sura, ayah, target)
         }
 
     /** تنزيل رابطٍ إلى الملف الهدف — false لأي عطلٍ أو ردٍّ غير سليم */
