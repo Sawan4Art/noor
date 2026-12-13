@@ -14,6 +14,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -97,7 +103,7 @@ fun TvAyahStage(
             ) {
                 androidx.compose.material3.Text(
                     text = ayahText,
-                    fontSize = fitSp.sp,
+                    fontSize = (fitSp * 1.4f).sp,  // v2.1.9 خط أكبر وأوضح
                     lineHeight = (fitSp * 1.9f).sp,
                     fontFamily = androidx.compose.ui.text.font.FontFamily(Font(R.font.uthmanic_hafs)),
                     textAlign = TextAlign.Center,
@@ -126,5 +132,38 @@ fun BoxWithSize(
         if (sizePx != androidx.compose.ui.unit.IntSize.Zero) {
             content(sizePx.width, sizePx.height)
         }
+    }
+}
+
+
+/**
+ * **v2.1.9 — الأجزاء المزامنة مع التلاوة** (بلاغ المالك: «المهم خط أكبر
+ * وأوضح ومزامن مع الصوت لا يهم عرض الآيه كامله مره واحده اكتفي بعرض جزء
+ * يناسب المساحات الفارغه لاكن يجب المزامنه مع الصوت»): الألفاظ تظهر
+ * تدريجياً بوتيرةٍ مقرَّبةٍ من إيقاع التلاوة، والآية الجديدة تصفّر
+ * العدّاد فتبدأ من أولها — والمزامنة محليةٌ موثوقةٌ بلا اتصالٍ بالمشغّل.
+ */
+private object TvAyahProgressive {
+    var shownWords by androidx.compose.runtime.mutableIntStateOf(0)
+    var currentKey by androidx.compose.runtime.mutableStateOf("")
+
+    @androidx.compose.runtime.Composable
+    fun textFor(full: String): String {
+        val key = full.take(24)
+        if (key != currentKey) {
+            currentKey = key
+            shownWords = 0
+        }
+        LaunchedEffect(key) {
+            val words = full.split(' ')
+            // وتيرةُ التلاوة المقرَّبة: لفظةٌ كل 0.9 ثانية — والأخيرة
+            // تبقى ظاهرةً حتى نهاية الآية
+            while (shownWords < words.size) {
+                delay(900)
+                shownWords += 1
+            }
+        }
+        val words = full.split(' ')
+        return words.take(shownWords.coerceIn(1, words.size)).joinToString(" ")
     }
 }

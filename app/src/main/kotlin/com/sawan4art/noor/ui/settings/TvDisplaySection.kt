@@ -259,7 +259,7 @@ fun TvDisplaySection() {
             modifier = Modifier.fillMaxWidth(),
         ) {
             Text(
-                text = "فتح عرض التلفاز ▶",
+                text = "فتح عرض التلفاز",
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onPrimary,

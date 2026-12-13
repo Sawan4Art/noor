@@ -80,6 +80,8 @@ fun TvBroadcastScreen(
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
+    // **v2.1.9 — حالة زر البث** بعرض التلفاز
+    var castOn by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val tvScope = rememberCoroutineScope()
     BackHandler(onBack = onClose)
 
@@ -134,12 +136,13 @@ fun TvBroadcastScreen(
                 // شعار القناة: دائرة الشعار والاسم تحته — أقصى حافةٍ علياٍ يمينٍ بلا إطار
                 TvScaledStage { scale ->
                     Box(Modifier.fillMaxSize()) {
+                        // **v2.1.9 — الشعار والاسم على اليمين** (بلاغ المالك)
                         Box(
                             Modifier
-                                .align(Alignment.TopEnd)
+                                .align(Alignment.TopStart)
                                 .padding(
                                     top = scaledDp(10f, scale),
-                                    end = scaledDp(14f, scale),
+                                    start = scaledDp(14f, scale),
                                 ),
                         ) {
                             TvChannelBadge(
@@ -148,6 +151,38 @@ fun TvBroadcastScreen(
                                 channelName = prefs.channelName,
                                 channelLogoUri = prefs.channelLogoUri,
                             )
+                        }
+                        // **v2.1.9 — زر بث الشاشة** بالزاوية الأخرى
+                        Surface(
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+                            color = Color.Black.copy(alpha = 0.45f),
+                            onClick = {
+                                castOn = !castOn
+                                if (castOn) TvCastService.start(context) else TvCastService.stop(context)
+                            },
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(
+                                    top = scaledDp(10f, scale),
+                                    end = scaledDp(14f, scale),
+                                ),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = scaledDp(10f, scale), vertical = scaledDp(6f, scale)),
+                            ) {
+                                TvBroadcastScreenPlayGlyph(
+                                    tint = Color(design.gold),
+                                    modifier = Modifier.size(scaledDp(13f, scale)),
+                                )
+                                Text(
+                                    text = if (castOn) "إيقاف البث" else "بث الشاشة",
+                                    fontSize = scaledSp(10f, scale),
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = CairoFontFamily,
+                                    color = Color(design.gold),
+                                )
+                            }
                         }
                     }
                 }
@@ -187,7 +222,7 @@ fun TvBroadcastScreen(
                     TvMenuChip("إغلاق ✕", Color(design.gold)) { onClose() }
                     if (hasRealPlayer) {
                         TvMenuChip(
-                            if (livePlaying) "إيقاف التلاوة ⏸" else "تشغيل التلاوة ▶",
+                            if (livePlaying) "إيقاف التلاوة" else "تشغيل التلاوة",
                             Color(design.gold),
                         ) { onPlayPause() }
                     }
@@ -276,7 +311,7 @@ private fun BoxScope.CenteredStage(
                 ayahText = ayahText,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(scaledDp(26f, scale)),
+                    .padding(scaledDp(22f, scale)),
             )
         }
     }
@@ -305,7 +340,7 @@ private fun BoxScope.DesignParchment(design: TvDesignSpec, scale: Float, ayahTex
     )
     SparkleDust(12, Color(design.glow))
     GoldSweep(design, 7600)
-    CenteredStage(design, scale, 0.62f, 0.64f, ParchmentStageShape, ayahText)
+    CenteredStage(design, scale, 0.618f, 0.64f, ParchmentStageShape, ayahText)
 }
 
 // ==================================================================
@@ -337,7 +372,7 @@ private fun BoxScope.DesignMoonlitLanterns(design: TvDesignSpec, scale: Float, a
     TvLantern(design, Modifier.align(Alignment.CenterStart).padding(start = scaledDp(22f, scale)).size(scaledDp(88f, scale), scaledDp(165f, scale)), glow = glow)
     TvLantern(design, Modifier.align(Alignment.CenterEnd).padding(end = scaledDp(22f, scale)).size(scaledDp(88f, scale), scaledDp(165f, scale)), glow = 1f - glow)
     GoldSweep(design, 6800)
-    CenteredStage(design, scale, 0.68f, 0.60f, ScallopedStageShape, ayahText)
+    CenteredStage(design, scale, 0.618f, 0.62f, ScallopedStageShape, ayahText)
     TvRoses(design, Modifier.align(Alignment.BottomStart).size(scaledDp(115f, scale), scaledDp(85f, scale)), sway)
     TvRoses(design, Modifier.align(Alignment.BottomEnd).size(scaledDp(115f, scale), scaledDp(85f, scale)), -sway)
 }
@@ -371,7 +406,7 @@ private fun BoxScope.DesignRoyalCrimson(design: TvDesignSpec, scale: Float, ayah
     TvRoses(design, Modifier.align(Alignment.BottomEnd).size(scaledDp(130f, scale), scaledDp(100f, scale)), -sway)
     SparkleDust(12, Color(design.glow))
     GoldSweep(design, 7000)
-    CenteredStage(design, scale, 0.70f, 0.60f, ScallopedStageShape, ayahText)
+    CenteredStage(design, scale, 0.618f, 0.62f, ScallopedStageShape, ayahText)
 }
 
 // ==================================================================
@@ -396,7 +431,7 @@ private fun BoxScope.DesignEmeraldMihrab(design: TvDesignSpec, scale: Float, aya
     TvLantern(design, Modifier.align(Alignment.CenterEnd).padding(end = scaledDp(20f, scale)).size(scaledDp(105f, scale), scaledDp(250f, scale)), glow = 1f - glow)
     EmberFall(design)
     GoldSweep(design, 7200)
-    CenteredStage(design, scale, 0.72f, 0.58f, MihrabStageShape, ayahText)
+    CenteredStage(design, scale, 0.618f, 0.60f, MihrabStageShape, ayahText)
 }
 
 // ==================================================================
@@ -420,7 +455,7 @@ private fun BoxScope.DesignIndigoVerse(design: TvDesignSpec, scale: Float, ayahT
     }
     SparkleDust(14, Color(design.glow))
     GoldSweep(design, 6200)
-    CenteredStage(design, scale, 0.74f, 0.40f, BandStageShapeSafe, ayahText)
+    CenteredStage(design, scale, 0.618f, 0.42f, BandStageShapeSafe, ayahText)
 }
 
 private val BandStageShapeSafe = RoundedCornerShape(28)
@@ -453,7 +488,7 @@ private fun BoxScope.DesignDawnSerenity(design: TvDesignSpec, scale: Float, ayah
     PetalDrift(12, Color(0xFFF0A8B8))
     GoldSweep(design, 7800)
     SparkleDust(10, Color(design.glow))
-    CenteredStage(design, scale, 0.64f, 0.62f, ParchmentStageShape, ayahText)
+    CenteredStage(design, scale, 0.618f, 0.64f, ParchmentStageShape, ayahText)
 }
 
 /** رقاقة القائمة المصغرة — نصٌّ ذهبيٌّ بحدٍّ خافتٍ ولمسةً واحدة */
@@ -473,5 +508,26 @@ private fun TvMenuChip(text: String, accent: Color, onClick: () -> Unit) {
             color = Color.White.copy(alpha = 0.92f),
             modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
         )
+    }
+}
+
+
+/**
+ * **v2.1.9 — مثلث التشغيل الهندسي** — يليق بالتطبيق بدل الإيموجي ▶️
+ * والرموز النصية (بلاغ المالك: «ازل ايموجي ▶️ من كل الخانات واستبدله
+ * بتصميم هندسي يليق بالتطبيق»).
+ */
+@Composable
+fun TvBroadcastScreenPlayGlyph(tint: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
+    androidx.compose.foundation.Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val path = androidx.compose.ui.graphics.Path().apply {
+            moveTo(w * 0.18f, h * 0.10f)
+            lineTo(w * 0.92f, h * 0.5f)
+            lineTo(w * 0.18f, h * 0.90f)
+            close()
+        }
+        drawPath(path, color = tint)
     }
 }

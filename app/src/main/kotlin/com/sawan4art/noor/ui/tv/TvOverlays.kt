@@ -159,10 +159,12 @@ fun TvTickerBar(
             .background(Color(design.skyBottom).copy(alpha = 0.88f)),
     ) {
         androidx.compose.animation.AnimatedVisibility(visible = showCountdown && ticker.countdown != null) {
+            // **v2.1.9 — الإطار ثابت لا يتحرك مع العدّاد**: عرضٌ مقفول
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .fillMaxHeight()
+                    .width(scaledDp(150f, scale))
                     .background(Color(design.gold).copy(alpha = 0.14f)),
             ) {
                 Text(
@@ -171,7 +173,8 @@ fun TvTickerBar(
                     fontWeight = FontWeight.Bold,
                     fontFamily = CairoFontFamily,
                     color = Color(design.gold),
-                    modifier = Modifier.padding(horizontal = scaledDp(12f, scale)),
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = scaledDp(8f, scale)),
                 )
             }
         }
@@ -186,7 +189,49 @@ fun TvTickerBar(
     }
 }
 
-/** لفات الأزواج — نصٌّ واحدٌ يدخل من اليمين ويخرج يساراً ثم الزوج التالي */
+/** لفات الأزواج — **v2.1.9**: كل زوجٍ يظهر **كاملاً** في الشريط ثم
+ * ينزلق يميناً ويحل مكانه التالي (AnimatedContent) — لا تمريرٌ يظهر جزئياً
+ * ثم يختفي، والمواقيت مرئيةٌ كاملةً دائماً (بلاغ المالك) */
+@Composable
+private fun PairMarquee(design: TvDesignSpec, pairs: List<String>, scale: Float, visible: Boolean) {
+    if (!visible || pairs.isEmpty()) return
+    var idx by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(pairs) { idx = 0 }
+    LaunchedEffect(idx, pairs.size) {
+        kotlinx.coroutines.delay(4200)
+        idx = (idx + 1) % pairs.size
+    }
+
+    androidx.compose.animation.AnimatedContent(
+        targetState = idx,
+        transitionSpec = {
+            (androidx.compose.animation.slideInHorizontally(
+                animationSpec = tween(durationMillis = 700, easing = LinearOutSlowInEasing),
+            ) { full -> full } + androidx.compose.animation.fadeIn(tween(400)))
+                .togetherWith(
+                    androidx.compose.animation.slideOutHorizontally(
+                        animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing),
+                    ) { full -> -full } + androidx.compose.animation.fadeOut(tween(300)),
+                )
+        },
+        label = "tvTickerPairs",
+        modifier = Modifier.fillMaxWidth(),
+    ) { i ->
+        Text(
+            text = pairs[i],
+            fontSize = scaledSp(11f, scale),
+            fontWeight = FontWeight.Bold,
+            fontFamily = CairoFontFamily,
+            color = Color(design.gold),
+            maxLines = 1,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = scaledDp(10f, scale)),
+        )
+    }
+}
+
 @Composable
 private fun PairMarquee(design: TvDesignSpec, pairs: List<String>, scale: Float, visible: Boolean) {
     if (!visible || pairs.isEmpty()) return
@@ -265,7 +310,7 @@ fun TvChannelBadge(
                 contentDescription = "شعار القناة",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(scaledDp(40f, scale))
+                    .size(scaledDp(120f, scale))
                     .clip(CircleShape),
             )
         } else {
@@ -276,14 +321,14 @@ fun TvChannelBadge(
                 contentDescription = "الشعار الافتراضي",
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(scaledDp(40f, scale))
+                    .size(scaledDp(120f, scale))
                     .clip(CircleShape),
             )
         }
         Spacer(Modifier.height(scaledDp(4f, scale)))
         Text(
             text = channelName.ifBlank { "يوسف صوان" },
-            fontSize = scaledSp(12f, scale),
+            fontSize = scaledSp(36f, scale),
             fontWeight = FontWeight.Bold,
             fontFamily = CairoFontFamily,
             style = TextStyle(

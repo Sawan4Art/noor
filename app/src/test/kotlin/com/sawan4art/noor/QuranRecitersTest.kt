@@ -17,9 +17,9 @@ import org.junit.Test
 class QuranRecitersTest {
 
     @Test
-    fun `القائمة تسعة شيوخ — بعد عودة ناصر القطامي`() {
-        assertEquals(9, QuranReciters.COUNT)
-        assertEquals(9, QuranReciters.ALL.size)
+    fun `القائمة ثمانية شيوخ — بعد إزالة القطامي نهائيا`() {
+        assertEquals(8, QuranReciters.COUNT)
+        assertEquals(8, QuranReciters.ALL.size)
         // المحذوفون لا يظهرون أبداً بالمعرّف ولا بالاسم — والأربعة
         // الجدد (v1.104) مع سابقيهم
         val removed = listOf(
@@ -43,13 +43,13 @@ class QuranRecitersTest {
         assertEquals(
             listOf(
                 "abdelbaset", "minshawi", "minshawi_mujawwad", "husary",
-                "husary_mujawwad", "sudais", "muaiqly", "alafasy", "qatami",
+                "husary_mujawwad", "sudais", "muaiqly", "alafasy",
             ),
             QuranReciters.ALL.map { it.id },
         )
         for (name in listOf(
             "عبد الباسط", "المنشاوي", "الحصري", "السديس",
-            "المعيقلي", "العفاسي", "المنشاوي المجود", "الحصري المجود", "ناصر القطامي",
+            "المعيقلي", "العفاسي", "المنشاوي المجود", "الحصري المجود",
         )) {
             assertTrue(QuranReciters.ALL.any { it.name.contains(name) })
         }
@@ -74,8 +74,8 @@ class QuranRecitersTest {
 
     @Test
     fun `المعرّفات والمجلدات فريدة`() {
-        assertEquals(9, QuranReciters.ALL.map { it.id }.toSet().size)
-        assertEquals(9, QuranReciters.ALL.map { it.folder }.toSet().size)
+        assertEquals(8, QuranReciters.ALL.map { it.id }.toSet().size)
+        assertEquals(8, QuranReciters.ALL.map { it.folder }.toSet().size)
         assertTrue(QuranReciters.ALL.all { it.id.isNotBlank() && it.folder.isNotBlank() })
         assertTrue(QuranReciters.ALL.all { !it.folder.contains(' ') || it.folder.contains("_") })
     }
@@ -290,17 +290,11 @@ class QuranAudioRouteTest {
     }
 
     @Test
-    fun `القطامي وحده بفرع استضافة ayah-qatami — والبقية بلا فرع`() {
-        // v1.104 حذف الأربعة ثم **v2.1.8 عاد ناصر القطامي** بفرعه
-        // المستضاف ayah-qatami — والبقية بلا فرع استضافة
+    fun `بلا فروع استضافة نهائيا — كل الطرق الأولى CDN`() {
+        // **v2.1.9**: تبعيات الأصوات المحذوفة أزيلت نهائياً بأمر المالك
         for (reciter in QuranReciters.ALL) {
-            if (reciter.id == "qatami") {
-                assertEquals("ayah-qatami", QuranReciters.hostAyahBranch(reciter))
-                assertTrue(QuranReciters.hostedAyahUrl(reciter, 2, 255) != null)
-            } else {
-                assertEquals(null, QuranReciters.hostAyahBranch(reciter))
-                assertEquals(null, QuranReciters.hostedAyahUrl(reciter, 2, 255))
-            }
+            assertEquals(null, QuranReciters.hostAyahBranch(reciter))
+            assertEquals(null, QuranReciters.pagesAyahUrl(reciter, 2, 255))
         }
     }
 
@@ -339,16 +333,14 @@ class QuranAudioRouteTest {
         val noCdn = QuranReciters.ALL
             .filter { QuranReciters.hasNoCdnPath(it) }
             .map { it.id }
-        // **v2.1.8**: القطامي عاد — طريقه الأول everyayah مباشرة
-        // (فله طريقٌ كالبقية) وفرعُ آياته المستضافة مسارٌ ثانٍ له وحده
-        assertTrue("بلا طريق أول: $noCdn", noCdn.isEmpty())
+        assertTrue("لا أحد بلا طريق CDN: $noCdn", noCdn.isEmpty())
         val withCdn = QuranReciters.ALL
             .filter { !QuranReciters.hasNoCdnPath(it) }
             .map { it.id }
         assertEquals(
             listOf(
                 "abdelbaset", "minshawi", "minshawi_mujawwad", "husary",
-                "husary_mujawwad", "sudais", "muaiqly", "alafasy", "qatami",
+                "husary_mujawwad", "sudais", "muaiqly", "alafasy",
             ),
             withCdn,
         )

@@ -55,6 +55,13 @@ object MushafGeometry {
      */
     const val FOOTER_CROP_REF = 36.2f
 
+    /**
+     * **v2.1.9 — قصّ الأطراف من أعلى حتى آخر الإطار الأخضر المزخرف**:
+     * الهامش الورقي فوق الإطار الأخضر مقصوصٌ كلياً — قياسٌ بكسليّ حيّ
+     * على الصفحات: 100/1505 ≈ 6.65% ≈ 70 وحدةً مرجعية، ثابتٌ للصفحات.
+     */
+    const val TOP_CROP_REF = 70f
+
     /** حد القص السفلي بالفراغ المرجعي — صفحات ٣+ تقص الشريط و١-٢ كاملتان */
     fun cropY1(page: Int): Float =
         if (page < FIRST_CROPPED_PAGE) REF_H else REF_H - FOOTER_CROP_REF
@@ -108,6 +115,8 @@ class MushafTransform(
      * فإحداثيات الآيات من فوق تبقى كما هي قط.
      */
     cropY1: Float = MushafGeometry.REF_H,
+    /** **v2.1.9** حدّ القصّ العلوي بالفراغ المرجعي */
+    cropY0: Float = 0f,
 ) {
     /** تحويل فراغ الإحداثيات ← بكسل الصورة، على كل محور */
     private val sx = imgW / MushafGeometry.REF_W
@@ -117,12 +126,15 @@ class MushafTransform(
     val srcX0 = cropX0 * sx
     val srcX1 = cropX1 * sx
 
+    /** **v2.1.9** حدّ القصّ العلوي بالبكسل الفعلي */
+    val srcY0 = cropY0 * sy
+
     /** حد القص السفلي بالبكسل الفعلي — ارتفاع الرسم الفعلي للصورة */
     val srcY1 = cropY1 * sy
 
     /** مساحة القص بالبكسل الفعلي */
     private val srcW = srcX1 - srcX0
-    private val srcH = srcY1
+    private val srcH = srcY1 - srcY0
 
     /** معامل الامتداد الأفقي — كامل العرض بلا هوامش */
     val scaleX = viewW / srcW
@@ -142,11 +154,11 @@ class MushafTransform(
 
     /** نقطة فراغ مرجعية ← نقطة شاشة */
     fun toDisplay(x: Float, y: Float): Pair<Float, Float> =
-        Pair((x * sx - srcX0) * scaleX, y * sy * scaleY)
+        Pair((x * sx - srcX0) * scaleX, (y * sy - srcY0) * scaleY)
 
     /** نقطة شاشة ← نقطة فراغ مرجعي (لضغط الإصبع) */
     fun toGlyph(x: Float, y: Float): Pair<Float, Float> =
-        Pair((x / scaleX + srcX0) / sx, y / scaleY / sy)
+        Pair((x / scaleX + srcX0) / sx, (y / scaleY + srcY0) / sy)
 }
 
 /**

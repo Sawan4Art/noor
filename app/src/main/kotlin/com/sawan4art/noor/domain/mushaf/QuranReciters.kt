@@ -96,10 +96,6 @@ object QuranReciters {
         Reciter("sudais", "عبد الرحمن السديس", "Abdurrahmaan_As-Sudais_192kbps", "السعودية", Origin.OTHER, "ar.abdurrahmaansudais"),
         Reciter("muaiqly", "ماهر المعيقلي", "MaherAlMuaiqly128kbps", "السعودية", Origin.OTHER, "ar.mahermuaiqly", cdnHighBitrate = true),
         Reciter("alafasy", "مشاري راشد العفاسي", "Alafasy_128kbps", "الكويت", Origin.OTHER, "ar.alafasy", cdnHighBitrate = true),
-        // **v2.1.8 — ناصر القطامي يعود بأمر المالك**: مجلد everyayah
-        // القياسي أعلى جودةٍ له، ولا نظيرَ له على islamic.network —
-        // آياته المستضافة كاملةً على فرع المستودع ayah-qatami (jsDelivr)
-        Reciter("qatami", "ناصر القطامي", "Naser_Al_Qatami_128kbps", "فلسطين", Origin.OTHER, "ar.qatami"),
     )
 
     /** العشرة كاملة — المصريون الخمسة أولاً ثم الخمسة بترتيب المالك */
@@ -210,12 +206,13 @@ object QuranReciters {
      * بنيةٍ لا تصلُه على شبكته فمات تشغيلُهم وتنزيلُهم معاً.
      * والفراغ لمن لا فرعَ استضافةٍ له (البقية طرقُهم CDN أولاً).
      */
-    fun hostAyahBranch(reciter: Reciter): String? = when (reciter.id) {
-        // v1.104 حذف الأربعة ثم **v2.1.8 عاد القطامي** — فرعُ آياته
-        // المرفوع ayah-qatami باقٍ على المستودع فيخدمه مباشرة
-        "qatami" -> "ayah-qatami"
-        else -> null
-    }
+    /**
+     * **v2.1.9 — إزالةٌ نهائية لفروع استضافة الآيات** بأمر المالك:
+     * «ازل تبعياته وازل تبعيات الاصوات التي ازلناها سابقا نهائيا
+     * من الكود» — فلا فرعَ استضافةٍ يُطلب لأي قارئ بعد اليوم،
+     * والأفرع المرفوعة على المستودع تجاهلها هذا الكود كلياً.
+     */
+    fun hostAyahBranch(reciter: Reciter): String? = null
 
     /**
      * **شبكات jsDelivr المستقلة لفروع المستودع** — v1.86 بلاغ المالك:
@@ -249,55 +246,12 @@ object QuranReciters {
     }
 
     /**
-     * **مصدر صفحات التطبيق (sawan4art.github.io) — أول طريقٍ لمن
-     * استُضيفت آياته عليه** (v1.88 بلاغ المالك: «دور على كل الحلول»):
-     * هذا النطاق **مثبتٌ الوصول على شبكة المالك** — تحديثُ التطبيق
-     * نفسُه ينزل منه بنجاحٍ في كل إصدار، فهو أضمن طريقٍ معروفٍ لشبكته
-     * بينما حُجبت عليه شبكاتُ jsDelivr وجت هب الخام وإيرياح معاً.
-     * فرع ayah-banna في مستودع noor-audio صار موقعَ Pages رسمياً
-     * (٣٦٧ ميجابايت تحت سقف الجت هب) فيُخدم مباشرةً من النطاق المضمون.
-     * والفراغ لمن لم تُستضفْ آياته على Pages بعد (الثلاثة الكبار فوق
-     * سقف الجيجابايت الواحد لكل مستودع).
-     */
-    fun pagesAyahUrl(reciter: Reciter, sura: Int, ayah: Int): String? = when (reciter.id) {
-        // البنا — فرع ayah-banna منشورٌ على Pages مستودع noor-audio
-        "al_banna" -> "https://sawan4art.github.io/noor-audio/" +
-            "${reciter.folder}/${QuranAudioMath.ayahFileName(sura, ayah)}"
-        // **v1.91 — الأصوات الأربعة كلها على نطاق github.io المضمون الوصول
-        // على شبكة المالك**: الفحص الحي أثبت أن كل الطرق السابقة حيةٌ من
-        // الشبكة الحرة (jsDelivr الأربع وraw وgithack وeveryayah وفرع
-        // الاستضافة كله مكتملٌ بالبايتات) والعطل الوحيد أن شبكة المالك
-        // تحجبها جميعاً ولا يمرّ له إلا النطاق المضبوط الذي ينزل منه
-        // التحديث في كل إصدار — فاستُضيف كل قارئٍ من الثلاثة الكبار في
-        // مستودع Pages مستقلٍّ (noor-audio-dossary وnoor-audio-qatami
-        // وnoor-audio-tablawi) على النطاق المضمون نفسه، فيصير للآية
-        // **أول طريقٍ مضبوطٍ على شبكته** قبل كل الطرق الأخرى
-        // **التوجيه بالحدّ** — كل قارئٍ فوق سقف Pages الواحد مقسومٌ على
-        // مستودعين (الحدّ أكبر بادئةٍ ≤٧٥٠م.ب بأحجام السور الفعلية:
-        // الدوسري سورة ١٧ والقاطمي ٢٧ والطبلاوي ١٤)
-        "dossary" -> if (sura <= 17) {
-            "https://sawan4art.github.io/noor-audio-dossary-1/" +
-                "${reciter.folder}/${QuranAudioMath.ayahFileName(sura, ayah)}"
-        } else {
-            "https://sawan4art.github.io/noor-audio-dossary-2/" +
-                "${reciter.folder}/${QuranAudioMath.ayahFileName(sura, ayah)}"
-        }
-        "qatami" -> if (sura <= 27) {
-            "https://sawan4art.github.io/noor-audio-qatami-1/" +
-                "${reciter.folder}/${QuranAudioMath.ayahFileName(sura, ayah)}"
-        } else {
-            "https://sawan4art.github.io/noor-audio-qatami-2/" +
-                "${reciter.folder}/${QuranAudioMath.ayahFileName(sura, ayah)}"
-        }
-        "tablaway" -> if (sura <= 14) {
-            "https://sawan4art.github.io/noor-audio-tablawi-1/" +
-                "${reciter.folder}/${QuranAudioMath.ayahFileName(sura, ayah)}"
-        } else {
-            "https://sawan4art.github.io/noor-audio-tablawi-2/" +
-                "${reciter.folder}/${QuranAudioMath.ayahFileName(sura, ayah)}"
-        }
-        else -> null
-    }
+ * **v2.1.9 — إزالةٌ نهائية** بأمر المالك: «ازل تبعياته وازل تبعيات
+ * الاصوات التي ازلناها سابقا نهائيا من الكود» — فآياتُ الأصواتِ
+ * المحذوفة (البنا والدوسري والقطامي والطبلاوي) لم تُخدم من مستودعات
+ * Pages ولا من أيّ نطاقٍ بعد اليوم، والدالة تعود فراغاً دائماً.
+ */
+fun pagesAyahUrl(reciter: Reciter, sura: Int, ayah: Int): String? = null
 
     /**
      * **المصدر السابع — githack بنطاقٍ مختلفٍ كلياً** (v1.87 بلاغ المالك:
@@ -331,10 +285,10 @@ object QuranReciters {
     const val EGYPTIAN_COUNT = 5
 
     /** عدد غير المصريين — خمسةٌ ثم **ثلاثة** بعد حذف القطامي والدوسري (v1.104 بأمر المالك) */
-    const val OTHER_COUNT = 4
+    const val OTHER_COUNT = 3
 
     /** المجموع الكلي — اثنا عشر بالمجودين ثم **ثمانية** بعد حذف الأربعة (v1.104) */
-    const val COUNT = 9
+    const val COUNT = 8
 }
 
 /**

@@ -709,27 +709,9 @@ fun MushafScreen(
                 .padding(bottom = 16.dp),
         )
 
-        // **v2.1.7 — زر «عرض التلفاز» بأيقونة شاشةٍ مرسومة** بنفس نمط
-        // الأزرار المنبثقة بالمصحف — يفتح النشاط الأفقي الإجباري
-        Surface(
-            shape = RoundedCornerShape(9.dp),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
-            border = androidx.compose.foundation.BorderStroke(
-                1.dp,
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
-            ),
-            onClick = { tvOpen = true },
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(start = 6.dp, top = 6.dp),
-        ) {
-            TvScreenGlyph(
-                Modifier
-                    .padding(horizontal = 10.dp, vertical = 7.dp)
-                    .size(width = 22.dp, height = 15.dp),
-                MaterialTheme.colorScheme.primary,
-            )
-        }
+        // **v2.1.9 — أُزيل زر «عرض التلفاز» العلوي** (بلاغ المالك):
+        // «ازل زر عرض التلفاز الموجود فوق يمين صفحة المصحف واكتفي
+        // بالزر الموجود بالقائمة المنبثقة»
 
         // **v2.1.7 — الفتح بالنشاط الأفقي الإجباري** (بلاغ المالك: الشاشة
         // لم تكن متزنة ومرحّلة يمين لأنها Dialog فوق نافذةٍ عمودية):
@@ -889,6 +871,7 @@ private fun MushafPage(
             imgH = bmp.height.toFloat(),
             cropX0 = crop?.first ?: 0f,
             cropX1 = crop?.second ?: MushafGeometry.REF_W,
+            cropY0 = MushafGeometry.TOP_CROP_REF,
             viewW = viewSize.width.toFloat(),
             viewH = viewSize.height.toFloat(),
             // قصّ شريط رقم الصفحة الأصفر (v1.83) — والرقم رقاقةٌ زجاجية
@@ -983,6 +966,27 @@ private fun MushafPage(
         // الثيم، ويُحسب هنا في التركيب لا داخل كانفس الرسم
         val playingColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
         if (bmp != null && t != null) {
+            // **v2.1.9 — الجزء السفلي البسيط**: رقم الصفحة واسم السورة
+            // والجزء في آخر الصفحة (بلاغ المالك)
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(bottom = 6.dp),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                    shape = RoundedCornerShape(10.dp),
+                    shadowElevation = 2.dp,
+                ) {
+                    Text(
+                        text = MushafFooterCaption.build(context, pagerState.currentPage + 1),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                    )
+                }
+            }
             // طبقة الزوم — تكبير حول مركز الصفحة مع الإزاحة المحصورة،
             // والإبرازات داخلها تتكبّر معها لأنها تُرسم في الكانفس نفسه
             Box(
@@ -1047,13 +1051,34 @@ private fun DrawScope.drawMushafPage(
 ) {
     drawImage(
         image = bitmap,
-        srcOffset = IntOffset(t.srcX0.roundToInt(), 0),
+        // **v2.1.9**: الرسم من أعلى الإطار الأخضر المزخرف — الهامش
+        // الورقي فوقه مقصوصٌ كلياً (70 مرجعياً قياساً بكسلياً حياً)
+        srcOffset = IntOffset(t.srcX0.roundToInt(), t.srcY0.roundToInt()),
         // الارتفاع يقصّ عند حد الإطار السفلي — الشريط الأصفر المطبوع
         // خارج الرسم كلياً (v1.83) والرقم رقاقةٌ بلون الثيم
-        srcSize = IntSize((t.srcX1 - t.srcX0).roundToInt(), t.srcY1.roundToInt()),
+        srcSize = IntSize(
+            (t.srcX1 - t.srcX0).roundToInt(),
+            (t.srcY1 - t.srcY0).roundToInt(),
+        ),
         dstOffset = IntOffset(t.dstLeft.roundToInt(), t.dstTop.roundToInt()),
         dstSize = IntSize(t.dstWidth.roundToInt(), t.dstHeight.roundToInt()),
         filterQuality = FilterQuality.High,
+    )
+
+    // **v2.1.9 — خلفية مريحة للعين**: طبقة عاجيةٌ رماديةٌ بتدرجٍ طفيف
+    // فوق ورق الصفحة بدل البيضاء النقية (بلاغ المالك)
+    drawRect(
+        brush = Brush.verticalGradient(
+            listOf(
+                Color(0xFFE9E7DE).copy(alpha = 0.5f),
+                Color(0xFFF4F2EA).copy(alpha = 0.32f),
+                Color(0xFFE7E4D8).copy(alpha = 0.48f),
+            ),
+            startY = t.dstTop,
+            endY = t.dstTop + t.dstHeight,
+        ),
+        topLeft = Offset(t.dstLeft, t.dstTop),
+        size = Size(t.dstWidth, t.dstHeight),
     )
 
     val segs = segments ?: return
@@ -2163,6 +2188,14 @@ private fun SurahChooserPanel(
                         modifier = Modifier.weight(1f),
                         onClick = { tab = 1 },
                     )
+                    // **v2.1.9 — تبويب الأحزاب** بجانب الأجزاء
+                    SegmentedTab(
+                        text = "الأحزاب",
+                        selected = tab == 2,
+                        accent = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f),
+                        onClick = { tab = 2 },
+                    )
                 }
 
                 val pages = startPages
@@ -2197,7 +2230,7 @@ private fun SurahChooserPanel(
                             )
                         }
                     }
-                } else {
+                } else if (tab == 1) {
                     // الأجزاء الثلاثون من المصحف المدني
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
@@ -2210,6 +2243,24 @@ private fun SurahChooserPanel(
                                 sura = juz,
                                 title = "الجزء ${MushafSurahs.arabicDigits(juz)}",
                                 detail = "من سورة ${MushafSurahs.name(sura)} · الصفحة ${MushafSurahs.arabicDigits(start)}",
+                                accent = MaterialTheme.colorScheme.primary,
+                                onClick = { onJump(start) },
+                            )
+                        }
+                    }
+                } else {
+                    // **v2.1.9 — الأحزاب الستون** بجانب الأجزاء (بلاغ المالك)
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp),
+                    ) {
+                        items((1..MushafHizb.COUNT).toList()) { hizb ->
+                            val start = MushafHizb.startPage(hizb)
+                            val jz = MushafHizb.juzOf(hizb)
+                            SurahRow(
+                                sura = hizb,
+                                title = "الحزب ${MushafSurahs.arabicDigits(hizb)}",
+                                detail = "من الجزء ${MushafSurahs.arabicDigits(jz)} · الصفحة ${MushafSurahs.arabicDigits(start)}",
                                 accent = MaterialTheme.colorScheme.primary,
                                 onClick = { onJump(start) },
                             )
@@ -2715,7 +2766,15 @@ object MushafPlayer {
                     )
                     setDataSource(path)
                     setOnCompletionListener { done -> onCompletedLocked(done, gen) }
+                    // **v2.1.9 — الإصلاح الذاتي** (بلاغ المالك: «تشغيل
+                    // الاصوات لا يعمل بالرغم من وجود الصوت في التحميلات»):
+                    // فشلُ التشغيل بملفٍ محمَّلٍ يعني ملفاً فاسداً — يُحذف
+                    // فوراً فيُعاد تنزيله سليماً في المحاولة التالية
                     setOnErrorListener { _, _, _ ->
+                        track?.let { t ->
+                            val f = QuranAudioLibrary.ayahFile(ctx, reciterId, t.sura, t.ayah)
+                            if (f.exists()) f.delete()
+                        }
                         onErrorLocked(gen)
                         true
                     }
@@ -3108,4 +3167,17 @@ private val TvScreenIcon: ImageVector by lazy {
             close()
         }
     }.build()
+}
+
+
+/**
+ * **v2.1.9 — تسمية أسفل الصفحة**: «صفحة ٢ — سورة البقرة — الجزء ١».
+ */
+private object MushafFooterCaption {
+    fun build(context: android.content.Context, page: Int): String {
+        val sura = runCatching { MushafDb.firstSurahOnPage(context, page) }.getOrNull() ?: 1
+        val juz = (1..30).firstOrNull { com.sawan4art.noor.domain.mushaf.MushafJuz.startPage(it) <= page }
+            ?: 1
+        return "صفحة ${MushafSurahs.arabicDigits(page)} — سورة ${MushafSurahs.name(sura)} — الجزء ${MushafSurahs.arabicDigits(juz)}"
+    }
 }

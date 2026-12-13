@@ -68,7 +68,6 @@ import com.sawan4art.noor.ui.settings.adhan.AdhanActions
 import com.sawan4art.noor.domain.location.LocationGate
 import com.sawan4art.noor.ui.notice.NoorNoticeDialog
 import com.sawan4art.noor.ui.update.UpdateDialog
-import com.sawan4art.noor.ui.update.WhatsNewGate
 
 /** التطبيق عربي أولاً — الاتجاه مثبت يمين-لليسار مهما كانت لغة الجهاز */
 private val AppDirection = LayoutDirection.Rtl

@@ -1893,6 +1893,50 @@ private fun UpdatesSection(
 
 /** نص حالة التحديث بلغة مفهومة لكل حالة */
 /** اختيار شبكة التنزيل التلقائي — قرصٌ اختياري بلغة بطاقات التطبيق */
+
+        // **v2.1.9 — زرا الموقع الدائمان** (بلاغ المالك: «اضف زر فتح
+        // الموقع الخاص بالتطبيق داخل قسم التحديثات بشكل دائم لسهوله
+        // الوصول له واضف له زر مشاركه يسمح بمشاركه رابط الموقع»)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button(
+                onClick = {
+                    runCatching {
+                        context.startActivity(
+                            android.content.Intent(
+                                android.content.Intent.ACTION_VIEW,
+                                android.net.Uri.parse("https://sawan4art.github.io/noor/"),
+                            ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    }
+                },
+                modifier = Modifier.weight(1f),
+            ) {
+                Icon(Icons.Filled.Language, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("فتح الموقع")
+            }
+            Button(
+                onClick = {
+                    runCatching {
+                        context.startActivity(
+                            android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(
+                                    android.content.Intent.EXTRA_TEXT,
+                                    "تطبيق نور المسلم — المصحف والتلاوة:
+https://sawan4art.github.io/noor/",
+                                )
+                            },
+                        )
+                    }
+                },
+                modifier = Modifier.weight(1f),
+            ) {
+                Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("مشاركة الرابط")
+            }
+        }
 @Composable
 private fun NetworkOption(
     label: String,
