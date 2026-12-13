@@ -387,6 +387,13 @@ fun SettingsScreen(
                 WidgetSection(widgetId = initialWidgetId)
             }
         }
+        // قسم عرض التلفاز — v2.1.5: الثيمات الخمسة والنص المخصص ومفاتيح
+        // الشريط الثلاثة وزرّ الفتح — كلها تُحفظ في DataStore مستقل
+        "tv" -> SectionPage(title = "عرض التلفاز", onBack = { section = "home" }) {
+            SectionCard {
+                TvDisplaySection()
+            }
+        }
         "updates" -> SectionPage(title = "التحديثات", onBack = { section = "home" }) {
             SectionCard {
                 UpdatesSection(
@@ -490,6 +497,14 @@ private fun SettingsHome(
             title = "الويدجت",
             summary = "ويدجت واحدة قابلة للتخصيص بالكامل — العناصر والألوان والشفافية والفقاعات",
             onOpen = { onOpen("widgets") },
+        )
+        // قسم عرض التلفاز — v2.1.5 (بلاغ المالك: قسمٌ جديدٌ كاملٌ بالثيمات
+        // والنص المخصص ومفاتيح الشريط الثلاثة وزرّ فتح الشاشة)
+        SectionRow(
+            icon = NoorIcons.PrayerTimes,
+            title = "عرض التلفاز",
+            summary = "شاشة الآيات بأسلوب قنوات القرآن — خمسة ثيمات فاخرة وشريطٌ للعدّاد والمواقيت ونصك المخصص",
+            onOpen = { onOpen("tv") },
         )
         SectionRow(
             icon = NoorIcons.Palette,

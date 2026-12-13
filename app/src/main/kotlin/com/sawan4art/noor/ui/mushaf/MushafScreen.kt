@@ -691,22 +691,27 @@ fun MushafScreen(
         }
 
         if (tvOpen) {
-            TvModeOverlay(
-                current = tvAyah,
+            // **v2.1.5 — الشاشة الجديدة بالكامل**: أفقيٌّ مفروضٌ وimmersive،
+            // تتبعٌ كلمةً كلمةً، والثيمات الخمسة الفاخرة، والشريط السفلي
+            // الثلاثي — آيةُ التلاوة الحيّة تُمرَّر فتتبع الشاشة التقدم
+            TvBroadcastScreen(
+                initialAyah = tvAyah,
                 playing = playing,
-                onStartPlaying = {
-                    // تلاوة الصفحة الحالية كاملةً — آياتها من قاعدة الشرائح
-                    scope.launch {
-                        val page = pagerState.currentPage + 1
-                        val segs = withContext(Dispatchers.IO) {
-                            MushafDb.segments(context, page)
+                onPlayPause = {
+                    if (playing) {
+                        MushafPlayer.stop()
+                    } else {
+                        scope.launch {
+                            val page = pagerState.currentPage + 1
+                            val segs = withContext(Dispatchers.IO) {
+                                MushafDb.segments(context, page)
+                            }
+                            val sura = segs.firstOrNull()?.sura ?: return@launch
+                            startPlaylist(sura, segs.filter { it.sura == sura }.map { it.ayah })
                         }
-                        val sura = segs.firstOrNull()?.sura ?: return@launch
-                        startPlaylist(sura, segs.filter { it.sura == sura }.map { it.ayah })
                     }
                 },
-                onStopPlaying = { MushafPlayer.stop() },
-                onDismiss = { tvOpen = false },
+                onClose = { tvOpen = false },
             )
         }
 
