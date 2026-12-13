@@ -52,10 +52,12 @@ class CompassCalibrationTest {
         assertEquals(50f, CompassCalibration.fieldNormUT(30f, 40f, 0f), 1e-4f)
     }
 
-    // ===== الهستيرesis =====
+    // ===== الهستيرesis — **بوحدات الثوابت نفسها** (v2.1.4 غيّر العتبات:
+    // دخولٌ ٣ ثوانٍ متصلة وخروجٌ نصف ثانية فلا رسالةً عشوائيةً وتختفي
+    // فوراً عند الاتزان — بلاغ المالك) فتبقى الاختبارات صحيحةً مع أي عتبةٍ مستقبلية =====
 
     @Test
-    fun `العطل العابر لا يرفع التنبيه — يلزم اتصاله ثانية ونصف`() {
+    fun `العطل العابر لا يرفع التنبيه — يلزم اتصاله المهل الكاملة`() {
         var tr = t
         // لمحة عطلٍ ثم صلاح فوراً — لا راية
         tr = CompassCalibration.step(tr, bad = true, nowMs = 10_000)
@@ -65,26 +67,36 @@ class CompassCalibrationTest {
         // عطلٌ متصل أقل من المهلّ — لا راية
         tr = t
         tr = CompassCalibration.step(tr, bad = true, nowMs = 20_000)
-        tr = CompassCalibration.step(tr, bad = true, nowMs = 21_400)
+        tr = CompassCalibration.step(
+            tr, bad = true, nowMs = 20_000 + CompassCalibration.BAD_ENTRY_MS - 100,
+        )
         assertFalse("رفع التنبيه قبل مهله!", tr.flagged)
-        // بلوغ ١.٥ ثانية متصلة يرفعه
-        tr = CompassCalibration.step(tr, bad = true, nowMs = 21_500)
+        // بلوغ المهلة كاملةً متصلةً يرفعه
+        tr = CompassCalibration.step(
+            tr, bad = true, nowMs = 20_000 + CompassCalibration.BAD_ENTRY_MS,
+        )
         assertTrue(tr.flagged)
     }
 
     @Test
-    fun `الصلاح المتصل ثانيةً واحدة يرفع التنبيه والعابر لا`() {
+    fun `الصلاح المتصل مهلة الخروج يرفع التنبيه والعابر لا`() {
         var tr = CompassCalibration.step(t, bad = true, nowMs = 0)
-        tr = CompassCalibration.step(tr, bad = true, nowMs = 1_500)
+        tr = CompassCalibration.step(tr, bad = true, nowMs = CompassCalibration.BAD_ENTRY_MS)
         assertTrue(tr.flagged)
         // صلاحٌ عابر — تبقى الراية
-        tr = CompassCalibration.step(tr, bad = false, nowMs = 1_700)
+        tr = CompassCalibration.step(
+            tr, bad = false, nowMs = CompassCalibration.BAD_ENTRY_MS + 200,
+        )
         assertTrue(tr.flagged)
-        tr = CompassCalibration.step(tr, bad = true, nowMs = 2_000)
+        tr = CompassCalibration.step(
+            tr, bad = true, nowMs = CompassCalibration.BAD_ENTRY_MS + 500,
+        )
         assertTrue(tr.flagged)
-        // صلاحٌ متصل بلوغ ثانيةٍ كاملة من أول لحظة صلاحٍ مستقرة
-        tr = CompassCalibration.step(tr, bad = false, nowMs = 2_500)
-        tr = CompassCalibration.step(tr, bad = false, nowMs = 3_500)
+        // صلاحٌ متصلٌ بلوغ مهلة الخروج يُسقط الراية
+        tr = CompassCalibration.step(tr, bad = false, nowMs = 10_000)
+        tr = CompassCalibration.step(
+            tr, bad = false, nowMs = 10_000 + CompassCalibration.GOOD_EXIT_MS,
+        )
         assertFalse(tr.flagged)
     }
 
@@ -99,16 +111,23 @@ class CompassCalibrationTest {
 
     @Test
     fun `عطلٌ متقطعٌ بأخبار صلاحٍ قصيرةٍ يرفع التنبيه في النهاية`() {
-        // تشويشٌ متذبذب: العطل يفوز إذا راح الصلاح العابر يقطعه —
-        // دخول العطل يُعاد حسابه من أول لحظة عطلٍ جديدةٍ متصلة، لكن
-        // الراية المرفوعة لا تُسقط إلا بصلاحٍ متصلٍ كامل
+        // تشويشٌ متذبذب: نبضاتُ عطلٍ لا يكتمل متصلُها عتبةَ الدخول فلا
+        // رايةً منقطعةً من صلاحٍ عابر، ثم عطلٌ متصلٌ كاملُ المهل يرفعها
         var tr = t
-        tr = CompassCalibration.step(tr, bad = true, nowMs = 0)
-        tr = CompassCalibration.step(tr, bad = true, nowMs = 700)
-        tr = CompassCalibration.step(tr, bad = false, nowMs = 900) // عابر
-        tr = CompassCalibration.step(tr, bad = true, nowMs = 1_100)
-        tr = CompassCalibration.step(tr, bad = true, nowMs = 2_000)
-        tr = CompassCalibration.step(tr, bad = true, nowMs = 2_700)
+        var now = 0L
+        repeat(4) {
+            tr = CompassCalibration.step(tr, bad = true, nowMs = now)
+            now += CompassCalibration.BAD_ENTRY_MS - 200
+            tr = CompassCalibration.step(tr, bad = true, nowMs = now)
+            assertFalse("رفع قبل اتصال المهلة", tr.flagged)
+            tr = CompassCalibration.step(tr, bad = false, nowMs = now + 100)
+            tr = CompassCalibration.step(tr, bad = true, nowMs = now + 200)
+            now += 300
+        }
+        // ثم عطلٌ متصلٌ كامل المهل — يرفع
+        tr = CompassCalibration.step(
+            tr, bad = true, nowMs = now + CompassCalibration.BAD_ENTRY_MS,
+        )
         assertTrue(tr.flagged)
     }
 }
