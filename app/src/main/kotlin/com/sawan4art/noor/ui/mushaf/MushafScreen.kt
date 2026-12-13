@@ -86,9 +86,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.draw.drawIntoCanvas
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -1054,11 +1051,21 @@ private fun DrawScope.drawMushafPage(
     playingColor: Color = Color.Transparent,
 ) {
     // **v2.1.10 — صباغةُ الورق عاجياً بالتحويل اللوني**: مصفوفةٌ تحوّل
-    // الأبيضَ/الورقَ إلى عاجٍ مريحٍ (البُسُد الأسود يظل أسودَ النص)
-    // ر×0.955+5 ، ض×0.94+8 ، ب×0.88+16 — على الصورة نفسها لا طبقةٌ فوقها
-    val paperTint = android.graphics.Paint().apply {
-        colorFilter = android.graphics.ColorMatrixColorFilter(
-            android.graphics.ColorMatrix(
+    // الأبيضَ/الورقَ إلى عاجٍ مريحٍ والنصَّ الأسود يظل أسودَ النص
+    // (ر×0.955+5 ، ض×0.94+8 ، ب×0.88+16) — على الصورة نفسها لا طبقةٌ فوقها
+    drawImage(
+        image = bitmap,
+        // الرسم من أعلى الإطار الأخضر المزخرف (v2.1.9 القصّ المرجعي)
+        srcOffset = IntOffset(t.srcX0.roundToInt(), t.srcY0.roundToInt()),
+        srcSize = IntSize(
+            (t.srcX1 - t.srcX0).roundToInt(),
+            (t.srcY1 - t.srcY0).roundToInt(),
+        ),
+        dstOffset = IntOffset(t.dstLeft.roundToInt(), t.dstTop.roundToInt()),
+        dstSize = IntSize(t.dstWidth.roundToInt(), t.dstHeight.roundToInt()),
+        filterQuality = FilterQuality.High,
+        colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(
+            androidx.compose.ui.graphics.ColorMatrix(
                 floatArrayOf(
                     0.955f, 0f, 0f, 0f, 5f,
                     0f, 0.94f, 0f, 0f, 8f,
@@ -1066,33 +1073,10 @@ private fun DrawScope.drawMushafPage(
                     0f, 0f, 0f, 1f, 0f,
                 ),
             ),
-        )
-        isFilterBitmap = true
-    }
-    drawIntoCanvas { canvas ->
-        canvas.nativeCanvas.drawBitmap(
-            bitmap.asAndroidBitmap(),
-            android.graphics.Rect(
-                t.srcX0.roundToInt(),
-                t.srcY0.roundToInt(),
-                t.srcX1.roundToInt(),
-                (t.srcY0 + (t.srcY1 - t.srcY0)).roundToInt(),
-            ),
-            android.graphics.Rect(
-                t.dstLeft.roundToInt(),
-                t.dstTop.roundToInt(),
-                (t.dstLeft + t.dstWidth).roundToInt(),
-                (t.dstTop + t.dstHeight).roundToInt(),
-            ),
-            paperTint,
-        )
-    }
+        ),
+    )
 
-    // **v2.1.10 — لون الورق نفسه تُغيَّر لا طبقةٌ فوقه** (توجيه المالك:
-    // «انا كان قصدي بتغيير لون خلفيه اوراق المصحف بتغيير اللون الابيض
-    // الذي وراء النصوص مش اضافه طبقه تعتيم فوق الصفحات») — التحويل
-    // اللوني أدناه يعيد صباغة الورق عاجياً ويحفظ النصَّ كالأسود.
-        val segs = segments ?: return
+    val segs = segments ?: return
 
     // تنظيف زوايا الإشارات العلوية خارج الإطار — الصفحات المقصوصة فقط،
     // بلون ورق الطبعة نفسه فلا يُعرف الفرق بين المطلوي والمطبوع
