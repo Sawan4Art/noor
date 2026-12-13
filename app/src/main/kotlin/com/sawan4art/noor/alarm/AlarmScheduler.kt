@@ -146,8 +146,6 @@ object AlarmScheduler {
             }
         }.sortedBy { it.at.toInstant().toEpochMilli() } else {
             emptyList()
-        } else {
-            emptyList()
         }
 
         var slot = 0
