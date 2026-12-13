@@ -236,8 +236,7 @@ private fun PairMarquee(design: TvDesignSpec, pairs: List<String>, scale: Float,
     }
 }
 
-@Composable
-/** شعار القناة — دائرة فوقها الاسم؟ لا: الدائرة والاسم تحتها كأي قناة */
+/** **شعار القناة** — الدائرة والاسم تحتها كأي قناة، ثلاثة أضعاف v2.1.9 */
 @Composable
 fun TvChannelBadge(
     design: TvDesignSpec,

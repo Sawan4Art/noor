@@ -31,7 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
@@ -1893,7 +1893,7 @@ private fun UpdatesSection(
             },
             modifier = Modifier.weight(1f),
         ) {
-            Icon(Icons.Filled.Language, contentDescription = null, modifier = Modifier.size(16.dp))
+            Icon(Icons.Filled.ExitToApp, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
             Text("فتح الموقع")
         }
