@@ -74,8 +74,8 @@ class QuranRecitersTest {
 
     @Test
     fun `المعرّفات والمجلدات فريدة`() {
-        assertEquals(8, QuranReciters.ALL.map { it.id }.toSet().size)
-        assertEquals(8, QuranReciters.ALL.map { it.folder }.toSet().size)
+        assertEquals(9, QuranReciters.ALL.map { it.id }.toSet().size)
+        assertEquals(9, QuranReciters.ALL.map { it.folder }.toSet().size)
         assertTrue(QuranReciters.ALL.all { it.id.isNotBlank() && it.folder.isNotBlank() })
         assertTrue(QuranReciters.ALL.all { !it.folder.contains(' ') || it.folder.contains("_") })
     }
@@ -339,9 +339,9 @@ class QuranAudioRouteTest {
         val noCdn = QuranReciters.ALL
             .filter { QuranReciters.hasNoCdnPath(it) }
             .map { it.id }
-        // **v2.1.8**: القطامي عاد ولا نظيرَ له على islamic.network —
-        // طريقه الأول everyayah مباشرة ثم فرع الاستضافة
-        assertEquals(listOf("qatami"), noCdn)
+        // **v2.1.8**: القطامي عاد — طريقه الأول everyayah مباشرة
+        // (فله طريقٌ كالبقية) وفرعُ آياته المستضافة مسارٌ ثانٍ له وحده
+        assertTrue("بلا طريق أول: $noCdn", noCdn.isEmpty())
         val withCdn = QuranReciters.ALL
             .filter { !QuranReciters.hasNoCdnPath(it) }
             .map { it.id }
