@@ -12,12 +12,12 @@ import android.os.IBinder
 import android.view.Display
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.platform.savedStateRegistryOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.savedstate.SavedStateRegistryController
+import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.sawan4art.noor.MainActivity
 
@@ -127,10 +127,12 @@ class TvCastService : Service() {
     }
 
     /** مالك دورة الحياة للنافذة خارج نشاطٍ — شرط ComposeView */
-    private class CastLifecycle : LifecycleOwner {
+    private class CastLifecycle : LifecycleOwner, SavedStateRegistryOwner {
         private val controller = SavedStateRegistryController.create(this)
         private val registry = LifecycleRegistry(this)
         override val lifecycle: Lifecycle get() = registry
+        override val savedStateRegistry: androidx.savedstate.SavedStateRegistry
+            get() = controller.savedStateRegistry
         fun start() {
             controller.performAttach()
             controller.performRestore(null)
@@ -155,7 +157,7 @@ class TvCastService : Service() {
             super.onCreate(savedInstanceState)
             val view = ComposeView(context)
             view.setViewTreeLifecycleOwner(owner)
-            view.setViewTreeSavedStateRegistryOwner(owner.savedStateRegistryOwner)
+            view.setViewTreeSavedStateRegistryOwner(owner)
             view.setContent { TvCastScreen() }
             setContentView(view)
         }
