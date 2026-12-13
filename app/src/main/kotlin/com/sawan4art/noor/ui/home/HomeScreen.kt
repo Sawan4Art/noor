@@ -131,7 +131,15 @@ fun HomeScreen(
     ) {
         PrayerMath.compute(today, settings.latitude, settings.longitude, zone, settings.method, settings.isHanafi)
     }
-    val next = remember(times, now) { PrayerMath.nextPrayer(times, now) }
+    val yesterday: PrayerTimes = remember(
+        settings.method, settings.isHanafi, settings.latitude, settings.longitude, today, zone,
+    ) {
+        PrayerMath.compute(
+            today.minusDays(1), settings.latitude, settings.longitude,
+            zone, settings.method, settings.isHanafi,
+        )
+    }
+    val next = remember(times, now, yesterday) { PrayerMath.nextPrayer(times, now, yesterday) }
 
     // زر خطبة الجمعة — لا يظهر إلا يوم الجمعة ومع تفعيله من الإعدادات
     // (توجيه المالك alpha54 + قسم «خطبة الجمعة» alpha56)

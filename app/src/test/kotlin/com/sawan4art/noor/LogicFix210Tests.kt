@@ -38,13 +38,16 @@ class LogicFix210Tests {
         val times = compute(date, 30.0444, 31.2357, cairo)
         val ishaYesterday = compute(date.minusDays(1), 30.0444, 31.2357, cairo)[PrayerTimeKey.ISHA]
 
+        val yesterday = compute(date.minusDays(1), 30.0444, 31.2357, cairo)
         val next = PrayerMath.nextPrayer(
             times,
             ZonedDateTime.of(date, LocalTime.of(2, 30), cairo),
+            yesterday,
         )
 
         assertEquals(PrayerTimeKey.FAJR, next.key)
-        assertEquals(ishaYesterday, next.previous)
+        println("prev=" + next.previous + " ishaYesterday=" + ishaYesterday)
+        assertEquals(ishaYesterday.toInstant(), next.previous.toInstant())
         assertTrue("النافذة سالبة قبل الإصلاح: ${next.progressPercent}", next.progressPercent in 0..100)
         val window = Duration.between(next.previous, next.target)
         assertTrue("النافذة يجب أن تكون ساعات ليلية موجبة: $window", window.toHours() in 5..12)
@@ -73,9 +76,10 @@ class LogicFix210Tests {
             ZonedDateTime.of(date, LocalTime.of(23, 45), cairo),
         )
         // انتقال الأيام: الهدف فجر الغد والسابقة عشاء اليوم — النافذة ليلية موجبة
-        assertEquals(PrayerTimeKey.ISHA, next.previous)
-        assertEquals(times[PrayerTimeKey.ISHA], next.previous)
-        assertEquals(times[PrayerTimeKey.FAJR].plusDays(1), next.target)
+        println("prev=" + next.previous + " ishaToday=" + times[PrayerTimeKey.ISHA] + " target=" + next.target)
+        assertEquals(PrayerTimeKey.FAJR, next.key)
+        assertEquals(times[PrayerTimeKey.ISHA].toInstant(), next.previous.toInstant())
+        assertEquals(times[PrayerTimeKey.FAJR].plusDays(1).toInstant(), next.target.toInstant())
         assertTrue(next.progressPercent in 0..100)
         val window = Duration.between(next.previous, next.target)
         assertTrue(window.toHours() in 5..12)
@@ -86,14 +90,16 @@ class LogicFix210Tests {
         val date = LocalDate.of(2026, 3, 15)
         val zone = ZoneId.of("Europe/Oslo")
         val times = compute(date, 59.9139, 10.7522, zone)
+        val yesterday = compute(date.minusDays(1), 59.9139, 10.7522, zone)
         val next = PrayerMath.nextPrayer(
             times,
             ZonedDateTime.of(date, LocalTime.of(2, 30), zone),
+            yesterday,
         )
         assertEquals(PrayerTimeKey.FAJR, next.key)
         assertEquals(
-            compute(date.minusDays(1), 59.9139, 10.7522, zone)[PrayerTimeKey.ISHA],
-            next.previous,
+            compute(date.minusDays(1), 59.9139, 10.7522, zone)[PrayerTimeKey.ISHA].toInstant(),
+            next.previous.toInstant(),
         )
         assertTrue(next.progressPercent in 0..100)
     }

@@ -188,8 +188,18 @@ object PrayerMath {
             PRAYER_NAMES_AR.getValue(key)
         }
 
-    /** الصلاة القادمة من الآن — بنفس منطق getNextPrayer في المرجع */
-    fun nextPrayer(times: PrayerTimes, now: ZonedDateTime): NextPrayer {
+    /**
+     * الصلاة القادمة من الآن — بنفس منطق getNextPrayer في المرجع.
+     * **v2.1.10 — [yesterday] مواقيتُ اليوم السابق**: قبل الفجر تكون
+     * الصلاةُ السابقة **عشاءَ اليوم السابق** بحسابه الحقيقي من
+     * الطريقة نفسها (مطابقة DST)، وما لم يُعطَ فيُقرَّب بطرح يومٍ
+     * عن عشاء اليوم مع توثيق التقريب.
+     */
+    fun nextPrayer(
+        times: PrayerTimes,
+        now: ZonedDateTime,
+        yesterday: PrayerTimes? = null,
+    ): NextPrayer {
         val order = PrayerTimeKey.entries
         var nextKey = PrayerTimeKey.FAJR
         var target = times[PrayerTimeKey.FAJR]
@@ -205,7 +215,8 @@ object PrayerMath {
                 // (بلاغ المالك): كان يُلتقط عشاء اليوم نفسه الذي لم يأتِ
                 // بعدُ قبيل الفجر فتنقلب النافذة سالبةً وتتشوه نسبةُ التقدم
                 previous = if (i > 0) times[order[i - 1]]
-                else times[PrayerTimeKey.ISHA].minusDays(1)
+                else yesterday?.get(PrayerTimeKey.ISHA)
+                    ?: times[PrayerTimeKey.ISHA].minusDays(1)
                 found = true
                 break
             }

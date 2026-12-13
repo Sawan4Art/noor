@@ -102,7 +102,14 @@ fun rememberTvTicker(): TvTickerState {
                 null
             }
             if (times != null) {
-                val next = com.sawan4art.noor.domain.prayer.PrayerMath.nextPrayer(times, now)
+                // **v2.1.10** — عشاء اليوم السابق بحسابه الحقيقي للفجر القادم
+                val yesterday = runCatching {
+                    com.sawan4art.noor.domain.prayer.PrayerMath.compute(
+                        LocalDate.now(zone).minusDays(1),
+                        st.latitude, st.longitude, zone, st.method, st.isHanafi,
+                    )
+                }.getOrNull()
+                val next = com.sawan4art.noor.domain.prayer.PrayerMath.nextPrayer(times, now, yesterday)
                 val names = mapOf(
                     com.sawan4art.noor.domain.prayer.PrayerTimeKey.FAJR to "الفجر",
                     com.sawan4art.noor.domain.prayer.PrayerTimeKey.SUNRISE to "الشروق",

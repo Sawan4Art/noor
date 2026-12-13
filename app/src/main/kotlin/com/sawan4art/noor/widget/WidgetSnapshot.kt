@@ -69,7 +69,12 @@ data class WidgetSnapshot(
                 today, settings.latitude, settings.longitude,
                 now.zone, settings.method, settings.isHanafi,
             )
-            val next = PrayerMath.nextPrayer(times, now)
+            // **v2.1.10** — عشاء اليوم السابق بحسابه الحقيقي للفجر القادم
+            val yesterday: PrayerTimes = PrayerMath.compute(
+                today.minusDays(1), settings.latitude, settings.longitude,
+                now.zone, settings.method, settings.isHanafi,
+            )
+            val next = PrayerMath.nextPrayer(times, now, yesterday)
             // alpha62 — بلاغ المالك: «ازل توقيت الشروق من الويدجت تماماً»
             // فالخلايا خمسٌ: الفجر والظهر والعصر والمغرب والعشاء — والظهر
             // يوم الجمعة باسمها «الجمعة» من displayName نفسها.

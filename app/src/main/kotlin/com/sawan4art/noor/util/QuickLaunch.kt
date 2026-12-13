@@ -3,6 +3,7 @@ package com.sawan4art.noor.util
 import android.content.Context
 import com.sawan4art.noor.data.SettingsRepository
 import com.sawan4art.noor.domain.prayer.PrayerMath
+import com.sawan4art.noor.domain.prayer.PrayerTimes
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
@@ -48,7 +49,11 @@ object QuickLaunch {
             method,
             isHanafi,
         )
-        val next = PrayerMath.nextPrayer(times, now)
+        // **v2.1.10** — عشاء اليوم السابق بحسابه الحقيقي للفجر القادم
+        val yesterday: PrayerTimes = PrayerMath.compute(
+            now.toLocalDate().minusDays(1), latitude, longitude, zone, method, isHanafi,
+        )
+        val next = PrayerMath.nextPrayer(times, now, yesterday)
         return NextTarget(next.arabicName, next.target.toInstant().toEpochMilli())
     }
 
