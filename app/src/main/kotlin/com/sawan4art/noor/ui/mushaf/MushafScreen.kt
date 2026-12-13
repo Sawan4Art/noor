@@ -106,6 +106,7 @@ import com.sawan4art.noor.data.mushaf.MushafDb
 import com.sawan4art.noor.data.mushaf.QuranAudioLibrary
 import com.sawan4art.noor.domain.mushaf.MushafAyah
 import com.sawan4art.noor.domain.mushaf.MushafGeometry
+import com.sawan4art.noor.domain.mushaf.MushafHizb
 import com.sawan4art.noor.domain.mushaf.MushafJuz
 import com.sawan4art.noor.domain.mushaf.MushafPages
 import com.sawan4art.noor.domain.mushaf.MushafPlaylist
@@ -980,7 +981,7 @@ private fun MushafPage(
                     shadowElevation = 2.dp,
                 ) {
                     Text(
-                        text = MushafFooterCaption.build(context, pagerState.currentPage + 1),
+                        text = MushafFooterCaption.build(context, page),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
