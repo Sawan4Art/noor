@@ -2554,9 +2554,9 @@ private fun BottomSheet(
  * **الذكاء الجديد** (بلاغ المالك ٢٠٢٦-١١-١٢: نظام تحميلٍ وتشغيلٍ
  * وتخزينٍ ذكيٍّ للآيات):
  * • **التنزيل والتحضير كلهما خلفيةٌ خالصة** — لا `prepare()` متزامناً
- *   على خيط الواجهة قط: كل مشغّل MediaPlayer يُبنى ويُحضَّر في
- *   Dispatchers.IO ثم يُسلَّم جاهزاً تحت القفل، فلا تجميداً للواجهة
- *   ولا تقطيعاً مهما نزلت آياتٌ جديدة.
+ *   محرك Media3 ExoPlayer واحدٌ على خيط الواجهة، وكل تنزيلٍ وتجهيزٍ
+ *   للملفات في الخلفية؛ وقائمة تشغيلٍ تُضاف إليها الآيات الجاهزة
+ *   تدريجياً كي يدير المحرك الانتقال بينها دون ربط MediaPlayer يدوياً.
  * • **الضغطة تُشغّل فوراً** — لا حوارَ تنزيلٍ ولا انتظارَ سورةٍ
  *   كاملة: الآية المطلوبة وحدها تُنزَّل إن غابت ([AyahAudioCache.ensureAyah]
  *   بمسارها الثلاثي: everyayah ← مرآتنا ← islamic.network) وتُحفَظ
@@ -2661,6 +2661,7 @@ object MushafPlayer {
                     if (exo !== engine || index !in queue.indices) return
                     playingIndex = index
                     consecutiveErrors = 0
+                    retryCounts.remove(index)
                     _activeAyah.value = queue[index]
                     _state.value = State(
                         playing = exo.isPlaying,
@@ -2858,6 +2859,7 @@ object MushafPlayer {
             _activeAyah.value = null
             AyahAudioCache.protectedPaths = emptySet()
             engine?.clearMediaItems()
+            appContext?.let { com.sawan4art.noor.audio.QuranAudioService.stop(it) }
             return
         }
         val next = nextIndexOf(index)
@@ -2867,6 +2869,7 @@ object MushafPlayer {
             queue = emptyList()
             _activeAyah.value = null
             AyahAudioCache.protectedPaths = emptySet()
+            appContext?.let { com.sawan4art.noor.audio.QuranAudioService.stop(it) }
             return
         }
         scope.launch { loadAndPlay(next, gen) }
@@ -2882,6 +2885,7 @@ object MushafPlayer {
             engine?.clearMediaItems()
             _activeAyah.value = null
             AyahAudioCache.protectedPaths = emptySet()
+            appContext?.let { com.sawan4art.noor.audio.QuranAudioService.stop(it) }
             return
         }
         scope.launch { loadAndPlay(next, gen) }
