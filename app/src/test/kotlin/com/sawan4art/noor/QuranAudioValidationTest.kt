@@ -1,6 +1,7 @@
 package com.sawan4art.noor
 
 import com.sawan4art.noor.data.mushaf.QuranAudioLibrary
+import com.sawan4art.noor.domain.mushaf.QuranReciters
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
