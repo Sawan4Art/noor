@@ -401,15 +401,30 @@ class QuranAudioRouteTest {
     }
 
     @Test
-    fun `كل القراء يستخدمون مصدر EveryAyah نفسه دون استثناءات`() {
+    fun `كل مصادر الآية الفعلية مفعلة ولا يقتصر المسار على EveryAyah`() {
         for (reciter in QuranReciters.ALL) {
-            val expected = "https://everyayah.com/data/" + reciter.folder + "/002255.mp3"
-            assertEquals(listOf(expected), QuranReciters.ayahSourceUrls(reciter, 2, 255, 262))
-            assertEquals(listOf(expected), QuranReciters.ayahSystemFallbackUrls(reciter, 2, 255))
+            val urls = QuranReciters.ayahSourceUrls(reciter, 2, 255, 262)
+            assertTrue(urls.contains(QuranReciters.ayahUrl(reciter, 2, 255)))
+            assertEquals(urls.distinct(), urls)
+            assertEquals(urls, QuranReciters.ayahSystemFallbackUrls(reciter, 2, 255, 262))
         }
-        for (id in listOf("al_banna", "tablaway", "qatami", "dossary")) {
-            assertTrue(QuranReciters.ayahUrl(QuranReciters.byId(id), 2, 255).startsWith("https://everyayah.com/data/"))
+        val expectedBranches = mapOf(
+            "al_banna" to "ayah-banna",
+            "tablaway" to "ayah-tablawy",
+            "qatami" to "ayah-qatami",
+            "dossary" to "ayah-dossary",
+        )
+        for ((id, branch) in expectedBranches) {
+            val urls = QuranReciters.ayahSourceUrls(QuranReciters.byId(id), 2, 255, 262)
+            assertTrue(urls.any { it.contains("cdn.jsdelivr.net/gh/Sawan4Art/noor-audio@$branch/") })
+            assertTrue(urls.any { it.contains("fastly.jsdelivr.net/gh/Sawan4Art/noor-audio@$branch/") })
+            assertTrue(urls.any { it.contains("raw.githack.com/Sawan4Art/noor-audio/$branch/") })
+            assertTrue(urls.any { it.contains("raw.githubusercontent.com/Sawan4Art/noor-audio/$branch/") })
+            assertTrue(urls.any { it.startsWith("https://everyayah.com/data/") })
         }
+        // أصحاب إصدار CDN عالي الجودة يبدأون به قبل EveryAyah.
+        val afasyUrls = QuranReciters.ayahSourceUrls(QuranReciters.byId("alafasy"), 2, 255, 262)
+        assertTrue(afasyUrls.first().startsWith("https://cdn.islamic.network/quran/audio/128/"))
     }
 
     @Test

@@ -278,15 +278,25 @@ fun pagesAyahUrl(reciter: Reciter, sura: Int, ayah: Int): String? = null
         sura: Int,
         ayah: Int,
         globalAyah: Int,
-    ): List<String> = listOf(ayahUrl(reciter, sura, ayah))
+    ): List<String> = buildList {
+        // المصدر الأسرع بجودة 128 لمن ثبت توافره لهذا القارئ.
+        cdnAyahUrl(reciter, globalAyah)?.let { add(it) }
+        // القراء الأربعة الذين لا يملكون إصدار CDN: جرّب شبكات
+        // الاستضافة المستقلة، ثم raw.githack وraw.githubusercontent.
+        addAll(hostedAyahUrls(reciter, sura, ayah))
+        hostedAyahGithackUrl(reciter, sura, ayah)?.let { add(it) }
+        hostedAyahRawUrl(reciter, sura, ayah)?.let { add(it) }
+        // EveryAyah مصدر شامل، وCDN 64 احتياطي لمن له إصدار مطابق.
+        add(ayahUrl(reciter, sura, ayah))
+        fallbackUrl(reciter, globalAyah)?.let { add(it) }
+    }.distinct()
 
     /**
-     * بدائل DownloadManager بعد فشل اتصالات التطبيق السريعة.
-     * لا نمرر كل المرايا المتشابهة للنظام؛ نستخدم CDN الأساسي وraw
-     * المستقل فقط، حتى لا يتحول فشل التنزيل إلى انتظار طويل متكرر.
+     * مدير تنزيل أندرويد يجرب نفس قائمة المصادر بعد انتهاء محاولات
+     * اتصال التطبيق؛ لا نحصره في EveryAyah وحده.
      */
     fun ayahSystemFallbackUrls(reciter: Reciter, sura: Int, ayah: Int): List<String> =
-        listOf(ayahUrl(reciter, sura, ayah))
+        ayahSourceUrls(reciter, sura, ayah, 1)
 
     /** عدد المصريين: سبعة بمن فيهم نسختا التلاوة المجودة */
     const val EGYPTIAN_COUNT = 7
