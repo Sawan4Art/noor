@@ -280,15 +280,15 @@ fun pagesAyahUrl(reciter: Reciter, sura: Int, ayah: Int): String? = null
         globalAyah: Int,
     ): List<String> = buildList {
         // المصدر الأسرع بجودة 128 لمن ثبت توافره لهذا القارئ.
-        cdnAyahUrl(reciter, globalAyah)?.let(::add)
+        cdnAyahUrl(reciter, globalAyah)?.let { add(it) }
         // القراء الأربعة الذين لا يملكون إصدار CDN: جرّب شبكات
         // الاستضافة المستقلة، ثم raw.githack وraw.githubusercontent.
         addAll(hostedAyahUrls(reciter, sura, ayah))
-        hostedAyahGithackUrl(reciter, sura, ayah)?.let(::add)
-        hostedAyahRawUrl(reciter, sura, ayah)?.let(::add)
+        hostedAyahGithackUrl(reciter, sura, ayah)?.let { add(it) }
+        hostedAyahRawUrl(reciter, sura, ayah)?.let { add(it) }
         // EveryAyah مصدر شامل، وCDN 64 احتياطي لمن له إصدار مطابق.
         add(ayahUrl(reciter, sura, ayah))
-        fallbackUrl(reciter, globalAyah)?.let(::add)
+        fallbackUrl(reciter, globalAyah)?.let { add(it) }
     }.distinct()
 
     /**
