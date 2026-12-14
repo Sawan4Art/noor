@@ -11,6 +11,7 @@ class QuranAudioValidationTest {
     fun allThirtyRecitersResolveToIndependentEveryAyahFolders() {
         assertEquals(30, QuranReciters.ALL.size)
         assertEquals(30, QuranReciters.ALL.map { it.folder }.toSet().size)
+        assertEquals(30, QuranReciters.ALL.map { it.name }.toSet().size)
 
         for (reciter in QuranReciters.ALL) {
             val url = QuranReciters.ayahUrl(reciter, 1, 1)
