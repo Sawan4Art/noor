@@ -17,7 +17,7 @@ class QuranRecitersTest {
         assertEquals(30, QuranReciters.ALL.map { it.folder }.toSet().size)
         assertEquals(30, QuranReciters.ALL.map { it.name }.toSet().size)
         assertEquals(10, QuranReciters.ALL.count { it.origin == QuranReciters.Origin.EGYPTIAN })
-        assertEquals(20, QuranReciters.ALL.count { it.origin == QuranReciters.Origin.Origin.OTHER })
+        assertEquals(20, QuranReciters.ALL.count { it.origin == QuranReciters.Origin.OTHER })
     }
 
     @Test
