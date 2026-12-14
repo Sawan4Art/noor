@@ -33,6 +33,15 @@ class PermissionGateTest {
     }
 
     @Test
+    fun `صلاحية الموقع بالخلفية لا تُطلب إلا عند تفعيل ميزتها`() {
+        val allDenied = PermissionGate.KEYS.associateWith { false }
+        val state = emptyMap<String, PermissionGate.PermState>()
+        val withoutFeature = PermissionGate.KEYS.filterNot { it == "background_location" }
+        assertFalse(PermissionGate.decide(state, allDenied, withoutFeature).contains("background_location"))
+        assertTrue(PermissionGate.decide(state, allDenied, PermissionGate.KEYS).contains("background_location"))
+    }
+
+    @Test
     fun `رفض صلاحيات التنبيه المهمة يعيد الطلب في الفتح التالي`() {
         val state = PermissionGate.KEYS.associateWith { PermissionGate.PermState(asked = true, granted = true) } +
             mapOf(
