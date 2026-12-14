@@ -57,7 +57,7 @@ def check_one(reciter_id: str, url: str):
 
 def main() -> int:
     source = CATALOG.read_text(encoding="utf-8")
-    ids = re.findall(r'Reciter\\("([^"]+)"', source)
+    ids = re.findall(r'Reciter\("([^"]+)"', source)
     if len(ids) != 30 or len(set(ids)) != 30:
         print(f"Expected 30 unique reciter IDs, parsed {len(ids)}", file=sys.stderr)
         return 2
