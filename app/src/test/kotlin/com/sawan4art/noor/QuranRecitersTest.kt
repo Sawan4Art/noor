@@ -145,6 +145,21 @@ class QuranRecitersTest {
     }
 
     @Test
+    fun `مدير التنزيل يستخدم قائمة احتياط قصيرة وموحدة`() {
+        val banna = QuranReciters.byId("al_banna")
+        val bannaUrls = QuranReciters.ayahSystemFallbackUrls(banna, 1, 1, 1)
+        assertEquals(2, bannaUrls.size)
+        assertEquals(QuranReciters.hostedAyahUrl(banna, 1, 1), bannaUrls[0])
+        assertEquals(QuranReciters.ayahUrl(banna, 1, 1), bannaUrls[1])
+        val afasy = QuranReciters.byId("alafasy")
+        val afasyUrls = QuranReciters.ayahSystemFallbackUrls(afasy, 1, 1, 1)
+        assertEquals(3, afasyUrls.size)
+        assertEquals(QuranReciters.cdnAyahUrl(afasy, 1), afasyUrls[0])
+        assertEquals(QuranReciters.ayahUrl(afasy, 1, 1), afasyUrls[1])
+        assertEquals(QuranReciters.fallbackUrl(afasy, 1), afasyUrls[2])
+    }
+
+    @Test
     fun `إصدارات الاحتياط مضبوطة للشيوخ الذين لهم نظير حي`() {
         assertEquals("ar.abdulbasitmurattal", QuranReciters.byId("abdelbaset").fallbackEdition)
         assertEquals("ar.minshawi", QuranReciters.byId("minshawi").fallbackEdition)
