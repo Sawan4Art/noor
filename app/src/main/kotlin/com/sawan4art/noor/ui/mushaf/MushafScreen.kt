@@ -2630,13 +2630,13 @@ object MushafPlayer {
             exo.setHandleAudioBecomingNoisy(true)
             exo.addListener(object : androidx.media3.common.Player.Listener {
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
-                    if (exo !== engine) return
+                    if (exo !== engine || !isCurrentMediaGeneration(exo)) return
                     _playing.value = isPlaying
                     _state.value = _state.value.copy(playing = isPlaying, loading = false)
                 }
 
                 override fun onPlaybackStateChanged(playbackState: Int) {
-                    if (exo !== engine) return
+                    if (exo !== engine || !isCurrentMediaGeneration(exo)) return
                     when (playbackState) {
                         androidx.media3.common.Player.STATE_BUFFERING -> {
                             if (_state.value.track != null) {
@@ -2656,8 +2656,10 @@ object MushafPlayer {
                     mediaItem: androidx.media3.common.MediaItem?,
                     reason: Int,
                 ) {
-                    val index = mediaItem?.mediaId?.toIntOrNull() ?: return
-                    if (exo !== engine || index !in queue.indices) return
+                    val mediaId = mediaItem?.mediaId ?: return
+                    val mediaGeneration = mediaId.substringBefore(':').toLongOrNull() ?: return
+                    val index = mediaId.substringAfter(':').toIntOrNull() ?: return
+                    if (exo !== engine || mediaGeneration != generation || index !in queue.indices) return
                     playingIndex = index
                     consecutiveErrors = 0
                     retryCounts.remove(index)
@@ -2673,7 +2675,7 @@ object MushafPlayer {
                 }
 
                 override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                    if (exo !== engine) return
+                    if (exo !== engine || !isCurrentMediaGeneration(exo)) return
                     handlePlaybackError(generation)
                 }
             })
@@ -2755,9 +2757,13 @@ object MushafPlayer {
         AyahAudioCache.protectedPaths = emptySet()
     }
 
-    private fun item(index: Int, path: String): androidx.media3.common.MediaItem =
+    /** معرّف المسار يحمل جيل التشغيل؛ يمنع callbacks القديمة من التأثير على قارئ جديد. */
+    private fun isCurrentMediaGeneration(exo: androidx.media3.exoplayer.ExoPlayer): Boolean =
+        exo.currentMediaItem?.mediaId?.substringBefore(':')?.toLongOrNull() == generation
+
+    private fun item(index: Int, path: String, gen: Long): androidx.media3.common.MediaItem =
         androidx.media3.common.MediaItem.Builder()
-            .setMediaId(index.toString())
+            .setMediaId("$gen:$index")
             .setUri(android.net.Uri.fromFile(java.io.File(path)))
             .build()
 
@@ -2781,7 +2787,7 @@ object MushafPlayer {
         val exo = player(ctx)
         queuedIndices.clear()
         queuedIndices += index
-        exo.setMediaItem(item(index, path))
+        exo.setMediaItem(item(index, path, gen))
         exo.prepare()
         if (!paused) exo.play()
         refreshProtection()
@@ -2804,7 +2810,7 @@ object MushafPlayer {
                 return@launch
             }
             val exo = engine ?: return@launch
-            exo.addMediaItem(item(index, path))
+            exo.addMediaItem(item(index, path, gen))
             refreshProtection()
         }
     }
