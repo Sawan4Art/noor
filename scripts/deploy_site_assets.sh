@@ -15,6 +15,21 @@ APK="${3:?مسار الـ APK مطلوب}"
 MODE="${4:-full}"
 BRANCH="site-assets"
 
+# لا ننشر أجزاء APK أو بيان موقعٍ من إصدارٍ مختلف عن كود البناء.
+CHECKOUT_VER=$(grep -m1 -E 'versionName *= *"' app/build.gradle.kts | sed -E 's/.*versionName *= *"([^"]+)".*/\\1/')
+CHECKOUT_CODE=$(grep -oE 'versionCode *= *[0-9]+' app/build.gradle.kts | head -1 | grep -oE '[0-9]+')
+if [ "$CHECKOUT_VER" != "$VER" ] || [ "$CHECKOUT_CODE" != "$CODE" ]; then
+  echo "إصدار البناء ($VER/$CODE) لا يطابق Gradle ($CHECKOUT_VER/$CHECKOUT_CODE)"
+  exit 1
+fi
+git fetch origin main
+MAIN_VER=$(git show origin/main:app/build.gradle.kts | grep -m1 -E 'versionName *= *"' | sed -E 's/.*versionName *= *"([^"]+)".*/\\1/')
+MAIN_CODE=$(git show origin/main:app/build.gradle.kts | grep -oE 'versionCode *= *[0-9]+' | head -1 | grep -oE '[0-9]+')
+if [ "$MAIN_VER" != "$VER" ] || [ "$MAIN_CODE" != "$CODE" ]; then
+  echo "main تغيّر إلى إصدارٍ آخر ($MAIN_VER/$MAIN_CODE)؛ أوقف نشر أصول الإصدار القديم"
+  exit 1
+fi
+
 OUT="$(mktemp -d)"
 trap 'rm -rf "$OUT"' EXIT
 python3 "$(dirname "$0")/build_site_assets.py" "$VER" "$CODE" "$APK" "$OUT"
@@ -36,21 +51,23 @@ echo "نُشرت الأجزاء على ${BRANCH} (${COMMIT})"
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 cd "$GIT_DIR_ABS/.."
 
-# ١٥٠ v1.86 — الأجزاء نفسها تُنشر على docs/parts فيُخدمها GitHub Pages
-# (سحابة Fastly — أسرعُ من raw للملفات الثنائية وبلاغ المالك: «تحميل
-# التحديث بقا بطئ شويه») — نسخةٌ واحدةٌ حيّة فقط: القديم يُمسح كي لا
-# يتضخم المستودع بأجزاءٍ كل إصدار
-mkdir -p docs/parts
-rm -rf docs/parts && mkdir -p docs/parts
-cp "$OUT"/parts/* docs/parts/
-git add docs/parts
-
+# الأجزاء تُنسخ إلى docs/parts بعد checkout على main في كل محاولة،
+# حتى لا يمحو git checkout الأجزاء الجديدة قبل إضافتها إلى commit.
 [ "$MODE" = "parts-only" ] && exit 0
 
 # ٢) نسخة الصفحة على main — مع إعادة محاولةٍ لو تقدّم main أثناء البناء
 for i in 1 2 3; do
   git fetch origin main
+  MAIN_VER=$(git show origin/main:app/build.gradle.kts | grep -m1 -E 'versionName *= *"' | sed -E 's/.*versionName *= *"([^"]+)".*/\\1/')
+  MAIN_CODE=$(git show origin/main:app/build.gradle.kts | grep -oE 'versionCode *= *[0-9]+' | head -1 | grep -oE '[0-9]+')
+  if [ "$MAIN_VER" != "$VER" ] || [ "$MAIN_CODE" != "$CODE" ]; then
+    echo "main تقدّم إلى إصدارٍ آخر أثناء البناء ($MAIN_VER/$MAIN_CODE) — لا نكتب بياناً قديماً"
+    exit 1
+  fi
   git checkout -B main origin/main
+  rm -rf docs/parts
+  mkdir -p docs/parts
+  cp "$OUT"/parts/* docs/parts/
   cp "$OUT/version.json" docs/version.json
   git add docs/version.json docs/parts
   if git diff --cached --quiet; then

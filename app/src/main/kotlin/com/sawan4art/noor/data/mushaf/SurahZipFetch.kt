@@ -79,8 +79,7 @@ object SurahZipFetch {
                 dir.listFiles { f -> f.name.startsWith("${target.name}.part.p") }
                     ?.forEach { it.delete() }
             }
-            downloadSingle(url, part, total, onPct)
-            failedState = null
+            failedState = downloadSingle(url, part, total, onPct)
         }
         if (failedState != null) {
             return@runCatching false
@@ -114,10 +113,11 @@ object SurahZipFetch {
                         if (location.isNullOrBlank()) throw IOException("تحويل بلا وجهة")
                         current = absolute(current, location)
                     }
-                    HttpURLConnection.HTTP_PARTIAL -> return Probe(
-                        total = contentRangeTotal(conn.getHeaderField("Content-Range")),
-                        ranges = true,
-                    )
+                    HttpURLConnection.HTTP_PARTIAL -> {
+                        val header = conn.getHeaderField("Content-Range")
+                        val total = contentRangeTotal(header)
+                        return Probe(total, isValidContentRange(header, 0L, 0L, total))
+                    }
                     HttpURLConnection.HTTP_OK -> return Probe(
                         conn.contentLengthLong.takeIf { it > 0 } ?: -1L,
                         ranges = false,
@@ -173,7 +173,7 @@ object SurahZipFetch {
                     val part = parts[chunk.index]
                     for (attempt in 1..CHUNK_ATTEMPTS) {
                         try {
-                            if (downloadChunk(url, chunk, part, written)) return@submit true
+                            if (downloadChunk(url, chunk, part, written, total)) return@submit true
                         } catch (_: Exception) {
                             // محاولة أخرى بعد مهلةٍ قصيرة — والقطعة مستأنفة من موجدها
                         }
@@ -211,10 +211,15 @@ object SurahZipFetch {
         chunk: UpdateDownloadPlan.Chunk,
         part: File,
         written: AtomicLong,
+        total: Long,
     ): Boolean {
         part.parentFile?.mkdirs()
+        if (part.length() > chunk.length()) {
+            written.addAndGet(-chunk.length())
+            part.delete()
+        }
+        if (part.length() == chunk.length()) return true // مكتملة سلفاً
         var from = chunk.start + part.length()
-        if (from > chunk.endInclusive + 1) return true // مكتملة سلفاً
         var current = url
         repeat(MAX_REDIRECTS) {
             val conn = open(current, from = from, to = chunk.endInclusive)
@@ -224,13 +229,11 @@ object SurahZipFetch {
                         val location = conn.getHeaderField("Location") ?: throw IOException("تحويل بلا وجهة")
                         current = absolute(current, location)
                     }
-                    HttpURLConnection.HTTP_PARTIAL, HttpURLConnection.HTTP_OK -> {
-                        if (conn.responseCode == HttpURLConnection.HTTP_OK) {
-                            // المخدم تجاهل النطاق — نبدا القطعة من صفر
-                            written.addAndGet(-part.length())
-                            part.delete()
-                            from = chunk.start
-                        }
+                    HttpURLConnection.HTTP_PARTIAL -> {
+                        if (!isValidContentRange(
+                                conn.getHeaderField("Content-Range"), from, chunk.endInclusive, total,
+                            )
+                        ) throw IOException("نطاق المحتوى لا يطابق القطعة المطلوبة")
                         conn.inputStream.use { input ->
                             FileOutputStream(part, part.length() > 0L && from > chunk.start).use { out ->
                                 val buffer = ByteArray(128 * 1024)
@@ -247,6 +250,7 @@ object SurahZipFetch {
                         }
                         return part.length() == chunk.length()
                     }
+                    HttpURLConnection.HTTP_OK -> throw IOException("الخادم تجاهل طلب Range؛ نرجع للتنزيل المتصل")
                     else -> throw IOException("استجابة غير متوقعة (${conn.responseCode})")
                 }
             } finally {
@@ -312,6 +316,8 @@ object SurahZipFetch {
                     HttpURLConnection.HTTP_OK, HttpURLConnection.HTTP_PARTIAL -> {
                         if (conn.responseCode == HttpURLConnection.HTTP_OK) {
                             from = 0L // تجاهل النطاق — من الصفر
+                        } else if (from <= 0L || !contentRangeStartsAt(conn.getHeaderField("Content-Range"), from, total)) {
+                            throw IOException("استئناف النطاق لا يبدأ من البايت المطلوب")
                         }
                         val append = from > 0L
                         conn.inputStream.use { input ->
@@ -359,11 +365,38 @@ object SurahZipFetch {
     private fun absolute(base: String, location: String): String =
         if (location.startsWith("http")) location else URL(URL(base), location).toString()
 
-    /** الحجم الكلي من رأس `Content-Range: bytes 0-0/12345678` — دالةٌ نقية تُختبر */
-    internal fun contentRangeTotal(header: String?): Long {
-        if (header.isNullOrBlank()) return -1L
-        val slash = header.lastIndexOf('/')
-        if (slash < 0 || slash == header.length - 1) return -1L
-        return header.substring(slash + 1).trim().toLongOrNull() ?: -1L
+    private data class ParsedContentRange(val start: Long, val end: Long, val total: Long)
+
+    private fun parseContentRange(header: String?): ParsedContentRange? {
+        if (header.isNullOrBlank()) return null
+        val match = Regex("bytes\\s+(\\d+)-(\\d+)/(\\d+)", RegexOption.IGNORE_CASE)
+            .matchEntire(header.trim()) ?: return null
+        val start = match.groupValues[1].toLongOrNull() ?: return null
+        val end = match.groupValues[2].toLongOrNull() ?: return null
+        val total = match.groupValues[3].toLongOrNull() ?: return null
+        if (start < 0L || end < start || total <= end) return null
+        return ParsedContentRange(start, end, total)
+    }
+
+    /** الحجم الكلي من رأس Content-Range — دالة نقية تُختبر */
+    internal fun contentRangeTotal(header: String?): Long =
+        parseContentRange(header)?.total ?: -1L
+
+    /** هل استجابة 206 تبدأ من البايت المطلوب وبنفس الحجم المعروف؟ */
+    internal fun contentRangeStartsAt(header: String?, expectedStart: Long, expectedTotal: Long): Boolean {
+        val range = parseContentRange(header) ?: return false
+        return range.start == expectedStart && (expectedTotal <= 0L || range.total == expectedTotal)
+    }
+
+    /** لا تُقبل القطعة إلا إذا طابق رأس الخادم حدودها وحجم الملف الكامل. */
+    internal fun isValidContentRange(
+        header: String?,
+        expectedStart: Long,
+        expectedEnd: Long,
+        expectedTotal: Long,
+    ): Boolean {
+        val range = parseContentRange(header) ?: return false
+        return range.start == expectedStart && range.end == expectedEnd &&
+            range.total == expectedTotal && range.end < range.total
     }
 }

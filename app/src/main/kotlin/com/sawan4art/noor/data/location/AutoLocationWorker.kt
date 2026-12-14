@@ -36,6 +36,12 @@ class AutoLocationWorker(
 
     override suspend fun doWork(): Result {
         val app = applicationContext
+        // إذن الخلفية منفصل عن إذن الموقع أثناء الاستخدام على Android 10+.
+        // إذا سحبه المستخدم لا نحاول قراءة الموقع في الخلفية ولا نكرر فشلاً صامتاً.
+        if (!LocationGateChecker.hasBackgroundLocationPermission(app)) {
+            CrashLog.breadcrumb("AutoLocationWorker: background location permission missing")
+            return Result.success()
+        }
         // البوابات أولاً — بلا إذنٍ أو بلا خدمة موقعٍ لا معنى للدورة
         val gate = LocationGateChecker.check(app)
         if (gate.blocked) return Result.success()

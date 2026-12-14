@@ -33,6 +33,52 @@ class PermissionGateTest {
     }
 
     @Test
+    fun `صلاحية الموقع بالخلفية لا تُطلب إلا عند تفعيل ميزتها`() {
+        val allDenied = PermissionGate.KEYS.associateWith { false }
+        val state = emptyMap<String, PermissionGate.PermState>()
+        val withoutFeature = PermissionGate.KEYS.filterNot { it == "background_location" }
+        assertFalse(PermissionGate.decide(state, allDenied, withoutFeature).contains("background_location"))
+        assertTrue(PermissionGate.decide(state, allDenied, PermissionGate.KEYS).contains("background_location"))
+    }
+
+    @Test
+    fun `رفض إذن الموقع يعاد طلبه فقط عندما تكون ميزة الخلفية فعالة`() {
+        val state = PermissionGate.KEYS.associateWith { PermissionGate.PermState(asked = true, granted = false) }
+        val now = PermissionGate.KEYS.associateWith { it != "location" }
+        assertFalse(PermissionGate.decide(state, now, PermissionGate.KEYS).contains("location"))
+        assertTrue(
+            PermissionGate.decide(
+                state, now, PermissionGate.KEYS, PermissionGate.RETRY_ON_DENIAL + "location",
+            ).contains("location"),
+        )
+    }
+
+    @Test
+    fun `رفض صلاحيات التنبيه المهمة يعيد الطلب في الفتح التالي`() {
+        val state = PermissionGate.KEYS.associateWith { PermissionGate.PermState(asked = true, granted = true) } +
+            mapOf(
+                "notifications" to PermissionGate.PermState(asked = true, granted = false),
+                "exact_alarm" to PermissionGate.PermState(asked = true, granted = false),
+            )
+        val now = allGranted + mapOf("notifications" to false, "exact_alarm" to false)
+        repeat(5) {
+            assertEquals(listOf("notifications", "exact_alarm"), PermissionGate.decide(state, now))
+        }
+    }
+
+    @Test
+    fun `رفض الصلاحيات الاختيارية لا يكرر الطلب بلا داع`() {
+        val state = PermissionGate.KEYS.associateWith { PermissionGate.PermState(asked = true, granted = true) } +
+            mapOf(
+                "location" to PermissionGate.PermState(asked = true, granted = false),
+                "full_screen" to PermissionGate.PermState(asked = true, granted = false),
+                "dnd" to PermissionGate.PermState(asked = true, granted = false),
+            )
+        val now = allGranted + mapOf("location" to false, "full_screen" to false, "dnd" to false)
+        assertTrue(PermissionGate.decide(state, now).isEmpty())
+    }
+
+    @Test
     fun `بلاغ المالك نفسه — عدم الإزعاج المرفوض لا يُطلب في كل فتح`() {
         // سُئل كل شيء ورفض عدم الإزعاج بينما مُنح الباقي
         val state = mapOf(

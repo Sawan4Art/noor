@@ -2661,8 +2661,6 @@ object MushafPlayer {
                     val index = mediaId.substringAfter(':').toIntOrNull() ?: return
                     if (exo !== engine || mediaGeneration != generation || index !in queue.indices) return
                     playingIndex = index
-                    consecutiveErrors = 0
-                    retryCounts.remove(index)
                     _activeAyah.value = queue[index]
                     _state.value = State(
                         playing = exo.isPlaying,
@@ -2679,6 +2677,10 @@ object MushafPlayer {
                         !isCurrentMediaGeneration(exo) ||
                         exo.playbackState != androidx.media3.common.Player.STATE_IDLE
                     ) return
+                    com.sawan4art.noor.util.CrashLog.breadcrumb(
+                        "Media3 playback error code=${error.errorCode} name=${error.errorCodeName} " +
+                            "cause=${error.cause?.javaClass?.simpleName} message=${error.message}",
+                    )
                     handlePlaybackError(generation)
                 }
             })
@@ -2811,6 +2813,10 @@ object MushafPlayer {
 
     private fun handleEnded(gen: Long) {
         if (gen != generation) return
+        // لا نُصفّر عدادات الفشل لمجرد إعادة تعيين MediaItem؛ فقط إكمال آية
+        // بنجاح يقطع سلسلة الأخطاء المتتالية.
+        consecutiveErrors = 0
+        retryCounts.remove(playingIndex)
         val next = nextIndexOf(playingIndex)
         if (next == null) {
             stop()
@@ -2826,7 +2832,7 @@ object MushafPlayer {
         val track = queue.getOrNull(index)
         if (track != null) {
             appContext?.let { ctx ->
-                runCatching { QuranAudioLibrary.ayahFile(ctx, reciterId, track.sura, track.ayah).delete() }
+                runCatching { QuranAudioLibrary.invalidateAyah(ctx, reciterId, track.sura, track.ayah) }
             }
         }
         val attempts = (retryCounts[index] ?: 0) + 1

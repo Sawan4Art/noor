@@ -281,13 +281,16 @@ fun pagesAyahUrl(reciter: Reciter, sura: Int, ayah: Int): String? = null
     ): List<String> = buildList {
         // المصدر الأسرع بجودة 128 لمن ثبت توافره لهذا القارئ.
         cdnAyahUrl(reciter, globalAyah)?.let { add(it) }
-        // القراء الأربعة الذين لا يملكون إصدار CDN: جرّب شبكات
-        // الاستضافة المستقلة، ثم raw.githack وraw.githubusercontent.
-        addAll(hostedAyahUrls(reciter, sura, ayah))
+        // نجرّب شبكة jsDelivr الرئيسية، ثم النطاقين المستقلين githack وraw،
+        // ثم EveryAyah؛ وبعدها فقط مرايا jsDelivr البديلة لتقليل الانتظار
+        // إذا كان النطاق الرئيسي محجوباً على شبكة المستخدم.
+        val hosted = hostedAyahUrls(reciter, sura, ayah)
+        hosted.firstOrNull()?.let { add(it) }
         hostedAyahGithackUrl(reciter, sura, ayah)?.let { add(it) }
         hostedAyahRawUrl(reciter, sura, ayah)?.let { add(it) }
-        // EveryAyah مصدر شامل، وCDN 64 احتياطي لمن له إصدار مطابق.
         add(ayahUrl(reciter, sura, ayah))
+        hosted.drop(1).forEach { add(it) }
+        // CDN 64 احتياطي لمن له إصدار مطابق.
         fallbackUrl(reciter, globalAyah)?.let { add(it) }
     }.distinct()
 
@@ -296,7 +299,14 @@ fun pagesAyahUrl(reciter: Reciter, sura: Int, ayah: Int): String? = null
      * اتصال التطبيق؛ لا نحصره في EveryAyah وحده.
      */
     fun ayahSystemFallbackUrls(reciter: Reciter, sura: Int, ayah: Int, globalAyah: Int): List<String> =
-        ayahSourceUrls(reciter, sura, ayah, globalAyah)
+        listOfNotNull(
+            cdnAyahUrl(reciter, globalAyah),
+            hostedAyahUrl(reciter, sura, ayah),
+            hostedAyahGithackUrl(reciter, sura, ayah),
+            hostedAyahRawUrl(reciter, sura, ayah),
+            ayahUrl(reciter, sura, ayah),
+            fallbackUrl(reciter, globalAyah),
+        ).distinct()
 
     /** عدد المصريين: سبعة بمن فيهم نسختا التلاوة المجودة */
     const val EGYPTIAN_COUNT = 7

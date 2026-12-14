@@ -1,9 +1,14 @@
 package com.sawan4art.noor.ui.settings
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -38,6 +43,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -73,6 +79,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -771,6 +778,54 @@ private fun LocationSection(
     onSetManualLocation: (String, Double, Double) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val context = LocalContext.current
+    var showBackgroundPermissionDialog by remember { mutableStateOf(false) }
+    var showPermissionSettingsDialog by remember { mutableStateOf(false) }
+
+    fun hasForegroundLocation(): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+
+    fun hasBackgroundLocation(): Boolean =
+        Build.VERSION.SDK_INT < 29 ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+
+    val appSettingsIntent = remember(context) {
+        Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.parse("package:${context.packageName}"),
+        )
+    }
+
+    val appSettingsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) {
+        if (hasForegroundLocation() && hasBackgroundLocation()) {
+            onSetAutoLocation(true)
+        }
+    }
+
+    val foregroundPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) {
+        if (hasForegroundLocation()) {
+            if (hasBackgroundLocation()) onSetAutoLocation(true)
+            else showBackgroundPermissionDialog = true
+        } else {
+            showPermissionSettingsDialog = true
+        }
+    }
+
+    val backgroundPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted && hasForegroundLocation()) onSetAutoLocation(true)
+        else showPermissionSettingsDialog = true
+    }
+
     Column {
         // ===== المجموعة الأولى: الموقع الحالي =====
         SettingLabel("موقعك الحالي")
@@ -817,11 +872,87 @@ private fun LocationSection(
             Spacer(Modifier.width(10.dp))
             Switch(
                 checked = settings.autoLocation,
-                onCheckedChange = { onSetAutoLocation(it) },
+                onCheckedChange = { enabled ->
+                    if (!enabled) {
+                        onSetAutoLocation(false)
+                    } else if (hasForegroundLocation() && hasBackgroundLocation()) {
+                        onSetAutoLocation(true)
+                    } else {
+                        showBackgroundPermissionDialog = true
+                    }
+                },
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = scheme.onPrimary,
                     checkedTrackColor = scheme.primary,
                 ),
+            )
+        }
+
+        if (showBackgroundPermissionDialog) {
+            AlertDialog(
+                onDismissRequest = { showBackgroundPermissionDialog = false },
+                title = { Text("السماح بالموقع طوال الوقت") },
+                text = {
+                    Text(
+                        "الميزة دي بتحدّث مواقيت الصلاة كل ربع ساعة حتى لو التطبيق مقفول. " +
+                            "لازم تسمح بالموقع أثناء الاستخدام، وبعدها تسمح بالموقع طوال الوقت " +
+                            "من إعدادات التطبيق على أندرويد 11 وما بعده.",
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            showBackgroundPermissionDialog = false
+                            if (!hasForegroundLocation()) {
+                                foregroundPermissionLauncher.launch(
+                                    arrayOf(
+                                        Manifest.permission.ACCESS_FINE_LOCATION,
+                                        Manifest.permission.ACCESS_COARSE_LOCATION,
+                                    ),
+                                )
+                            } else if (Build.VERSION.SDK_INT >= 30) {
+                                appSettingsLauncher.launch(appSettingsIntent)
+                            } else if (Build.VERSION.SDK_INT >= 29) {
+                                backgroundPermissionLauncher.launch(
+                                    Manifest.permission.ACCESS_BACKGROUND_LOCATION,
+                                )
+                            } else {
+                                onSetAutoLocation(true)
+                            }
+                        },
+                    ) { Text("متابعة") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showBackgroundPermissionDialog = false }) {
+                        Text("لاحقاً")
+                    }
+                },
+            )
+        }
+
+        if (showPermissionSettingsDialog) {
+            AlertDialog(
+                onDismissRequest = { showPermissionSettingsDialog = false },
+                title = { Text("الصلاحية غير مفعّلة") },
+                text = {
+                    Text(
+                        "علشان التحديد التلقائي يشتغل والتطبيق مقفول، افتح إعدادات التطبيق " +
+                            "ثم الأذونات ثم الموقع واختر السماح طوال الوقت.",
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            showPermissionSettingsDialog = false
+                            appSettingsLauncher.launch(appSettingsIntent)
+                        },
+                    ) { Text("فتح إعدادات التطبيق") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showPermissionSettingsDialog = false }) {
+                        Text("إلغاء")
+                    }
+                },
             )
         }
 

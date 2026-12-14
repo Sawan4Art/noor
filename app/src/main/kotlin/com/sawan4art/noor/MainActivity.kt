@@ -35,10 +35,10 @@ class MainActivity : BaseActivity() {
      * لا يطلب التطبيق الاذن مره اخرى الا اذا تم الغاء اذونات منها …
      * و لو حتى حدث المستخدم التطبيق ألا اذا طبعا اضفنا اذن اخر مستقبلا»):
      * لكل إذنٍ حالةٌ في [PermissionGate] تُخزَّن في DataStore — الممنوح
-     * لا يُزاح أبداً حتى بعد أي تحديث، وغيرُ المسأل قطّ يُطلب مرة
-     * (أول فتح أو إذنٌ جديد أضفناه مستقبلاً)، والممنوح الذي فُقد
-     * يُطلب مرةً واحدة كي يعمل التطبيق، والمرفوض بلا سابقة منح لا
-     * يُلحّ. القاعدة القديمة «ذاكرة النسخة» بلا معنى الآن.
+     * لا يُزاح أبداً حتى بعد أي تحديث، وغيرُ المسأل يُطلب، والممنوح
+     * الذي فُقد يُطلب ثانيةً. رفض الإشعارات أو المنبهات الدقيقة يعيد
+     * التوضيح والطلب في الفتح التالي، أما الصلاحيات الاختيارية فلا تكرر
+     * الطلب بعد الرفض الأول. الرفض النهائي يوجّه إلى إعدادات التطبيق.
      *
      * السلسلة الكاملة (بترتيبها المعهود):
      * 1) الموقع الدقيق + التقريبي — المواقيت والقبلة.
@@ -52,6 +52,10 @@ class MainActivity : BaseActivity() {
      */
     private val steps = ArrayDeque<() -> Unit>()
     private var permissionFlowStarted = false
+    private var permissionCheckRunning = false
+    private var permissionFlowInProgress = false
+    private var permissionStateBeforeFlow: Map<String, PermissionGate.PermState> = emptyMap()
+    private var lastPermissionSnapshot: Map<String, Boolean>? = null
 
     /** مفاتيح السلسلة الجارية — تُحفظ حالتها عند اكتمالها */
     private var askedKeys: List<String> = emptyList()
@@ -59,8 +63,8 @@ class MainActivity : BaseActivity() {
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) {
-        // بغض النظر عن النتيجة: الخطوة التالية — والمرفوض نهائياً
-        // يمرّ صامتاً فوراً فتنهي السلسلة بالحالة الفعلية.
+        // بغض النظر عن النتيجة نكمل السلسلة؛ قرار إعادة الطلب محفوظ
+        // في PermissionGate ويُنفذ في الفتح التالي للصلاحيات المهمة.
         launchNextStep()
     }
 
@@ -73,6 +77,7 @@ class MainActivity : BaseActivity() {
     /** الوضع الحقيقي لكل إذن الآن — أساس قرار البوابة وحفظها بعدا */
     private fun currentlyGranted(): Map<String, Boolean> {
         val fine = Manifest.permission.ACCESS_FINE_LOCATION
+        val background = Manifest.permission.ACCESS_BACKGROUND_LOCATION
         val notifications = Manifest.permission.POST_NOTIFICATIONS
         val nm = getSystemService(NOTIFICATION_SERVICE) as? NotificationManager
         val alarm = getSystemService(ALARM_SERVICE) as? AlarmManager
@@ -81,6 +86,10 @@ class MainActivity : BaseActivity() {
                 ContextCompat.checkSelfPermission(this, fine) == PackageManager.PERMISSION_GRANTED ||
                     ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) ==
                     PackageManager.PERMISSION_GRANTED
+                ),
+            "background_location" to (
+                Build.VERSION.SDK_INT < 29 ||
+                    ContextCompat.checkSelfPermission(this, background) == PackageManager.PERMISSION_GRANTED
                 ),
             "notifications" to (
                 Build.VERSION.SDK_INT < 33 ||
@@ -98,6 +107,78 @@ class MainActivity : BaseActivity() {
         )
     }
 
+    private fun permissionCopy(key: String): Pair<String, String> = when (key) {
+        "location" -> "صلاحية الموقع" to "السماح بالموقع يفعّل تحديد مدينتك تلقائياً وحساب المواقيت بدقة أفضل."
+        "background_location" -> "السماح بالموقع طوال الوقت" to "الميزة التلقائية تحتاج الموقع بالخلفية لتحديث المواقيت حتى لو التطبيق مقفول."
+        "notifications" -> "صلاحية الإشعارات مهمة" to "بدونها قد لا تصلك تنبيهات الأذان والأذكار والتحديثات في موعدها."
+        "exact_alarm" -> "صلاحية المنبهات الدقيقة مهمة" to "بدونها قد تتأخر تنبيهات الأذان عن وقتها المحدد."
+        "full_screen" -> "عرض التنبيه فوق القفل" to "السماح بها يتيح إظهار شاشة تنبيه الأذان فوق شاشة القفل؛ ويمكنك الاستمرار بدونها."
+        else -> "صلاحية عدم الإزعاج" to "تسمح للتطبيق بكتم الأصوات بعد الإقامة عند تفعيل الميزة."
+    }
+
+    private fun showPermissionPrompt(
+        key: String,
+        positiveLabel: String,
+        onPositive: () -> Unit,
+    ) {
+        val (title, message) = permissionCopy(key)
+        android.app.AlertDialog.Builder(this)
+            .setTitle(title)
+            .setMessage(message)
+            .setPositiveButton(positiveLabel) { _, _ -> onPositive() }
+            .setNegativeButton("لاحقاً") { _, _ -> launchNextStep() }
+            .setOnCancelListener { launchNextStep() }
+            .show()
+    }
+
+    private fun openAppPermissionSettings() {
+        val intent = Intent(
+            android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            android.net.Uri.parse("package:$packageName"),
+        )
+        runCatching { systemPageLauncher.launch(intent) }
+            .onFailure { launchNextStep() }
+    }
+
+    /** إعادة طلب إذن وقتي مهم؛ وبعد الرفض النهائي نوجّه المستخدم لإعدادات التطبيق. */
+    private fun requestRuntimePermission(key: String, permissions: Array<String>) {
+        val previouslyAsked = permissionStateBeforeFlow[key]?.asked == true
+        if (!previouslyAsked && key != "background_location") {
+            permissionLauncher.launch(permissions)
+            return
+        }
+        if (!previouslyAsked && key == "background_location") {
+            showPermissionPrompt(key, "متابعة") {
+                permissionLauncher.launch(permissions)
+            }
+            return
+        }
+        val canAskAgain = permissions.any { shouldShowRequestPermissionRationale(it) }
+        if (canAskAgain) {
+            showPermissionPrompt(key, "إعادة طلب الصلاحية") {
+                permissionLauncher.launch(permissions)
+            }
+        } else {
+            showPermissionPrompt(key, "فتح إعدادات التطبيق") {
+                openAppPermissionSettings()
+            }
+        }
+    }
+
+    /** صلاحيات صفحات النظام لا تملك حوار Runtime؛ نوضح سبب إعادة فتح الصفحة بعد الرفض. */
+    private fun requestSpecialAccess(key: String, intent: Intent) {
+        val launch: () -> Unit = {
+            runCatching { systemPageLauncher.launch(intent) }
+                .onFailure { launchNextStep() }
+            Unit
+        }
+        if (permissionStateBeforeFlow[key]?.asked == true || key == "exact_alarm" || key == "background_location") {
+            showPermissionPrompt(key, "فتح الإعدادات", launch)
+        } else {
+            launch()
+        }
+    }
+
     /** خطوة واحدة لكل مفتاحٍ من مفاتيح البوابة المقرر طلبه */
     private fun enqueueStep(key: String) {
         val fine = Manifest.permission.ACCESS_FINE_LOCATION
@@ -108,44 +189,64 @@ class MainActivity : BaseActivity() {
                 if (ContextCompat.checkSelfPermission(this, fine) != PackageManager.PERMISSION_GRANTED &&
                     ContextCompat.checkSelfPermission(this, coarse) != PackageManager.PERMISSION_GRANTED
                 ) {
-                    steps.addLast { permissionLauncher.launch(arrayOf(fine, coarse)) }
+                    steps.addLast { requestRuntimePermission("location", arrayOf(fine, coarse)) }
+                }
+            }
+            "background_location" -> {
+                if (Build.VERSION.SDK_INT < 29 ||
+                    currentlyGranted()["location"] != true ||
+                    ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_BACKGROUND_LOCATION) ==
+                    PackageManager.PERMISSION_GRANTED
+                ) return
+                steps.addLast {
+                    if (Build.VERSION.SDK_INT >= 30) {
+                        requestSpecialAccess(
+                            "background_location",
+                            Intent(
+                                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                android.net.Uri.parse("package:$packageName"),
+                            ),
+                        )
+                    } else {
+                        requestRuntimePermission(
+                            "background_location",
+                            arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION),
+                        )
+                    }
                 }
             }
             "notifications" -> {
                 if (Build.VERSION.SDK_INT >= 33 &&
                     ContextCompat.checkSelfPermission(this, notifications) != PackageManager.PERMISSION_GRANTED
                 ) {
-                    steps.addLast { permissionLauncher.launch(arrayOf(notifications)) }
+                    steps.addLast { requestRuntimePermission("notifications", arrayOf(notifications)) }
                 }
             }
             "exact_alarm" -> {
                 if (Build.VERSION.SDK_INT !in 31..32) return
                 steps.addLast {
-                    runCatching {
-                        systemPageLauncher.launch(
-                            Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM),
-                        )
-                    }.onFailure { launchNextStep() } // جهاز لا يعرّف الشاشة — نكمل
+                    requestSpecialAccess(
+                        "exact_alarm",
+                        Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM),
+                    )
                 }
             }
             "full_screen" -> {
                 if (Build.VERSION.SDK_INT < 34) return
                 steps.addLast {
-                    runCatching {
-                        systemPageLauncher.launch(
-                            Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT)
-                                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName),
-                        )
-                    }.onFailure { launchNextStep() }
+                    requestSpecialAccess(
+                        "full_screen",
+                        Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT)
+                            .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName),
+                    )
                 }
             }
             "dnd" -> {
                 steps.addLast {
-                    runCatching {
-                        systemPageLauncher.launch(
-                            Intent(android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS),
-                        )
-                    }.onFailure { launchNextStep() }
+                    requestSpecialAccess(
+                        "dnd",
+                        Intent(android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS),
+                    )
                 }
             }
         }
@@ -153,14 +254,20 @@ class MainActivity : BaseActivity() {
 
     private fun launchNextStep() {
         steps.removeFirstOrNull()?.invoke() ?: run {
-            // السلسلة اكتملت — حالة البوابة تُحفظ بالوضع الفعلي الآن:
-            // المعطي ممنوح، والرافض مسجّل مرفوضاً بلا سابقة منح فلا إلحاح بعده
+            // السلسلة اكتملت — نثبت لقطة الحالة حتى لا نكرر الطلب فور العودة
+            // من نافذة النظام، مع اكتشاف أي صلاحية كانت ممنوحة ثم سُحبت لاحقاً.
+            permissionFlowInProgress = false
+            lastPermissionSnapshot = currentlyGranted()
             lifecycleScope.launch {
                 runCatching {
                     val settings = SettingsRepository(this@MainActivity)
                     val state = PermissionGate.fromJson(settings.permissionGateJsonOnce())
                     val asked = PermissionGate.markAsked(state, askedKeys, currentlyGranted())
                     settings.setPermissionGateJson(PermissionGate.toJson(asked))
+                }.onFailure {
+                    com.sawan4art.noor.util.CrashLog.breadcrumb(
+                        "PermissionGate save failed: ${it.javaClass.simpleName}",
+                    )
                 }
             }
         }
@@ -168,17 +275,34 @@ class MainActivity : BaseActivity() {
 
     /**
      * **بوابة الصلاحيات** — تُقرأ حالة كل إذنٍ من DataStore وتُقارن
-     * بالوضع الحقيقي: يُبنى طلبٌ فقط لمن يلزمه — أولُ مرةٍ أو إذنٌ
-     * جديد أو ممنوحٌ فُقد — والباقي يمضي صامتاً ما دام يعمل.
+     * بالوضع الحقيقي: يُبنى طلبٌ لأول مرة أو بعد سحب إذنٍ ممنوح،
+     * ويُعاد طلب الإشعارات والمنبهات الدقيقة بعد الرفض في الفتح التالي.
      */
-    private fun shouldRunPermissionFlow(): Pair<List<String>, Map<String, Boolean>>? {
+    private suspend fun shouldRunPermissionFlow(): Pair<List<String>, Map<String, Boolean>>? {
+        val settings = SettingsRepository(this@MainActivity)
         val state = runCatching {
-            kotlinx.coroutines.runBlocking {
-                PermissionGate.fromJson(SettingsRepository(this@MainActivity).permissionGateJsonOnce())
-            }
-        }.getOrDefault(emptyMap())
+            PermissionGate.fromJson(settings.permissionGateJsonOnce())
+        }.getOrElse {
+            // فشل القراءة لا يُعامل كأول تشغيل حتى لا نعيد إزعاج المستخدم كل مرة.
+            com.sawan4art.noor.util.CrashLog.breadcrumb(
+                "PermissionGate read failed: ${it.javaClass.simpleName}",
+            )
+            return null
+        }
+        permissionStateBeforeFlow = state
         val now = currentlyGranted()
-        val toAsk = PermissionGate.decide(state, now)
+        val autoLocationEnabled = runCatching { settings.autoLocationOnce() }.getOrDefault(false)
+        val activeKeys = if (autoLocationEnabled) {
+            PermissionGate.KEYS
+        } else {
+            PermissionGate.KEYS.filterNot { it == "background_location" }
+        }
+        val retryKeys = if (autoLocationEnabled) {
+            PermissionGate.RETRY_ON_DENIAL + "location"
+        } else {
+            PermissionGate.RETRY_ON_DENIAL
+        }
+        val toAsk = PermissionGate.decide(state, now, activeKeys, retryKeys)
         return if (toAsk.isEmpty()) null else toAsk to now
     }
 
@@ -277,14 +401,42 @@ class MainActivity : BaseActivity() {
         super.onResume()
         // بوابة الصلاحيات — يُبنى الطلب لمن يلزمه فقط (توجيه المالك alpha57):
         // الممنوح يعمل فلا يُزاح، وأولُ مرةٍ أو المفقود ممنوحٌ كان يُطلب
-        if (!permissionFlowStarted) {
-            val plan = shouldRunPermissionFlow()
-            if (plan != null) {
-                permissionFlowStarted = true
-                askedKeys = plan.first
-                steps.clear()
-                for (key in plan.first) enqueueStep(key)
-                launchNextStep()
+        val currentPermissions = currentlyGranted()
+        val previousPermissions = lastPermissionSnapshot
+        if (permissionFlowStarted && !permissionFlowInProgress && previousPermissions != null) {
+            val permissionWasRevoked = previousPermissions.any { (key, wasGranted) ->
+                wasGranted && currentPermissions[key] == false
+            }
+            if (permissionWasRevoked) {
+                // سُحبت صلاحية كانت ممنوحة أثناء وجود التطبيق في الخلفية.
+                permissionFlowStarted = false
+            } else if (previousPermissions != currentPermissions) {
+                // نحدّث اللقطة أيضاً عند منح صلاحية من صفحة الإعدادات؛
+                // حتى نكتشف سحبها لاحقاً في دورة onResume.
+                lastPermissionSnapshot = currentPermissions
+            }
+        }
+        if (!permissionFlowStarted && !permissionCheckRunning) {
+            permissionCheckRunning = true
+            lifecycleScope.launch {
+                try {
+                    val plan = shouldRunPermissionFlow()
+                    if (plan != null) {
+                        permissionFlowStarted = true
+                        permissionFlowInProgress = true
+                        lastPermissionSnapshot = currentlyGranted()
+                        askedKeys = plan.first
+                        steps.clear()
+                        for (key in plan.first) enqueueStep(key)
+                        launchNextStep()
+                    } else {
+                        // اكتمل الفحص بلا طلب؛ لا نقرأ DataStore مجدداً مع كل onResume.
+                        permissionFlowStarted = true
+                        lastPermissionSnapshot = currentlyGranted()
+                    }
+                } finally {
+                    permissionCheckRunning = false
+                }
             }
         }
         // إشعار «الوقت المتبقي» الدائم + البلاطة السريعة — يظهران مع كل
