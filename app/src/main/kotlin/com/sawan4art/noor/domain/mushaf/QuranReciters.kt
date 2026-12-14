@@ -35,6 +35,28 @@ object QuranReciters {
     /** مجلد التلاوات المفتوح — مصدر الروابط والتنزيل معاً */
     const val DATA_BASE_URL = "https://everyayah.com/data"
 
+    /** روابط مجلدات موثّقة تُحمّل من Firestore وتُحفظ محلياً للعمل دون اتصال. */
+    @Volatile
+    private var remoteBaseUrls: Map<String, String> = emptyMap()
+
+    /** تثبيت روابط Firestore بعد التحقق منها؛ أي معرّف غير موجود يبقى على الفهرس المضمّن. */
+    fun installRemoteBaseUrls(values: Map<String, String>) {
+        remoteBaseUrls = values.filter { (id, url) ->
+            ALL.any { it.id == id } &&
+                runCatching {
+                    val uri = java.net.URI(url)
+                    uri.scheme == "https" &&
+                        uri.host.equals("everyayah.com", ignoreCase = true) &&
+                        uri.path.startsWith("/data/") &&
+                        uri.query == null && uri.userInfo == null
+                }.getOrDefault(false)
+        }.mapValues { it.value.trimEnd('/') }
+    }
+
+    /** رابط المجلد المعتمد للقارئ — قاعدة Firestore الموثّقة أولاً ثم الفهرس المحلي. */
+    fun baseUrl(reciter: Reciter): String =
+        remoteBaseUrls[reciter.id] ?: "$DATA_BASE_URL/${reciter.folder}"
+
     // ===== الاختيارات المصرية العشرة: كل الاختيارات المصرية السابقة محفوظة =====
 
     private val EGYPTIAN = listOf(
@@ -86,7 +108,7 @@ object QuranReciters {
 
     /** الرابط الوحيد المعتمد لتنزيل آية للقارئ المحدد. */
     fun ayahUrl(reciter: Reciter, sura: Int, ayah: Int): String =
-        "$DATA_BASE_URL/${reciter.folder}/${QuranAudioMath.ayahFileName(sura, ayah)}"
+        "${baseUrl(reciter)}/${QuranAudioMath.ayahFileName(sura, ayah)}"
 
     /** عدد عناصر القراء المصريين */
     const val EGYPTIAN_COUNT = 10
