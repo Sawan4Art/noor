@@ -295,8 +295,8 @@ fun pagesAyahUrl(reciter: Reciter, sura: Int, ayah: Int): String? = null
      * مدير تنزيل أندرويد يجرب نفس قائمة المصادر بعد انتهاء محاولات
      * اتصال التطبيق؛ لا نحصره في EveryAyah وحده.
      */
-    fun ayahSystemFallbackUrls(reciter: Reciter, sura: Int, ayah: Int): List<String> =
-        ayahSourceUrls(reciter, sura, ayah, 1)
+    fun ayahSystemFallbackUrls(reciter: Reciter, sura: Int, ayah: Int, globalAyah: Int): List<String> =
+        ayahSourceUrls(reciter, sura, ayah, globalAyah)
 
     /** عدد المصريين: سبعة بمن فيهم نسختا التلاوة المجودة */
     const val EGYPTIAN_COUNT = 7
