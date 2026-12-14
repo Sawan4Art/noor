@@ -67,11 +67,20 @@ class QuranRecitersTest {
     }
 
     @Test
+    fun `all twelve previous choices remain available with their original ids`() {
+        val previousIds = listOf(
+            "abdelbaset", "minshawi", "minshawi_mujawwad", "husary", "husary_mujawwad",
+            "al_banna", "tablaway", "sudais", "muaiqly", "qatami", "dossary", "alafasy",
+        )
+        assertTrue(previousIds.all { id -> QuranReciters.ALL.any { it.id == id } })
+        assertEquals("minshawi_mujawwad", QuranReciters.byId("minshawi_mujawwad").id)
+        assertEquals("husary_mujawwad", QuranReciters.byId("husary_mujawwad").id)
+    }
+
+    @Test
     fun `unknown saved reciter safely falls back to default`() {
         assertEquals("alafasy", QuranReciters.DEFAULT_ID)
         assertEquals("alafasy", QuranReciters.byId("unknown-old-id").id)
-        assertEquals("minshawi", QuranReciters.byId("minshawi_mujawwad").id)
-        assertEquals("husary", QuranReciters.byId("husary_mujawwad").id)
     }
 }
 
