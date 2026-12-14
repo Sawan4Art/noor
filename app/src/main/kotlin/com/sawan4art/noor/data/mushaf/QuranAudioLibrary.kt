@@ -305,7 +305,16 @@ object QuranAudioLibrary {
         val dir = reciterDir(context, reciterId)
         dir.mkdirs()
         val surahs = if (sura in 1..114) listOf(sura) else (1..114)
-        val total = surahs.sumOf { QuranAudioMath.surahFileCount(it, surahCounts[it] ?: 0) }
+        // The dialog normally passes the Mushaf counts, but never treat a
+        // missing/zero count as a successful empty download. Resolve it from
+        // the local Mushaf database before constructing the queue.
+        val resolvedCounts = surahs.associateWith { currentSurah ->
+            val supplied = surahCounts[currentSurah] ?: 0
+            if (supplied > 0) supplied else {
+                runCatching { MushafDb.surahAyahCount(context, currentSurah) }.getOrDefault(0)
+            }
+        }
+        val total = surahs.sumOf { QuranAudioMath.surahFileCount(it, resolvedCounts[it] ?: 0) }
         val done = java.util.concurrent.atomic.AtomicInteger(0)
         var failed = 0
         var cancelled = false
@@ -324,6 +333,10 @@ object QuranAudioLibrary {
         }
 
         publish(active = true)
+        if (total <= 0) {
+            publish(active = false, error = "تعذّر تحديد عدد آيات السورة من قاعدة المصحف؛ لم يبدأ التنزيل")
+            return false
+        }
         val neededBytes = if (sura == 0) 150_000_000L else 15_000_000L
         val usable = runCatching { dir.usableSpace }.getOrDefault(Long.MAX_VALUE)
         if (usable in 0 until neededBytes) {
@@ -332,7 +345,7 @@ object QuranAudioLibrary {
         }
 
         outer@ for (currentSurah in surahs) {
-            val count = QuranAudioMath.surahFileCount(currentSurah, surahCounts[currentSurah] ?: 0)
+            val count = QuranAudioMath.surahFileCount(currentSurah, resolvedCounts[currentSurah] ?: 0)
             val base = done.get()
             fun recount() {
                 done.set(base + surahDownloadedCount(context, reciterId, currentSurah, count))
