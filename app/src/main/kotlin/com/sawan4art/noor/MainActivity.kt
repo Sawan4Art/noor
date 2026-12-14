@@ -35,10 +35,10 @@ class MainActivity : BaseActivity() {
      * لا يطلب التطبيق الاذن مره اخرى الا اذا تم الغاء اذونات منها …
      * و لو حتى حدث المستخدم التطبيق ألا اذا طبعا اضفنا اذن اخر مستقبلا»):
      * لكل إذنٍ حالةٌ في [PermissionGate] تُخزَّن في DataStore — الممنوح
-     * لا يُزاح أبداً حتى بعد أي تحديث، وغيرُ المسأل قطّ يُطلب مرة
-     * (أول فتح أو إذنٌ جديد أضفناه مستقبلاً)، والممنوح الذي فُقد
-     * يُطلب مرةً واحدة كي يعمل التطبيق، والمرفوض بلا سابقة منح لا
-     * يُلحّ. القاعدة القديمة «ذاكرة النسخة» بلا معنى الآن.
+     * لا يُزاح أبداً حتى بعد أي تحديث، وغيرُ المسأل يُطلب، والممنوح
+     * الذي فُقد يُطلب ثانيةً. رفض الإشعارات أو المنبهات الدقيقة يعيد
+     * التوضيح والطلب في الفتح التالي، أما الصلاحيات الاختيارية فلا تكرر
+     * الطلب بعد الرفض الأول. الرفض النهائي يوجّه إلى إعدادات التطبيق.
      *
      * السلسلة الكاملة (بترتيبها المعهود):
      * 1) الموقع الدقيق + التقريبي — المواقيت والقبلة.
@@ -52,6 +52,7 @@ class MainActivity : BaseActivity() {
      */
     private val steps = ArrayDeque<() -> Unit>()
     private var permissionFlowStarted = false
+    private var permissionFlowInProgress = false
     private var permissionStateBeforeFlow: Map<String, PermissionGate.PermState> = emptyMap()
     private var lastPermissionSnapshot: Map<String, Boolean>? = null
 
@@ -153,9 +154,10 @@ class MainActivity : BaseActivity() {
 
     /** صلاحيات صفحات النظام لا تملك حوار Runtime؛ نوضح سبب إعادة فتح الصفحة بعد الرفض. */
     private fun requestSpecialAccess(key: String, intent: Intent) {
-        val launch = {
+        val launch: () -> Unit = {
             runCatching { systemPageLauncher.launch(intent) }
                 .onFailure { launchNextStep() }
+            Unit
         }
         if (permissionStateBeforeFlow[key]?.asked == true) {
             showPermissionPrompt(key, "فتح الإعدادات", launch)
@@ -218,6 +220,7 @@ class MainActivity : BaseActivity() {
         steps.removeFirstOrNull()?.invoke() ?: run {
             // السلسلة اكتملت — نثبت لقطة الحالة حتى لا نكرر الطلب فور العودة
             // من نافذة النظام، مع اكتشاف أي صلاحية كانت ممنوحة ثم سُحبت لاحقاً.
+            permissionFlowInProgress = false
             lastPermissionSnapshot = currentlyGranted()
             lifecycleScope.launch {
                 runCatching {
@@ -355,7 +358,7 @@ class MainActivity : BaseActivity() {
         val currentPermissions = currentlyGranted()
         val previousPermissions = lastPermissionSnapshot
         if (
-            permissionFlowStarted && previousPermissions != null &&
+            permissionFlowStarted && !permissionFlowInProgress && previousPermissions != null &&
             previousPermissions.any { (key, wasGranted) -> wasGranted && currentPermissions[key] == false }
         ) {
             // سُحبت صلاحية كانت ممنوحة أثناء وجود التطبيق في الخلفية.
@@ -365,6 +368,8 @@ class MainActivity : BaseActivity() {
             val plan = shouldRunPermissionFlow()
             if (plan != null) {
                 permissionFlowStarted = true
+                permissionFlowInProgress = true
+                lastPermissionSnapshot = currentPermissions
                 askedKeys = plan.first
                 steps.clear()
                 for (key in plan.first) enqueueStep(key)
