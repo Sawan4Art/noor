@@ -46,6 +46,8 @@ object DownloadStack {
             // مخفيٌّ كلياً — لا إشعاراً ولا سطراً في واجهة التنزيلات
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_HIDDEN)
             .setVisibleInDownloadsUi(false)
+            .setAllowedOverMetered(true)
+            .setAllowedOverRoaming(true)
             .setDestinationInExternalFilesDir(
                 context,
                 Environment.DIRECTORY_DOWNLOADS,
@@ -53,6 +55,8 @@ object DownloadStack {
             )
             // هوية متصفحٍ عادية — بعض الفلاتر تردّ على الهوية الغريبة
             .addRequestHeader("User-Agent", userAgent())
+            .addRequestHeader("Accept", "audio/mpeg,audio/*;q=0.9,*/*;q=0.8")
+            .addRequestHeader("Referer", "https://everyayah.com/")
         val id = dm.enqueue(request)
         if (id < 0L) return@runCatching false
         val query = DownloadManager.Query().setFilterById(id)
@@ -126,8 +130,8 @@ object DownloadStack {
 
     /** هوية الاتصال — متصفحٌ عاديٌّ بلغة أندرويد تمرّ من الفلاتر */
     fun userAgent(): String =
-        "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) " +
-            "Chrome/120.0 Mobile Safari/537.36 NoorAlMuslim/1.93"
+        "Mozilla/5.0 (Linux; Android 11; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) " +
+            "Chrome/120.0.0.0 Mobile Safari/537.36"
 
     /**
      * فحص حيّة مصدرٍ — GET خفيف (أول ٤ كيلوبايت فقط) لمساحة سرعة الشبكة
@@ -138,9 +142,12 @@ object DownloadStack {
         val appResult = runCatching {
             val conn = (URL(url).openConnection() as HttpURLConnection).apply {
                 connectTimeout = 8_000
-                readTimeout = 12_000
+                readTimeout = 30_000
                 instanceFollowRedirects = true
+                useCaches = false
                 setRequestProperty("User-Agent", userAgent())
+                setRequestProperty("Accept", "audio/mpeg,audio/*;q=0.9,*/*;q=0.8")
+                setRequestProperty("Referer", "https://everyayah.com/")
             }
             conn.connect()
             val code = conn.responseCode
