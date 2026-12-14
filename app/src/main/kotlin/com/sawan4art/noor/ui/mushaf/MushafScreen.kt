@@ -2679,6 +2679,10 @@ object MushafPlayer {
                         !isCurrentMediaGeneration(exo) ||
                         exo.playbackState != androidx.media3.common.Player.STATE_IDLE
                     ) return
+                    com.sawan4art.noor.util.CrashLog.breadcrumb(
+                        "Media3 playback error code=${error.errorCode} name=${error.errorCodeName} " +
+                            "cause=${error.cause?.javaClass?.simpleName} message=${error.message}",
+                    )
                     handlePlaybackError(generation)
                 }
             })
