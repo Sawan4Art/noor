@@ -263,7 +263,7 @@ fun pagesAyahUrl(reciter: Reciter, sura: Int, ayah: Int): String? = null
         hostedAyahUrls(reciter, sura, ayah).firstOrNull()
 
     /** أصل raw.githubusercontent — الطريق الثاني المستقلّ للفرع نفسه */
-    const val HOST_AYAH_RAW_BASE_URL = "https://raw.githubusercontent.com/Sawan4Art/noor-audio/refs/heads"
+    const val HOST_AYAH_RAW_BASE_URL = "https://raw.githubusercontent.com/Sawan4Art/noor-audio"
 
     /** رابط آية من فرع الاستضافة على raw — والفراغ لمن بلا فرع */
     fun hostedAyahRawUrl(reciter: Reciter, sura: Int, ayah: Int): String? =

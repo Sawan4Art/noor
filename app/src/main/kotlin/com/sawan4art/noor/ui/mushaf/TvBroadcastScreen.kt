@@ -299,8 +299,8 @@ private fun BoxScope.CenteredStage(
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Box(
             Modifier
-                .fillMaxWidth(widthFraction)
-                .fillMaxHeight(heightFraction)
+                .fillMaxWidth(widthFraction * 0.88f)
+                .fillMaxHeight(heightFraction * 0.88f)
                 .background(Color(design.stageColor), shape)
                 .stageBorder(design, scale, shape),
             contentAlignment = Alignment.Center,
@@ -311,7 +311,7 @@ private fun BoxScope.CenteredStage(
                 ayahText = ayahText,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(scaledDp(22f, scale)),
+                    .padding(scaledDp(16f, scale)),
             )
         }
     }

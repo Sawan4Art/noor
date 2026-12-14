@@ -80,7 +80,7 @@ fun TvAyahStage(
                         text = ayahText,
                         style = TextStyle(
                             fontSize = sp.sp,
-                            lineHeight = (sp * 1.9f).sp,
+                            lineHeight = (sp * 1.65f).sp,
                             fontFamily = androidx.compose.ui.text.font.FontFamily(Font(R.font.uthmanic_hafs)),
                             textAlign = TextAlign.Center,
                         ),
@@ -103,8 +103,8 @@ fun TvAyahStage(
             ) {
                 androidx.compose.material3.Text(
                     text = ayahText,
-                    fontSize = (fitSp * 1.4f).sp,  // v2.1.9 خط أكبر وأوضح
-                    lineHeight = (fitSp * 1.9f).sp,
+                    fontSize = fitSp.sp, // نفس حجم الخط الذي قيس فعلياً لتفادي تمدد النص خارج الرقعة
+                    lineHeight = (fitSp * 1.65f).sp,
                     fontFamily = androidx.compose.ui.text.font.FontFamily(Font(R.font.uthmanic_hafs)),
                     textAlign = TextAlign.Center,
                     color = androidx.compose.ui.graphics.Color(design.textColor),

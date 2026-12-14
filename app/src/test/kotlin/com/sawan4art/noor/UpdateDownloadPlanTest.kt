@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import com.sawan4art.noor.data.update.UpdateDownloadPlan
+import com.sawan4art.noor.data.update.UpdateInstaller
 
 /**
  * عقد تقطيع تنزيل التحديث (alpha61 — بلاغ المالك: «تحميل التحديث صار
@@ -58,5 +59,13 @@ class UpdateDownloadPlanTest {
         val plan = UpdateDownloadPlan.plan(50_000_000L, 8 * 1024 * 1024, 1)
         assertEquals(1, plan.size)
         assertEquals(50_000_000L, plan[0].length())
+    }
+
+    @Test
+    fun `أجزاء الإصدارات المختلفة لا تشترك في اسم الملف المؤقت`() {
+        val oldPart = UpdateInstaller.sourcePartFileName("a".repeat(64), 0)
+        val newPart = UpdateInstaller.sourcePartFileName("b".repeat(64), 0)
+        assertTrue(oldPart != newPart)
+        assertEquals(oldPart, UpdateInstaller.sourcePartFileName("a".repeat(64), 0))
     }
 }

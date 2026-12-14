@@ -109,6 +109,10 @@ object UpdateInstaller {
         return if (actual.equals(expectedSha256, ignoreCase = true)) ShaResult.Ok else ShaResult.Mismatch
     }
 
+    /** أسماء أجزاء مرتبطة ببصمة الإصدار؛ لا يُعاد استخدام جزء من APK قديم لمجرد تساوي حجمه. */
+    internal fun sourcePartFileName(expectedSha256: String, index: Int): String =
+        "$PART_FILE.${expectedSha256.lowercase().take(16)}.src$index"
+
     /** فتح صفحة «السماح من هذا المصدر» — خطوة واحدة تُمنح مرة واحدة فقط */
     fun openInstallPermissionSettings(context: Context) {
         if (Build.VERSION.SDK_INT < 26) return
@@ -237,7 +241,7 @@ object UpdateInstaller {
 
         // الأجزاء واحداً تلو الآخر — كلٌّ مكتملٌ لا يُمسّ والفاشلُ يُستأنف
         for ((index, part) in info.parts.withIndex()) {
-            val partName = "$PART_FILE.src$index"
+            val partName = sourcePartFileName(info.sha256, index)
             val urls = listOf(part.url, part.mirror).filter { it.isNotBlank() }
             if (urls.isEmpty()) return null
             val doneBefore = partBytes.take(index).sum()
@@ -275,7 +279,7 @@ object UpdateInstaller {
         val part = File(dir, PART_FILE)
         BufferedOutputStream(FileOutputStream(part)).use { out ->
             for (index in info.parts.indices) {
-                val pf = File(dir, "$PART_FILE.src$index")
+                val pf = File(dir, sourcePartFileName(info.sha256, index))
                 BufferedInputStream(FileInputStream(pf)).use { input ->
                     val buffer = ByteArray(512 * 1024)
                     while (true) {
@@ -288,7 +292,7 @@ object UpdateInstaller {
             }
             out.flush()
         }
-        for (index in info.parts.indices) File(dir, "$PART_FILE.src$index").delete()
+        for (index in info.parts.indices) File(dir, sourcePartFileName(info.sha256, index)).delete()
 
         // بصمةُ السلامة قبل فتح المثبّت — أصلٌ تالفٌ لا يُعرض على المثبّت أبداً
         // **v2.1.10 — البصمة إلزامية** — بلا بصمةٍ لا لمَّ: السقوط للأصل
@@ -300,7 +304,7 @@ object UpdateInstaller {
                 // كل الأجزاء تُمسح — فجزءٌ تالفٌ بالحجم الصحيح لا يعاد
                 // تركه ليعاد إنتاج التلف في كل محاولةٍ بعده
                 part.delete()
-                for (index in info.parts.indices) File(dir, "$PART_FILE.src$index").delete()
+                for (index in info.parts.indices) File(dir, sourcePartFileName(info.sha256, index)).delete()
                 return DownloadState.Failed(
                     "النسخة نزلت تالفةً من الشبكة — أعد المحاولة وسيُنزَّل سليماً",
                 )
