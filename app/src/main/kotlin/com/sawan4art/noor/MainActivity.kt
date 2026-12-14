@@ -188,7 +188,7 @@ class MainActivity : BaseActivity() {
             }
             "background_location" -> {
                 if (Build.VERSION.SDK_INT < 29 ||
-                    !currentlyGranted()["location"].orFalse() ||
+                    currentlyGranted()["location"] != true ||
                     ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_BACKGROUND_LOCATION) ==
                     PackageManager.PERMISSION_GRANTED
                 ) return
