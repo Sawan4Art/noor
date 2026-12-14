@@ -188,6 +188,7 @@ class MainActivity : BaseActivity() {
             }
             "background_location" -> {
                 if (Build.VERSION.SDK_INT < 29 ||
+                    !currentlyGranted()["location"].orFalse() ||
                     ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_BACKGROUND_LOCATION) ==
                     PackageManager.PERMISSION_GRANTED
                 ) return
@@ -290,7 +291,12 @@ class MainActivity : BaseActivity() {
         } else {
             PermissionGate.KEYS.filterNot { it == "background_location" }
         }
-        val toAsk = PermissionGate.decide(state, now, activeKeys)
+        val retryKeys = if (autoLocationEnabled) {
+            PermissionGate.RETRY_ON_DENIAL + "location"
+        } else {
+            PermissionGate.RETRY_ON_DENIAL
+        }
+        val toAsk = PermissionGate.decide(state, now, activeKeys, retryKeys)
         return if (toAsk.isEmpty()) null else toAsk to now
     }
 
