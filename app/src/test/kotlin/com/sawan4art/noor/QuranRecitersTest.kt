@@ -14,7 +14,6 @@ class QuranRecitersTest {
         assertEquals(30, QuranReciters.COUNT)
         assertEquals(30, QuranReciters.ALL.size)
         assertEquals(30, QuranReciters.ALL.map { it.id }.toSet().size)
-        assertEquals(30, QuranReciters.ALL.map { it.folder }.toSet().size)
         assertEquals(30, QuranReciters.ALL.map { it.name }.toSet().size)
         assertEquals(10, QuranReciters.ALL.count { it.origin == QuranReciters.Origin.EGYPTIAN })
         assertEquals(20, QuranReciters.ALL.count { it.origin == QuranReciters.Origin.OTHER })
@@ -35,29 +34,14 @@ class QuranRecitersTest {
     }
 
     @Test
-    fun allChoicesBuildOnlyEveryAyahUrls() {
-        QuranReciters.ALL.forEach { reciter ->
-            assertEquals(
-                "https://everyayah.com/data/${reciter.folder}/002255.mp3",
-                QuranReciters.ayahUrl(reciter, 2, 255),
-            )
-        }
-    }
-
-    @Test
     fun allPreviousChoicesAndFourRestoredRecitersRemainAvailable() {
         val previousIds = listOf(
             "abdelbaset", "minshawi", "minshawi_mujawwad", "husary", "husary_mujawwad",
             "al_banna", "tablaway", "sudais", "muaiqly", "qatami", "dossary", "alafasy",
         )
         assertTrue(previousIds.all { id -> QuranReciters.ALL.any { it.id == id } })
-        val expected = mapOf(
-            "al_banna" to "mahmoud_ali_al_banna_32kbps",
-            "tablaway" to "Mohammad_al_Tablaway_128kbps",
-            "qatami" to "Nasser_Alqatami_128kbps",
-            "dossary" to "Yasser_Ad-Dussary_128kbps",
-        )
-        expected.forEach { (id, folder) -> assertEquals(folder, QuranReciters.byId(id).folder) }
+        val restoredIds = listOf("al_banna", "tablaway", "qatami", "dossary")
+        assertTrue(restoredIds.all { id -> QuranReciters.ALL.any { it.id == id } })
     }
 
     @Test
@@ -69,16 +53,16 @@ class QuranRecitersTest {
 
 class QuranAudioMathTest {
     @Test
-    fun ayahFileNamesUseThreeDigitsForSurahAndAyah() {
-        assertEquals("001001.mp3", QuranAudioMath.ayahFileName(1, 1))
-        assertEquals("002255.mp3", QuranAudioMath.ayahFileName(2, 255))
-        assertEquals("114006.mp3", QuranAudioMath.ayahFileName(114, 6))
+    fun localAudioFileNamesUseThreeDigitsForSurahAndAyah() {
+        assertEquals("001001.mp3", QuranAudioMath.localAudioFileName(1, 1))
+        assertEquals("002255.mp3", QuranAudioMath.localAudioFileName(2, 255))
+        assertEquals("114006.mp3", QuranAudioMath.localAudioFileName(114, 6))
     }
 
     @Test
     fun surahAndAyahValuesAreSafelyBounded() {
-        assertEquals("114001.mp3", QuranAudioMath.ayahFileName(120, 1))
-        assertEquals("001001.mp3", QuranAudioMath.ayahFileName(1, -5))
+        assertEquals("114001.mp3", QuranAudioMath.localAudioFileName(120, 1))
+        assertEquals("001001.mp3", QuranAudioMath.localAudioFileName(1, -5))
     }
 
     @Test
