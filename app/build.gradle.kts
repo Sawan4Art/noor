@@ -3,6 +3,7 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.google.services)
 }
 
 android {
@@ -67,8 +68,8 @@ android {
         // أما versionCode فيظل متسلسلاً ربيعياً صارماً (+1 لكل إصدار)
         // لأن مثبت أندرويد يرفض أي تنزيلٍ بكودٍ أقل من المنشور قبله
         // (50105 هنا فوق 50104 الإصدار السابق)
-        versionCode = 50121
-        versionName = "2.1.19"
+        versionCode = 50123
+        versionName = "2.1.21"
         // الإصدار 1.104 — ثمانية بلاغات: زر الخطبة لا يؤثر على حجم
         // أيقونات المواقيت ولا الهيدر (انتقل داخل سطر الاسم نفسه فلا
         // ارتفاعاً جديداً ولا تغيّر شكلاً)، نص الخطبة موسّط الشاشة داخل
@@ -443,6 +444,8 @@ android {
 }
 
 dependencies {
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.firestore)
     coreLibraryDesugaring(libs.desugar.jdk.libs)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
