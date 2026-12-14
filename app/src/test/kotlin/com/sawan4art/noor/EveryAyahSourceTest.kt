@@ -25,7 +25,9 @@ class EveryAyahSourceTest {
             "alafasy" to "Alafasy_128kbps",
         )
 
-        assertEquals(12, QuranReciters.ALL.size)
+        assertEquals(30, QuranReciters.ALL.size)
+        assertEquals(30, QuranReciters.ALL.map { it.id }.toSet().size)
+        assertEquals(30, QuranReciters.ALL.map { it.folder }.toSet().size)
         for ((id, folder) in expectedFolders) {
             val reciter = QuranReciters.byId(id)
             assertEquals("مجلد EveryAyah للقارئ $id", folder, reciter.folder)
