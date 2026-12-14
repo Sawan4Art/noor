@@ -1,0 +1,14 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Public catalog metadata and verified EveryAyah URLs are read-only.
+    match /reciters/{reciterId} {
+      allow read: if true;
+      allow write: if false;
+    }
+    match /reciter_surahs/{entryId} {
+      allow read: if true;
+      allow write: if false;
+    }
+  }
+}
