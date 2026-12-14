@@ -33,6 +33,31 @@ class PermissionGateTest {
     }
 
     @Test
+    fun `رفض صلاحيات التنبيه المهمة يعيد الطلب في الفتح التالي`() {
+        val state = PermissionGate.KEYS.associateWith { PermissionGate.PermState(asked = true, granted = true) } +
+            mapOf(
+                "notifications" to PermissionGate.PermState(asked = true, granted = false),
+                "exact_alarm" to PermissionGate.PermState(asked = true, granted = false),
+            )
+        val now = allGranted + mapOf("notifications" to false, "exact_alarm" to false)
+        repeat(5) {
+            assertEquals(listOf("notifications", "exact_alarm"), PermissionGate.decide(state, now))
+        }
+    }
+
+    @Test
+    fun `رفض الصلاحيات الاختيارية لا يكرر الطلب بلا داع`() {
+        val state = PermissionGate.KEYS.associateWith { PermissionGate.PermState(asked = true, granted = true) } +
+            mapOf(
+                "location" to PermissionGate.PermState(asked = true, granted = false),
+                "full_screen" to PermissionGate.PermState(asked = true, granted = false),
+                "dnd" to PermissionGate.PermState(asked = true, granted = false),
+            )
+        val now = allGranted + mapOf("location" to false, "full_screen" to false, "dnd" to false)
+        assertTrue(PermissionGate.decide(state, now).isEmpty())
+    }
+
+    @Test
     fun `بلاغ المالك نفسه — عدم الإزعاج المرفوض لا يُطلب في كل فتح`() {
         // سُئل كل شيء ورفض عدم الإزعاج بينما مُنح الباقي
         val state = mapOf(
