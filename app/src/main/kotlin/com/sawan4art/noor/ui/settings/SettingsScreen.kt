@@ -1915,7 +1915,7 @@ private fun UpdatesSection(
         ) {
             Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
-            Text("مشاركة الرابط")
+            Text("مشاركة الرابط", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall)
         }
     }
 }
