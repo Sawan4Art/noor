@@ -296,7 +296,12 @@ fun pagesAyahUrl(reciter: Reciter, sura: Int, ayah: Int): String? = null
      * اتصال التطبيق؛ لا نحصره في EveryAyah وحده.
      */
     fun ayahSystemFallbackUrls(reciter: Reciter, sura: Int, ayah: Int, globalAyah: Int): List<String> =
-        ayahSourceUrls(reciter, sura, ayah, globalAyah)
+        listOfNotNull(
+            cdnAyahUrl(reciter, globalAyah),
+            hostedAyahUrl(reciter, sura, ayah),
+            ayahUrl(reciter, sura, ayah),
+            fallbackUrl(reciter, globalAyah),
+        ).distinct()
 
     /** عدد المصريين: سبعة بمن فيهم نسختا التلاوة المجودة */
     const val EGYPTIAN_COUNT = 7
