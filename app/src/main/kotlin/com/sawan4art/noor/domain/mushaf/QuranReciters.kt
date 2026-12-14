@@ -81,10 +81,6 @@ object QuranReciters {
     /** الشيخ بالمعرّف — ومعرّف غريب يسير بأمان إلى الافتراضي */
     fun byId(id: String): Reciter = ALL.firstOrNull { it.id == id } ?: ALL.first { it.id == DEFAULT_ID }
 
-    /** رابط آية واحدة للشيخ على مصدر التلاوات — «٣ سورة + ٣ آية.mp3» */
-    fun ayahUrl(reciter: Reciter, sura: Int, ayah: Int): String =
-        "$DATA_BASE_URL/${reciter.folder}/${QuranAudioMath.ayahFileName(sura, ayah)}"
-
     /** الرابط الوحيد المعتمد لتنزيل آية للقارئ المحدد. */
     fun ayahUrl(reciter: Reciter, sura: Int, ayah: Int): String =
         "$DATA_BASE_URL/${reciter.folder}/${QuranAudioMath.ayahFileName(sura, ayah)}"
