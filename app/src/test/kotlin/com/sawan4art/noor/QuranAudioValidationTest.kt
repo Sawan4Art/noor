@@ -27,6 +27,15 @@ class QuranAudioValidationTest {
     }
 
     @Test
+    fun allPreviousTwelveChoicesArePreserved() {
+        val previousIds = listOf(
+            "abdelbaset", "minshawi", "minshawi_mujawwad", "husary", "husary_mujawwad",
+            "al_banna", "tablaway", "sudais", "muaiqly", "qatami", "dossary", "alafasy",
+        )
+        previousIds.forEach { id -> assertTrue(QuranReciters.ALL.any { it.id == id }) }
+    }
+
+    @Test
     fun fourRestoredRecitersUseTheirEveryAyahFolders() {
         val expected = mapOf(
             "al_banna" to "mahmoud_ali_al_banna_32kbps",
