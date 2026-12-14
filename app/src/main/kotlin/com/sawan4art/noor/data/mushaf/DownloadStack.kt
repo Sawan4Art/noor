@@ -25,6 +25,9 @@ import java.net.URL
  */
 object DownloadStack {
 
+    /** نوع الملف المطلوب التحقق منه بعد تنزيل مدير النظام. */
+    enum class FileType { MP3, ZIP }
+
     /** مهلة انتظار مدير النظام للآية الصغيرة — ٩٠ ثانيةً كافيةٌ للـ٢٠٠ك.ب */
     private const val WAIT_MS = 90_000L
     private const val POLL_MS = 350L
@@ -38,6 +41,7 @@ object DownloadStack {
         url: String,
         target: File,
         waitTimeoutMs: Long = WAIT_MS,
+        fileType: FileType = FileType.MP3,
     ): Boolean = runCatching {
         val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
             ?: return@runCatching false
@@ -73,7 +77,7 @@ object DownloadStack {
                     if (statusCol >= 0) {
                         when (cursor.getInt(statusCol)) {
                             DownloadManager.STATUS_SUCCESSFUL -> {
-                                ok = copyFromManager(context, dm, id, target)
+                                ok = copyFromManager(context, dm, id, target, fileType)
                                 terminal = true
                                 return@use
                             }
@@ -109,6 +113,7 @@ object DownloadStack {
         dm: DownloadManager,
         id: Long,
         target: File,
+        fileType: FileType,
     ): Boolean = runCatching {
         dm.openDownloadedFile(id).use { parcel ->
             target.parentFile?.mkdirs()
@@ -124,11 +129,30 @@ object DownloadStack {
             // v1.100 «الفاتحه لا تعمل صوتياً بالرغم من تنزيلها». الآن
             // الرد غير الصوتي يُحذف قبل التسمية فتعود المحاولة فشلاً
             // صريحاً وتمضي في الطريق التالي
-            if (!QuranAudioLibrary.isAudioFile(tmp)) {
+            val valid = when (fileType) {
+                FileType.MP3 -> QuranAudioLibrary.isAudioFile(tmp)
+                FileType.ZIP -> isZipFile(tmp)
+            }
+            if (!valid) {
                 tmp.delete()
                 return false
             }
             QuranAudioLibrary.finalizeDownloadFile(tmp, target)
+        }
+    }.getOrDefault(false)
+
+    /** تحقق سريع من توقيع ZIP قبل اعتماد أرشيف السورة. */
+    internal fun isZipFile(file: File): Boolean = runCatching {
+        if (!file.isFile || file.length() < 4L) return@runCatching false
+        java.io.FileInputStream(file).use { input ->
+            val signature = ByteArray(4)
+            if (input.read(signature) != 4) return@use false
+            signature[0] == 0x50.toByte() &&
+                signature[1] == 0x4B.toByte() &&
+                (
+                    (signature[2] == 0x03.toByte() && signature[3] == 0x04.toByte()) ||
+                    (signature[2] == 0x05.toByte() && signature[3] == 0x06.toByte())
+                )
         }
     }.getOrDefault(false)
 
