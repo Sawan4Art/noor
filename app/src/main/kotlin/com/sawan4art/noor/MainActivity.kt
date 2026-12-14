@@ -87,6 +87,10 @@ class MainActivity : BaseActivity() {
                     ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) ==
                     PackageManager.PERMISSION_GRANTED
                 ),
+            "background_location" to (
+                Build.VERSION.SDK_INT < 29 ||
+                    ContextCompat.checkSelfPermission(this, background) == PackageManager.PERMISSION_GRANTED
+                ),
             "notifications" to (
                 Build.VERSION.SDK_INT < 33 ||
                     ContextCompat.checkSelfPermission(this, notifications) == PackageManager.PERMISSION_GRANTED
@@ -387,12 +391,18 @@ class MainActivity : BaseActivity() {
         // الممنوح يعمل فلا يُزاح، وأولُ مرةٍ أو المفقود ممنوحٌ كان يُطلب
         val currentPermissions = currentlyGranted()
         val previousPermissions = lastPermissionSnapshot
-        if (
-            permissionFlowStarted && !permissionFlowInProgress && previousPermissions != null &&
-            previousPermissions.any { (key, wasGranted) -> wasGranted && currentPermissions[key] == false }
-        ) {
-            // سُحبت صلاحية كانت ممنوحة أثناء وجود التطبيق في الخلفية.
-            permissionFlowStarted = false
+        if (permissionFlowStarted && !permissionFlowInProgress && previousPermissions != null) {
+            val permissionWasRevoked = previousPermissions.any { (key, wasGranted) ->
+                wasGranted && currentPermissions[key] == false
+            }
+            if (permissionWasRevoked) {
+                // سُحبت صلاحية كانت ممنوحة أثناء وجود التطبيق في الخلفية.
+                permissionFlowStarted = false
+            } else if (previousPermissions != currentPermissions) {
+                // نحدّث اللقطة أيضاً عند منح صلاحية من صفحة الإعدادات؛
+                // حتى نكتشف سحبها لاحقاً في دورة onResume.
+                lastPermissionSnapshot = currentPermissions
+            }
         }
         if (!permissionFlowStarted && !permissionCheckRunning) {
             permissionCheckRunning = true
