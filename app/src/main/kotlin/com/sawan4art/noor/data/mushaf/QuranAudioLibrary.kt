@@ -21,7 +21,6 @@ import java.io.RandomAccessFile
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
-undefined
 /**
  * مكتبة تنزيل أصوات القرآن.
  * EveryAyah هو المصدر الوحيد لكل القراء. تنزيل الآية والسورة يستخدمان
@@ -296,8 +295,8 @@ object QuranAudioLibrary {
     }
 
     /**
-     * تنزيل سورة أو المصحف كاملاً. كل آية تأتي من EveryAyah فقط،
-     * والملفات المكتملة تُتخطى عند الاستكمال.
+     * تنزيل سورة أو المصحف كاملاً من EveryAyah فقط.
+     * الملفات المكتملة تُتخطى، وكل آية فاشلة يعاد طلبها قبل حساب النتيجة.
      */
     private suspend fun downloadInternal(
         context: Context,
@@ -309,106 +308,92 @@ object QuranAudioLibrary {
         val reciter = QuranReciters.byId(reciterId)
         val dir = reciterDir(context, reciterId)
         dir.mkdirs()
-
-
-        // قائمة العمل: سورة واحدة أو ١١٤ للمصحف كامل
         val surahs = if (sura in 1..114) listOf(sura) else (1..114)
         val total = surahs.sumOf { QuranAudioMath.surahFileCount(it, surahCounts[it] ?: 0) }
         val done = java.util.concurrent.atomic.AtomicInteger(0)
         var failed = 0
         var cancelled = false
 
-        fun publish(active: Boolean, error: String = "", phase: String = "") {
+        fun publish(active: Boolean, error: String = "") {
             _downloads.value = _downloads.value + (
                 stateKey to DownloadState(
-                    reciterId = reciterId, sura = sura,
-                    done = done.get(), total = total, active = active, error = error,
-                    phase = phase,
+                    reciterId = reciterId,
+                    sura = sura,
+                    done = done.get(),
+                    total = total,
+                    active = active,
+                    error = error,
                 )
-                )
+            )
         }
-        publish(active = true)
 
-        // فحص المساحة قبل أي بايت (alpha63): جهازٌ ممتلئٌ هو أصلٌ شائع
-        // لبلاغ «يفشل ولا يكمل» — الرسالة الآن صريحة بدل تعذّرٍ غامض
+        publish(active = true)
         val neededBytes = if (sura == 0) 150_000_000L else 15_000_000L
         val usable = runCatching { dir.usableSpace }.getOrDefault(Long.MAX_VALUE)
         if (usable in 0 until neededBytes) {
-            publish(
-                active = false,
-                error = "مساحة التخزين شارفت على الامتلاء — امسح تنزيلاً " +
-                    "لا تستعمله أو ملفات أخرى ثم أعد المحاولة",
-            )
+            publish(active = false, error = "مساحة التخزين شارفت على الامتلاء — امسح ملفات غير ضرورية ثم أعد المحاولة")
             return false
         }
 
-        outer@ for (s in surahs) {
-            val count = QuranAudioMath.surahFileCount(s, surahCounts[s] ?: 0)
+        outer@ for (currentSurah in surahs) {
+            val count = QuranAudioMath.surahFileCount(currentSurah, surahCounts[currentSurah] ?: 0)
             val base = done.get()
             fun recount() {
-                done.set(base + surahDownloadedCount(context, reciterId, s, count))
+                done.set(base + surahDownloadedCount(context, reciterId, currentSurah, count))
             }
 
-            // تنزيل الآيات الناقصة من EveryAyah فقط.
-            val missing1 = missingAyahs(context, reciterId, s, count)
-            if (missing1.isNotEmpty()) {
+            val missing = missingAyahs(context, reciterId, currentSurah, count)
+            if (missing.isNotEmpty()) {
                 runParallelAyahs(
-                    context, reciter, dir, reciterId, s, missing1,
+                    context, reciter, reciterId, currentSurah, missing,
                     abortLimit = EARLY_ABORT_FAILURES,
-                    onProgress = { publish(active = true) },
+                    onProgress = { recount(); publish(active = true) },
                     onError = { failedCount ->
-                        // سبب الفشل يُرى — والمساحة الممتلئة أول المشتبهات
-                        val spaceTight = runCatching { dir.usableSpace }
-                            .getOrDefault(Long.MAX_VALUE) < 50_000_000L
+                        val spaceTight = runCatching { dir.usableSpace }.getOrDefault(Long.MAX_VALUE) < 50_000_000L
                         publish(
                             active = true,
-                            error = when {
-                                spaceTight -> "مساحة التخزين شارفت على الامتلاء — " +
-                                    "امسح ملفات ثم أعد المحاولة لتكملة المتبقي"
-                                else -> "تعذّر " + MushafSurahs.arabicDigits(failedCount) +
-                                    " آية حتى الآن — التنزيل يُكمل وإعادة الضغطة تكملتها"
+                            error = if (spaceTight) {
+                                "مساحة التخزين شارفت على الامتلاء — امسح ملفات ثم أعد المحاولة"
+                            } else {
+                                "تعذّر تنزيل " + MushafSurahs.arabicDigits(failedCount) +
+                                    " آية مؤقتاً — جارٍ استكمال المحاولات"
                             },
                         )
                     },
                 )
-                recount()
-                publish(active = true)
             }
-            cancelled = cancelled || !kotlinx.coroutines.currentCoroutineContext().isActive
+
+            cancelled = !kotlinx.coroutines.currentCoroutineContext().isActive
             if (cancelled) break@outer
 
-            // الجولة الأخيرة تعيد تجربة كل آية لم تكتمل بعد الاستسلام المبكر.
-            val missing3 = missingAyahs(context, reciterId, s, count)
-            if (missing3.isNotEmpty()) {
+            // الجولة الثانية تمر على كل الآيات المتبقية بلا إيقاف مبكر.
+            val remaining = missingAyahs(context, reciterId, currentSurah, count)
+            if (remaining.isNotEmpty()) {
                 runParallelAyahs(
-                    context, reciter, dir, reciterId, s, missing3,
+                    context, reciter, reciterId, currentSurah, remaining,
                     abortLimit = 0,
-                    onProgress = { publish(active = true) },
-                    onError = { /* الحساب النهائي يغطي البقية */ },
+                    onProgress = { recount(); publish(active = true) },
+                    onError = { },
                 )
-                recount()
-                publish(active = true)
             }
-            cancelled = cancelled || !kotlinx.coroutines.currentCoroutineContext().isActive
+
+            recount()
+            publish(active = true)
+            cancelled = !kotlinx.coroutines.currentCoroutineContext().isActive
             if (cancelled) break@outer
-            failed += count - surahDownloadedCount(context, reciterId, s, count)
+            failed += count - surahDownloadedCount(context, reciterId, currentSurah, count)
         }
-        val message = if (cancelled || failed <= 0) {
+
+        val message = if (cancelled || failed == 0) {
             ""
         } else {
-            // فحص EveryAyah بطريقتَي الاتصال المتاحتين لعرض سبب الفشل.
             withContext(Dispatchers.IO) {
-                val probeSura = surahs.last()
-                val probeAyah = missingAyahs(context, reciterId, probeSura, 1)
-                    .firstOrNull() ?: 1
-                                runCatching {
-                    failureWithDiagnosis(
-                        failed,
-                        diagnoseSources(context, reciter, probeSura, probeAyah),
-                    )
+                val probeSurah = surahs.last()
+                val probeAyah = missingAyahs(context, reciterId, probeSurah, 1).firstOrNull() ?: 1
+                runCatching {
+                    failureWithDiagnosis(failed, diagnoseSources(context, reciter, probeSurah, probeAyah))
                 }.getOrDefault(
-                    "اكتمل مع تعذُّر ${MushafSurahs.arabicDigits(failed)} آية" +
-                        " — أعد المحاولة لتكملتها، والمحمّل باقٍ بلا مس",
+                    "اكتمل مع تعذّر ${MushafSurahs.arabicDigits(failed)} آية — أعد المحاولة لتكملتها",
                 )
             }
         }
@@ -416,39 +401,26 @@ object QuranAudioLibrary {
         return !cancelled && failed == 0
     }
 
-    /** قرار الاستسلام المبكر — دالةٌ نقية تُختبر: نجاحٌ صفرٌ وفشلٌ بلغ الحد
-     *  يعني شبكةً غير مجدية، وأي نجاحٍ واحدٍ يلغي الاستسلام فالمصدر حيّ */
+    /** قرار إيقاف الجولة الأولى عند فشل متتابع بلا أي نجاح. */
     internal fun shouldAbortPerAyah(successes: Int, failures: Int, limit: Int): Boolean =
         limit > 0 && successes == 0 && failures >= limit
 
-    /** الآيات الغائبة من القرص لهذه السورة — الموجودة كاملةً لا تُمسّ */
+    /** الآيات الغائبة أو التالفة فقط. */
     private fun missingAyahs(context: Context, reciterId: String, sura: Int, count: Int): List<Int> =
-        (1..count).filter { ayah ->
-            val f = ayahFile(context, reciterId, sura, ayah)
-            !isAudioFile(f)
-        }
+        (1..count).filter { ayah -> !isAudioFile(ayahFile(context, reciterId, sura, ayah)) }
 
-    /**
-     * مرورٌ موازٍ على آياتٍ معطاة — كل آيةٍ عاملةٌ مستقلة بعمّال
-     * [PARALLEL_AYAH_WORKERS]، والموجودة على القرص تُتخطى (المرور
-     * يُستدعى بالغائبة فقط)، والفاشلة تُعاد حتى ثلاثٍ ثم تُحصى ولا
-     * تُميت البقية. إلغاء النافج يوقف كل العمال، و[abortLimit] > 0
-     * يوقف المرور حين نجاحٌ صفرٌ وفشلٌ بلغ الحد (استسلامٌ مبكرٌ
-     * يوقف الجولة الأولى قبل إعادة تجربة الآيات المتبقية).
-     * يرجع عدد الناجح في هذا المرور.
-     */
+    /** تنزيل متوازٍ من رابط EveryAyah نفسه، مع محاولتين إضافيتين لكل آية. */
     private suspend fun runParallelAyahs(
         context: Context,
         reciter: QuranReciters.Reciter,
-        dir: File,
         reciterId: String,
         sura: Int,
         ayahs: List<Int>,
         abortLimit: Int,
         onProgress: () -> Unit,
         onError: (Int) -> Unit,
-    ): Int {
-        if (ayahs.isEmpty()) return 0
+    ) {
+        if (ayahs.isEmpty()) return
         val successes = java.util.concurrent.atomic.AtomicInteger(0)
         val failures = java.util.concurrent.atomic.AtomicInteger(0)
         kotlinx.coroutines.coroutineScope {
@@ -457,33 +429,29 @@ object QuranAudioLibrary {
                 launch {
                     semaphore.withPermit {
                         if (!kotlinx.coroutines.currentCoroutineContext().isActive) return@withPermit
-                        if (shouldAbortPerAyah(successes.get(), failures.get(), abortLimit)) {
-                            return@withPermit
-                        }
+                        if (shouldAbortPerAyah(successes.get(), failures.get(), abortLimit)) return@withPermit
                         val target = ayahFile(context, reciterId, sura, ayah)
                         var ok = withContext(Dispatchers.IO) {
-                            fetchAyahFile(context, reciter, sura, ayah)
+                            fetchAyahFile(context, reciter, sura, ayah, target)
                         }
                         for (attempt in 1..2) {
                             if (ok) break
                             if (!kotlinx.coroutines.currentCoroutineContext().isActive) return@withPermit
                             delay(1_500L * attempt)
                             ok = withContext(Dispatchers.IO) {
-                                fetchAyahFile(context, reciter, sura, ayah, target, allowZip = false)
+                                fetchAyahFile(context, reciter, sura, ayah, target)
                             }
                         }
                         if (ok) {
                             successes.incrementAndGet()
                             onProgress()
                         } else {
-                            failures.incrementAndGet()
-                            onError(failures.get())
+                            onError(failures.incrementAndGet())
                         }
                     }
                 }
             }
         }
-        return successes.get()
     }
 
     /** تنزيل آية واحدة من EveryAyah فقط، مع قفل يمنع الكتابة المتزامنة. */
@@ -496,66 +464,47 @@ object QuranAudioLibrary {
     ): Boolean {
         val lock = ayahFileLocks.computeIfAbsent(target.absolutePath) { Any() }
         return synchronized(lock) {
-            // قد يكون مسار تنزيلٍ آخر (التشغيل أو تنزيل السورة) أكمل الملف أثناء انتظار القفل.
             if (isAudioFile(target)) {
                 true
             } else {
                 val url = QuranReciters.ayahUrl(reciter, sura, ayah)
-                val appDownloaded = downloadViaAppStack(
-                    url, target, connectTimeoutMs = 10_000, readTimeoutMs = 30_000,
-                )
-                downloaded = appDownloaded || DownloadStack.fetchViaManager(
-                    context, url, target, waitTimeoutMs = 20_000L,
-                )
-                downloaded
-                downloaded
+                downloadViaAppStack(url, target, 10_000, 30_000) ||
+                    DownloadStack.fetchViaManager(context, url, target, waitTimeoutMs = 20_000L)
             }
         }
     }
 
     /** جلب آية واحدة عند الطلب؛ لا يُستخدم أي مصدر سوى EveryAyah. */
-    suspend fun fetchSingleAyah(context: Context, reciterId: String, sura: Int, ayah: Int): Boolean =
-        withContext(Dispatchers.IO) {
-            val reciter = QuranReciters.byId(reciterId)
-            val target = ayahFile(context, reciterId, sura, ayah)
-            if (isAudioFile(target)) return@withContext true
+    suspend fun fetchSingleAyah(
+        context: Context,
+        reciterId: String,
+        sura: Int,
+        ayah: Int,
+    ): Boolean = withContext(Dispatchers.IO) {
+        val reciter = QuranReciters.byId(reciterId)
+        val target = ayahFile(context, reciterId, sura, ayah)
+        if (isAudioFile(target)) return@withContext true
+        fetchAyahFile(context, reciter, sura, ayah, target)
+    }
 
-            // التشغيل يطلب آية واحدة: نحمّل ملفها فقط من المصدر الأسرع.
-            // لا ننزّل ZIP قد يصل إلى 100+ MB لمجرد تشغيل آية؛ تنزيل
-            // السورة المضغوطة يظل احتياطياً في مسار تنزيل السورة نفسه.
-            fetchAyahFile(
-                context = context,
-                reciter = reciter,
-                sura = sura,
-                ayah = ayah,
-                target = target,
-            )
-        }
-
-    /** تنزيل رابطٍ إلى الملف الهدف — false لأي عطلٍ أو ردٍّ غير سليم */
-    /**
-     * فحص مصدرٍ حيٍّ بطلبٍ مقطعيٍّ قصيرٍ — للتشخيص لا للتنزيل: عند فشل
-     * سورةٍ كاملةٍ يُسأل كل طريقٍ من طرق الشيخ عن حيويته فيُعرض الناتج
-     * للمستخدم في رسالة الفشل، فتُعرف شبكةُ المالك الحقيقية من بلاغه
-     * بلا تخمينٍ أعمى (v1.87 — ستة إصداراتٍ من التخمين كافية).
-     */
+    /** فحص رابط EveryAyah الوحيد للتحقق من استجابة صوتية فعلية. */
     internal fun probeSource(url: String): Boolean = runCatching {
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 8_000
             readTimeout = 8_000
             instanceFollowRedirects = true
+            useCaches = false
             setRequestProperty("Range", "bytes=0-65535")
             setRequestProperty("User-Agent", DownloadStack.userAgent())
             setRequestProperty("Accept", "audio/mpeg,audio/*;q=0.9,*/*;q=0.8")
+            setRequestProperty("Referer", "https://everyayah.com/")
         }
         try {
             if (conn.responseCode !in 200..299) return@runCatching false
             val contentType = (conn.contentType ?: "").lowercase()
-            if (
-                contentType.contains("text/") ||
-                contentType.contains("application/json") ||
-                contentType.contains("application/xhtml")
-            ) return@runCatching false
+            if (contentType.contains("text/") || contentType.contains("application/json")) {
+                return@runCatching false
+            }
             conn.inputStream.use { input ->
                 val prefix = ByteArray(64 * 1024)
                 val count = input.read(prefix)
@@ -569,7 +518,7 @@ object QuranAudioLibrary {
         }
     }.getOrDefault(false)
 
-    /** تشخيص رابط EveryAyah الوحيد عبر اتصال التطبيق ومدير تنزيل أندرويد. */
+    /** تشخيص رابط EveryAyah نفسه عبر طريقتَي التنزيل المتاحتين. */
     internal fun diagnoseSources(
         context: Context,
         reciter: QuranReciters.Reciter,
@@ -577,22 +526,13 @@ object QuranAudioLibrary {
         ayah: Int,
     ): List<Pair<String, Boolean>> {
         val url = QuranReciters.ayahUrl(reciter, sura, ayah)
-        val appAlive = probeSource(url)
-        val managerAlive = DownloadStack.probe(context, url).contains("النظام: ✓")
         return listOf(
-            "EveryAyah (اتصال التطبيق)" to appAlive,
-            "EveryAyah (مدير التنزيل)" to managerAlive,
+            "EveryAyah (اتصال التطبيق)" to probeSource(url),
+            "EveryAyah (مدير التنزيل)" to DownloadStack.probe(context, url).contains("النظام: ✓"),
         )
     }
 
-    /**
-     * رسالة الفشل بالتشخيص    }
-
-    /**
-     * رسالة الفشل بالتشخيص — نقيةٌ للاختبار: «اكتمل مع تعذُّر N آية»
-     * ثم حالة كل طريقٍ حيٌّ أو ميتٌ على شبكة المستخدم بعلامةٍ واضحة،
-     * ونصيحةٌ واحدةٌ عمليةٌ بحسب ما حيَّ من الطرق.
-     */
+    /** رسالة تشخيص للفشل دون الإشارة إلى أي مصدر آخر. */
     internal fun failureWithDiagnosis(
         failedCount: Int,
         probes: List<Pair<String, Boolean>>,
@@ -606,20 +546,8 @@ object QuranAudioLibrary {
             aliveCount < probes.size -> " — أعد المحاولة؛ إحدى طريقتَي التنزيل ما زالت تعمل"
             else -> " — أعد المحاولة لتكملة الآيات المتبقية"
         }
-        return "اكتمل مع تعذُّر ${MushafSurahs.arabicDigits(failedCount)} آية — حالة EveryAyah: $states$advice"
+        return "اكتمل مع تعذّر ${MushafSurahs.arabicDigits(failedCount)} آية — حالة EveryAyah: $states$advice"
     }
-
-    /**
-     * **v1.93 — بلاغ المالك: «مشكله الاربع اصوات لسه مفيش ايه واحده
-     * بتتحمل منهم … جرب تشغلهم بنفس الطريقه اللي البقاي شغال بيهم»** —
-     * تنزيلٌ بطريقين متتاليين: مخّ التطبيق أولاً، وعند فشله على شبكةٍ
-     * ما **مدير تنزيل النظام DownloadManager** نفسه الذي تنزل به
-     * تحديثاتُ التطبيق من النطاق المضمون على شبكة المالك بنجاحٍ في كل
-     * إصدار — فالطريق الذي يعمل على جهازه صار طريقَ الآيات أيضاً.
-     */
-    private fun downloadTo(context: Context, url: String, target: File): Boolean =
-        downloadViaAppStack(url, target) ||
-            DownloadStack.fetchViaManager(context, url, target)
 
     private fun downloadViaAppStack(
         url: String,
