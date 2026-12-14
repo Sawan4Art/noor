@@ -53,16 +53,16 @@ class QuranRecitersTest {
 
 class QuranAudioMathTest {
     @Test
-    fun ayahFileNamesUseThreeDigitsForSurahAndAyah() {
+    fun localAudioFileNamesUseThreeDigitsForSurahAndAyah() {
         assertEquals("001001.mp3", QuranAudioMath.localAudioFileName(1, 1))
-        assertEquals("002255.mp3", QuranAudioMath.ayahFileName(2, 255))
-        assertEquals("114006.mp3", QuranAudioMath.ayahFileName(114, 6))
+        assertEquals("002255.mp3", QuranAudioMath.localAudioFileName(2, 255))
+        assertEquals("114006.mp3", QuranAudioMath.localAudioFileName(114, 6))
     }
 
     @Test
     fun surahAndAyahValuesAreSafelyBounded() {
-        assertEquals("114001.mp3", QuranAudioMath.ayahFileName(120, 1))
-        assertEquals("001001.mp3", QuranAudioMath.ayahFileName(1, -5))
+        assertEquals("114001.mp3", QuranAudioMath.localAudioFileName(120, 1))
+        assertEquals("001001.mp3", QuranAudioMath.localAudioFileName(1, -5))
     }
 
     @Test
