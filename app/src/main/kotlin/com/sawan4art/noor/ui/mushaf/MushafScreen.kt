@@ -2672,11 +2672,9 @@ object MushafPlayer {
                 }
 
                 override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                    if (
-                        exo !== engine ||
-                        !isCurrentMediaGeneration(exo) ||
-                        exo.playbackState != androidx.media3.common.Player.STATE_IDLE
-                    ) return
+                    // Media3 يستدعي onPlayerError قبل انتقال حالة المشغل إلى IDLE؛
+                    // فحص STATE_IDLE هنا كان يُسقط الخطأ الحقيقي أحياناً ويترك الجلسة معلّقة.
+                    if (exo !== engine || !isCurrentMediaGeneration(exo)) return
                     com.sawan4art.noor.util.CrashLog.breadcrumb(
                         "Media3 playback error code=${error.errorCode} name=${error.errorCodeName} " +
                             "cause=${error.cause?.javaClass?.simpleName} message=${error.message}",
@@ -2722,6 +2720,14 @@ object MushafPlayer {
         ctx?.let { com.sawan4art.noor.audio.QuranAudioService.stop(it) }
     }
 
+    /**
+     * إيقاف صادر من خدمة الإشعار نفسها؛ لا يعيد إرسال ACTION_STOP
+     * للخدمة، لتجنّب حلقة استدعاء stop() بين المحرك والخدمة.
+     */
+    fun stopFromService() {
+        synchronized(lock) { stopInternal() }
+    }
+
     fun pause() {
         synchronized(lock) {
             paused = true
@@ -2745,10 +2751,11 @@ object MushafPlayer {
 
     private fun stopInternal() {
         generation++
-        runCatching {
-            engine?.stop()
-            engine?.clearMediaItems()
-        }
+        // كل جلسة تالية تبدأ بمحرك Media3 جديد ونظيف؛ إعادة استخدام ExoPlayer
+        // بعد stop/clearMediaItems كانت تترك حالات قديمة بين تشغيل قارئ وآخر.
+        val previousEngine = engine
+        engine = null
+        runCatching { previousEngine?.release() }
         queue = emptyList()
         playingIndex = 0
         loop = false
