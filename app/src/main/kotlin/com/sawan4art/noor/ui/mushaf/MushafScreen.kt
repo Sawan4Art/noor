@@ -2630,7 +2630,7 @@ object MushafPlayer {
             exo.setHandleAudioBecomingNoisy(true)
             exo.addListener(object : androidx.media3.common.Player.Listener {
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
-                    if (exo !== engine || !isCurrentMediaGeneration(exo)) return
+                    if (exo !== engine || !isCurrentMediaGeneration(exo) || exo.isPlaying != isPlaying) return
                     _playing.value = isPlaying
                     _state.value = _state.value.copy(playing = isPlaying, loading = false)
                 }
@@ -2675,7 +2675,11 @@ object MushafPlayer {
                 }
 
                 override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                    if (exo !== engine || !isCurrentMediaGeneration(exo)) return
+                    if (
+                        exo !== engine ||
+                        !isCurrentMediaGeneration(exo) ||
+                        exo.playbackState != androidx.media3.common.Player.STATE_IDLE
+                    ) return
                     handlePlaybackError(generation)
                 }
             })
