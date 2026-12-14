@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "352880254371",
+    "project_id": "noor-muslim-23baa",
+    "storage_bucket": "noor-muslim-23baa.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:352880254371:android:5727b5acb1f39192758e16",
+        "android_client_info": {
+          "package_name": "com.sawan4art.noor"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBm42ZPC7pcyKBx0OSOkhE3jT4DV4iscGg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

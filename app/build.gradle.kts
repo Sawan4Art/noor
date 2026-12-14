@@ -3,6 +3,8 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+    // قاعدة روابط التلاوة — تفعيل إعدادات Firebase من app/google-services.json
+    alias(libs.plugins.google.services)
 }
 
 android {
@@ -67,8 +69,17 @@ android {
         // أما versionCode فيظل متسلسلاً ربيعياً صارماً (+1 لكل إصدار)
         // لأن مثبت أندرويد يرفض أي تنزيلٍ بكودٍ أقل من المنشور قبله
         // (50105 هنا فوق 50104 الإصدار السابق)
-        versionCode = 50121
-        versionName = "2.1.19"
+        // الإصدار 2.1.20 — بلاغ المالك: «الهدف من الفاير بيس اضافه كل الروابط
+        // من ايفري ايه الخاصه ب ٣٠ شيخ في القاعده علشان التطبيق ياخد من
+        // القاعده الرابط المراد بدون ما ينشئ هو الرابط منعا لاختلاف او
+        // الخطاء عند انشاء الروابط» — قاعدة Firestore بروابطٍ جاهزةٍ
+        // مُتحقَّق منها لكل آيةٍ لكل قارئٍ وتصحيح مجلد الأخضر الميت 404
+        versionCode = 50122
+        versionName = "2.1.20"
+        // اسم التطبيق الافتراضي لكل المتغيرات (v2.1.20 — إصلاح عيب 2.1.18:
+        // الـdebug انكسر إذ الرمز في الـmanifest بلا resValue في هذا النمط،
+        // وrelease وalpha يعرّفان الاسم الخاص بهما فوق هذا الافتراضي)
+        resValue("string", "app_name", "نور المسلم")
         // الإصدار 1.104 — ثمانية بلاغات: زر الخطبة لا يؤثر على حجم
         // أيقونات المواقيت ولا الهيدر (انتقل داخل سطر الاسم نفسه فلا
         // ارتفاعاً جديداً ولا تغيّر شكلاً)، نص الخطبة موسّط الشاشة داخل
@@ -459,6 +470,11 @@ dependencies {
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.kotlinx.coroutines.android)
+
+    // قاعدة روابط التلاوة — Firestore يقرأ الروابط الجاهزة لكل آية (v2.1.20)
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.firestore)
+    implementation(libs.coroutines.play.services)
 
 
     // مكتبة الأحاديث — Room على قاعدة SQLite جاهزة في الـ Assets مع فهرس FTS5

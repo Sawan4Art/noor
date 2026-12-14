@@ -42,6 +42,8 @@ class QuranRecitersTest {
             "tablaway" to "Mohammad_al_Tablaway_128kbps",
             "qatami" to "Nasser_Alqatami_128kbps",
             "dossary" to "Yasser_Ad-Dussary_128kbps",
+            // الأخضر مُصحَّح (v2.1.20) — القديم Ibrahim_Akhdar_64kbps ميت 404
+            "ibrahim_akhdar" to "Ibrahim_Akhdar_32kbps",
         )
         expected.forEach { (id, folder) -> assertEquals(folder, QuranReciters.byId(id).folder) }
     }

@@ -451,19 +451,25 @@ object QuranAudioLibrary {
     }
 
     /** تنزيل آية واحدة من EveryAyah فقط، مع قفل يمنع الكتابة المتزامنة. */
-    private fun fetchAyahFile(
+    private suspend fun fetchAyahFile(
         context: Context,
         reciter: QuranReciters.Reciter,
         sura: Int,
         ayah: Int,
         target: File,
     ): Boolean {
+        if (isAudioFile(target)) return true
+        // الرابط الجاهز من قاعدة Firestore أولاً (بلاغ المالك 2026-12-14:
+        // «التطبيق ياخد من القاعده الرابط المراد بدون ما ينشئ هو الرابط»)
+        // — والبناء المحلي احتياطٌ عند تعذر الوصول كي لا تتوقف التلاوة،
+        // والقراءة خارج القفل فلا تعلَّق آيةٌ أخرى بانتظار الشبكة
+        val url = AyahUrlCatalog.ayahUrl(reciter.id, sura, ayah)
+            ?: QuranReciters.ayahUrl(reciter, sura, ayah)
         val lock = ayahFileLocks.computeIfAbsent(target.absolutePath) { Any() }
         return synchronized(lock) {
             if (isAudioFile(target)) {
                 true
             } else {
-                val url = QuranReciters.ayahUrl(reciter, sura, ayah)
                 downloadViaAppStack(url, target, 10_000, 30_000) ||
                     DownloadStack.fetchViaManager(context, url, target, waitTimeoutMs = 20_000L)
             }
@@ -515,13 +521,15 @@ object QuranAudioLibrary {
     }.getOrDefault(false)
 
     /** تشخيص رابط EveryAyah نفسه عبر طريقتَي التنزيل المتاحتين. */
-    internal fun diagnoseSources(
+    internal suspend fun diagnoseSources(
         context: Context,
         reciter: QuranReciters.Reciter,
         sura: Int,
         ayah: Int,
     ): List<Pair<String, Boolean>> {
-        val url = QuranReciters.ayahUrl(reciter, sura, ayah)
+        // الرابط الجاهز من القاعدة أولاً — والبناء المحلي احتياطاً (v2.1.20)
+        val url = AyahUrlCatalog.ayahUrl(reciter.id, sura, ayah)
+            ?: QuranReciters.ayahUrl(reciter, sura, ayah)
         return listOf(
             "EveryAyah (اتصال التطبيق)" to probeSource(url),
             "EveryAyah (مدير التنزيل)" to DownloadStack.probe(context, url).contains("النظام: ✓"),
