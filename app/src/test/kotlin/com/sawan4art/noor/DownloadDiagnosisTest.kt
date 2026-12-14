@@ -15,7 +15,7 @@ class DownloadDiagnosisTest {
     @Test
     fun bothDownloadTransportsAreReportedForTheSameSource() {
         val msg = QuranAudioLibrary.failureWithDiagnosis(6, probes)
-        assertTrue(msg.contains("تعذُّر ٦ آية"))
+        assertTrue(msg.contains("تعذّر ٦ آية"))
         assertTrue(msg.contains("حالة EveryAyah"))
         assertTrue(msg.contains("EveryAyah (اتصال التطبيق) ✓"))
         assertTrue(msg.contains("EveryAyah (مدير التنزيل) ✗"))
@@ -32,12 +32,12 @@ class DownloadDiagnosisTest {
 
     @Test
     fun emptyDiagnosticsRemainReadable() {
-        assertTrue(QuranAudioLibrary.failureWithDiagnosis(1, emptyList()).contains("تعذُّر ١ آية"))
+        assertTrue(QuranAudioLibrary.failureWithDiagnosis(1, emptyList()).contains("تعذّر ١ آية"))
     }
 
     @Test
     fun zeroFailuresRemainAValidMessage() {
         val msg = QuranAudioLibrary.failureWithDiagnosis(0, probes)
-        assertEquals("اكتمل مع تعذُّر ٠ آية", msg.substringBefore(" — حالة"))
+        assertEquals("اكتمل مع تعذّر ٠ آية", msg.substringBefore(" — حالة"))
     }
 }
