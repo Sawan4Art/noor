@@ -2703,6 +2703,7 @@ object MushafPlayer {
             player(ctx)
             scope.launch { runCatching { AyahTimings.suraTimings(ctx, sura) } }
             scope.launch { loadAndPlay(0, gen) }
+            startTicker(gen)
             AyahAudioCache.preload(ctx, reciterId, sura, tracks.drop(1).take(AyahAudioCache.PRELOAD_AHEAD).map { it.ayah })
             com.sawan4art.noor.audio.QuranAudioService.start(ctx)
         }
