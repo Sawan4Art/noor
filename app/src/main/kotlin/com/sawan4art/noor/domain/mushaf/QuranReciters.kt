@@ -43,9 +43,7 @@ object QuranReciters {
     private val EGYPTIAN = listOf(
         Reciter("abdelbaset", "عبد الباسط عبد الصمد", "Abdul_Basit_Murattal_192kbps", "مصر", Origin.EGYPTIAN, "ar.abdulbasitmurattal"),
         Reciter("minshawi", "محمد صديق المنشاوي", "Minshawy_Murattal_128kbps", "مصر", Origin.EGYPTIAN, "ar.minshawi", cdnHighBitrate = true),
-        Reciter("minshawi_mujawwad", "المنشاوي المجود", "Minshawy_Mujawwad_192kbps", "مصر", Origin.EGYPTIAN, "ar.minshawimujawwad"),
         Reciter("husary", "محمود خليل الحصري", "Husary_128kbps", "مصر", Origin.EGYPTIAN, "ar.husary", cdnHighBitrate = true),
-        Reciter("husary_mujawwad", "الحصري المجود", "Husary_128kbps_Mujawwad", "مصر", Origin.EGYPTIAN, "ar.husarymujawwad", cdnHighBitrate = true),
         Reciter("al_banna", "محمود علي البنا", "mahmoud_ali_al_banna_32kbps", "مصر", Origin.EGYPTIAN),
         Reciter("tablaway", "محمد محمود الطبلاوي", "Mohammad_al_Tablaway_128kbps", "مصر", Origin.EGYPTIAN),
         Reciter("jibreel", "محمد جبريل", "Muhammad_Jibreel_128kbps", "مصر", Origin.EGYPTIAN),
@@ -76,6 +74,8 @@ object QuranReciters {
         Reciter("bukhatir", "صلاح عبد الرحمن بو خاطر", "Salaah_AbdulRahman_Bukhatir_128kbps", "الإمارات", Origin.OTHER),
         Reciter("muhsin_alqasim", "محسن القاسم", "Muhsin_Al_Qasim_192kbps", "السعودية", Origin.OTHER),
         Reciter("juhany", "عبد الله عواد الجهني", "Abdullaah_3awwaad_Al-Juhaynee_128kbps", "السعودية", Origin.OTHER),
+        Reciter("ali_jaber", "علي جابر", "Ali_Jaber_64kbps", "السعودية", Origin.OTHER),
+        Reciter("fares_abbad", "فارس عباد", "Fares_Abbad_64kbps", "اليمن", Origin.OTHER),
     )
 
     /** الثلاثون اختياراً — المصريون أولاً ثم بقية القراء */
@@ -85,8 +85,12 @@ object QuranReciters {
     const val DEFAULT_ID = "alafasy"
 
     /** الشيخ بالمعرّف — ومعرّف غريب يسير بأمان إلى الافتراضي */
-    fun byId(id: String): Reciter =
-        ALL.firstOrNull { it.id == id } ?: ALL.first { it.id == DEFAULT_ID }
+    fun byId(id: String): Reciter = when (id) {
+        // ترحيل اختيارات النسخ القديمة التي كانت تعرض المجود كمدخل مستقل.
+        "minshawi_mujawwad" -> ALL.first { it.id == "minshawi" }
+        "husary_mujawwad" -> ALL.first { it.id == "husary" }
+        else -> ALL.firstOrNull { it.id == id } ?: ALL.first { it.id == DEFAULT_ID }
+    }
 
     /** رابط آية واحدة للشيخ على مصدر التلاوات — «٣ سورة + ٣ آية.mp3» */
     fun ayahUrl(reciter: Reciter, sura: Int, ayah: Int): String =
@@ -142,10 +146,10 @@ object QuranReciters {
     ): List<String> = listOf(ayahUrl(reciter, sura, ayah))
 
     /** عدد عناصر القراء المصريين */
-    const val EGYPTIAN_COUNT = 12
+    const val EGYPTIAN_COUNT = 10
 
     /** عدد عناصر القراء من غير المصريين */
-    const val OTHER_COUNT = 18
+    const val OTHER_COUNT = 20
 
     /** إجمالي القراء الحاليين */
     const val COUNT = 30
