@@ -782,9 +782,24 @@ object QuranAudioLibrary {
         global: Int,
     ): List<Pair<String, Boolean>> {
         val urls = QuranReciters.ayahSourceUrls(reciter, sura, ayah, global)
-        val appResults = urls.mapIndexed { index, url ->
-            val host = runCatching { URL(url).host }.getOrDefault("مصدر")
-            "المصدر ${index + 1} ($host) عبر التطبيق" to probeSource(url)
+        val appResults = if (urls.isEmpty()) {
+            emptyList()
+        } else {
+            val pool = java.util.concurrent.Executors.newFixedThreadPool(minOf(4, urls.size))
+            try {
+                val checks = urls.mapIndexed { index, url ->
+                    pool.submit<Pair<String, Boolean>> {
+                        val host = runCatching { URL(url).host }.getOrDefault("مصدر")
+                        "المصدر ${index + 1} ($host) عبر التطبيق" to probeSource(url)
+                    }
+                }
+                checks.mapIndexed { index, check ->
+                    runCatching { check.get(10, java.util.concurrent.TimeUnit.SECONDS) }
+                        .getOrElse { "المصدر ${index + 1} (مهلة التشخيص)" to false }
+                }
+            } finally {
+                pool.shutdownNow()
+            }
         }
         // نختبر مدير النظام على أول مصدر فعلي فقط حتى لا نكرر تنزيلات التشخيص
         // لكل مرآة؛ فكل رابطٍ سبق اختباره عبر اتصال التطبيق أعلاه.
