@@ -17,10 +17,11 @@ class QuranRecitersTest {
         assertEquals(30, QuranReciters.ALL.size)
         assertEquals(30, QuranReciters.ALL.map { it.id }.toSet().size)
         assertEquals(30, QuranReciters.ALL.map { it.folder }.toSet().size)
-        assertEquals(12, QuranReciters.EGYPTIAN_COUNT)
-        assertEquals(18, QuranReciters.OTHER_COUNT)
-        assertEquals(12, QuranReciters.ALL.count { it.origin == QuranReciters.Origin.EGYPTIAN })
-        assertEquals(18, QuranReciters.ALL.count { it.origin == QuranReciters.Origin.OTHER })
+        assertEquals(30, QuranReciters.ALL.map { it.name }.toSet().size)
+        assertEquals(10, QuranReciters.EGYPTIAN_COUNT)
+        assertEquals(20, QuranReciters.OTHER_COUNT)
+        assertEquals(10, QuranReciters.ALL.count { it.origin == QuranReciters.Origin.EGYPTIAN })
+        assertEquals(20, QuranReciters.ALL.count { it.origin == QuranReciters.Origin.OTHER })
         assertTrue(QuranReciters.ALL.all { it.id.isNotBlank() && it.folder.isNotBlank() })
     }
 
@@ -69,6 +70,8 @@ class QuranRecitersTest {
     fun `unknown saved reciter safely falls back to default`() {
         assertEquals("alafasy", QuranReciters.DEFAULT_ID)
         assertEquals("alafasy", QuranReciters.byId("unknown-old-id").id)
+        assertEquals("minshawi", QuranReciters.byId("minshawi_mujawwad").id)
+        assertEquals("husary", QuranReciters.byId("husary_mujawwad").id)
     }
 }
 
