@@ -13,8 +13,11 @@ package com.sawan4art.noor.domain.mushaf
  */
 object QuranReciters {
 
-    /** بلد القارئ كما يظهر في تصنيف القائمة */
+    /** تصنيف البلد الأصلي للقارئ؛ التجميع المرئي يعتمد اسم الدولة لا ثنائية مصري/عالمي. */
     enum class Origin(val label: String) { EGYPTIAN("مصري"), OTHER("عالمي") }
+
+    /** ترتيب الدول في واجهة الأصوات: مصر أولاً ثم بقية الدول. */
+    val COUNTRY_ORDER: List<String> = listOf("مصر", "السعودية", "الكويت", "الإمارات", "إيران", "اليمن")
 
     /** الشيخ الواحد — معرّف ثابت يُخزَّن ويُقرأ من الإعدادات */
     data class Reciter(
@@ -61,7 +64,7 @@ object QuranReciters {
         Reciter("ghamdi", "سعد الغامدي", "Ghamadi_40kbps", "السعودية", Origin.OTHER),
         Reciter("hani_rifai", "هاني الرفاعي", "Hani_Rifai_192kbps", "السعودية", Origin.OTHER),
         Reciter("hudhaify", "علي الحذيفي", "Hudhaify_128kbps", "السعودية", Origin.OTHER),
-        Reciter("ibrahim_akhdar", "إبراهيم الأخضر", "Ibrahim_Akhdar_64kbps", "السعودية", Origin.OTHER),
+        Reciter("ibrahim_akhdar", "إبراهيم الأخضر", "Ibrahim_Akhdar_32kbps", "السعودية", Origin.OTHER),
         Reciter("ayyoub", "محمد أيوب", "Muhammad_Ayyoub_128kbps", "السعودية", Origin.OTHER),
         Reciter("shuraym", "سعود الشريم", "Saood_ash-Shuraym_128kbps", "السعودية", Origin.OTHER),
         Reciter("parhizgar", "شهريار برهيزكار", "Parhizgar_48kbps", "إيران", Origin.OTHER),

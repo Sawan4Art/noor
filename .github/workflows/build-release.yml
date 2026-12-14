@@ -30,6 +30,11 @@ jobs:
       - name: تحميل الكود
         uses: actions/checkout@v4
 
+      # فحص حيّ لكل مجلد قارئ: رابطان MP3 فعليان لكل واحد من الثلاثين.
+      # لا نسمح بإصدار APK جديد إذا كانت روابط EveryAyah مكسورة أو تعيد HTML.
+      - name: التحقق الحي من روابط EveryAyah لكل القراء
+        run: python3 scripts/verify_everyayah_links.py
+
       - name: تجهيز JDK 21 (مع كاش Gradle)
         uses: actions/setup-java@v4
         with:
