@@ -2,7 +2,7 @@ name: بناء وإصدار APK — نور المسلم (كوتلن أصلي)
 
 # إعادة البناء الكاملة بلغة كوتلن + Jetpack Compose — لا ويب ولا كاباسيتور
 # عند دفع وسم v*: اختبارات + بناء + توقيع + Release — ملف واحد بلا نكهات
-# عند دفع main: اختبارات + بناء فحص فقط (بلا إصدار)
+# عند دفع main: اختبارات + بناء + نشر الإصدار المحدد في Gradle تلقائياً
 
 on:
   push:
@@ -72,11 +72,23 @@ jobs:
           done
           exit 1
 
+      - name: تحديد رقم الإصدار للنشر
+        id: release_meta
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+        run: |
+          VER=$(grep -m1 -E 'versionName *= *"' app/build.gradle.kts | sed -E 's/.*versionName *= *"([^"]+)".*/\1/')
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=v$VER" >> "$GITHUB_OUTPUT"
+          fi
+
       # من 1.73 (بلاغ المالك: «الغب النظام ده و اعمل اصدار جديد يتثبت
       # على كل الاصدارات الموجوده») تطبيقٌ واحدٌ بمعرّفٍ واحدٍ وملفٍ
       # واحدٍ يتثبّت فوق كل ما قبله — لا نكهة ألفا ولا حزم منفصلة
       - name: بناء نسخة release عند الوسم
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
         run: |
           for i in 1 2 3 4 5; do
             if ./gradlew :app:assembleRelease --console=plain --stacktrace; then exit 0; fi
@@ -86,28 +98,29 @@ jobs:
           exit 1
 
       - name: التحقق من التوقيع
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
         run: |
           $ANDROID_HOME/build-tools/36.0.0/apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk | head -4
 
       - name: تسمية ملف الإصدار
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
         run: |
-          cp app/build/outputs/apk/release/app-release.apk "noor-almuslim-${{ github.ref_name }}.apk"
-          echo "NOOR_APK=noor-almuslim-${{ github.ref_name }}.apk" >> $GITHUB_ENV
+          cp app/build/outputs/apk/release/app-release.apk "noor-almuslim-${{ steps.release_meta.outputs.version }}.apk"
+          echo "NOOR_APK=noor-almuslim-${{ steps.release_meta.outputs.version }}.apk" >> $GITHUB_ENV
 
       # نص الإصدار يُولّد من سجل النسخ — التطبيق نفسه يقرأ هذا القسم في «ما الجديد»
       - name: توليد نص الإصدار من سجل النسخ
-        if: startsWith(github.ref, 'refs/tags/v')
-        run: python3 scripts/release_body.py "${{ github.ref_name }}" > release_body.md
+        if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
+        run: python3 scripts/release_body.py "${{ steps.release_meta.outputs.tag }}" > release_body.md
 
       # من 1.73: ملفٌ واحدٌ لكل إصدارٍ — القناة العادية بلا نكهات
       - name: إنشاء GitHub Release ورفع الـ APK
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
-          name: نور المسلم ${{ github.ref_name }}
+          tag_name: ${{ steps.release_meta.outputs.tag }}
+          target_commitish: main
+          name: نور المسلم ${{ steps.release_meta.outputs.tag }}
           files: noor-almuslim-${{ github.ref_name }}.apk
           prerelease: false
           generate_release_notes: true
@@ -116,7 +129,7 @@ jobs:
       # قانون الإصدارات (أمر المالك 2026-11-13): آخر خمسة إصداراتٍ فقط —
       # القديم يُحذف تلقائياً بوسمه بعد كل إصدارٍ جديد، وممنوع تعطيل الخطوة
       - name: حذف الإصدارات الأقدم من آخر خمسة
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
@@ -129,12 +142,12 @@ jobs:
       # دخولاً — درس لقطة الشاشة) + docs/version.json على main تتبع آخر
       # إصدارٍ آلياً فلا يبقى في الصفحة رابطٌ مكتوبٌ يدوياً يموت مع التنظيف
       - name: نشر أصول الموقع (أجزاء APK ونسخة الصفحة)
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
         continue-on-error: true
         run: |
-          VER="${GITHUB_REF_NAME#v}"
+          VER="${{ steps.release_meta.outputs.version }}"
           CODE=$(grep -oE 'versionCode *= *[0-9]+' app/build.gradle.kts | head -1 | grep -oE '[0-9]+')
-          bash scripts/deploy_site_assets.sh "$VER" "$CODE" "noor-almuslim-${GITHUB_REF_NAME}.apk"
+          bash scripts/deploy_site_assets.sh "$VER" "$CODE" "noor-almuslim-${VER}.apk"
       - name: ملخص
         run: |
           echo "### ✅ بناء نور المسلم الكوتلني نجح" >> $GITHUB_STEP_SUMMARY
