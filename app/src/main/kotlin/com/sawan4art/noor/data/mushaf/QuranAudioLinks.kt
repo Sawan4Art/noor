@@ -18,6 +18,7 @@ object QuranAudioLinks {
     fun url(context: Context, reciterId: String, sura: Int, ayah: Int): String? {
         if (QuranReciters.ALL.none { it.id == reciterId }) return null
         if (sura !in 1..114 || ayah < 1) return null
+        if (ayah > MushafDb.surahAyahCount(context, sura)) return null
 
         val urls = runCatching {
             cache[reciterId] ?: synchronized(cache) {
