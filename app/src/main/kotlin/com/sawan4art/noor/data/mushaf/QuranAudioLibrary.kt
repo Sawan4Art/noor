@@ -877,7 +877,9 @@ object QuranAudioLibrary {
                             tmp.delete()
                             false
                         } else {
-                            finalizeDownloadFile(tmp, target)
+                            finalizeDownloadFile(tmp, target).also { finalized ->
+                                if (!finalized) failReason = "فشل نقل الملف المؤقت إلى المسار النهائي"
+                            }
                         }
                     }
                 }
