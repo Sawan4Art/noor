@@ -2636,7 +2636,7 @@ object MushafPlayer {
                 }
 
                 override fun onPlaybackStateChanged(playbackState: Int) {
-                    if (exo !== engine || !isCurrentMediaGeneration(exo)) return
+                    if (exo !== engine || !isCurrentMediaGeneration(exo) || exo.playbackState != playbackState) return
                     when (playbackState) {
                         androidx.media3.common.Player.STATE_BUFFERING -> {
                             if (_state.value.track != null) {
