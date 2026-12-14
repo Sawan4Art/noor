@@ -2750,12 +2750,15 @@ object MushafPlayer {
     }
 
     private fun stopInternal() {
+        // إبطال callbacks وعمليات التحميل القديمة أولاً قبل لمس المشغل.
         generation++
-        // كل جلسة تالية تبدأ بمحرك Media3 جديد ونظيف؛ إعادة استخدام ExoPlayer
-        // بعد stop/clearMediaItems كانت تترك حالات قديمة بين تشغيل قارئ وآخر.
-        val previousEngine = engine
-        engine = null
-        runCatching { previousEngine?.release() }
+        // محرك Media3 واحد طوال عمر عملية التطبيق. نوقفه ونفرغ عنصره الحالي
+        // دون release؛ التشغيل التالي يضع MediaItem جديداً ثم prepare() من جديد.
+        // هذا يمنع تراكم/تداخل جلسات المشغل عند التكرار أو تبديل القارئ.
+        runCatching {
+            engine?.pause()
+            engine?.clearMediaItems()
+        }
         queue = emptyList()
         playingIndex = 0
         loop = false
