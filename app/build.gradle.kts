@@ -67,8 +67,8 @@ android {
         // أما versionCode فيظل متسلسلاً ربيعياً صارماً (+1 لكل إصدار)
         // لأن مثبت أندرويد يرفض أي تنزيلٍ بكودٍ أقل من المنشور قبله
         // (50105 هنا فوق 50104 الإصدار السابق)
-        versionCode = 50112
-        versionName = "2.1.12"
+        versionCode = 50113
+        versionName = "2.1.13"
         // الإصدار 1.104 — ثمانية بلاغات: زر الخطبة لا يؤثر على حجم
         // أيقونات المواقيت ولا الهيدر (انتقل داخل سطر الاسم نفسه فلا
         // ارتفاعاً جديداً ولا تغيّر شكلاً)، نص الخطبة موسّط الشاشة داخل
@@ -457,6 +457,7 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.androidx.media3.exoplayer)
     implementation(libs.kotlinx.coroutines.android)
 
 

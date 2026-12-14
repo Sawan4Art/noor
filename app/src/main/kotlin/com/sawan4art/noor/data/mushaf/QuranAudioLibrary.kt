@@ -19,6 +19,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.RandomAccessFile
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
@@ -204,21 +205,54 @@ object QuranAudioLibrary {
      * يبدأ بـ«<»، JSON، صفحة اعتراض) يُرفض ولا يُحفظ أبداً. دالةٌ نقيةٌ
      * تُختبر آلياً.
      */
-    internal fun sniffAudio(b: ByteArray, n: Int): Boolean = when {
-        // وسم ID3v2 الثلاثي البادئ لأغلب ملفات mp3 المسجّلة
-        n >= 3 && b[0] == 0x49.toByte() && b[1] == 0x44.toByte() && b[2] == 0x33.toByte() -> true
-        // مزامنة إطار MPEG الخام: أول البايت 0xFF والثاني أعلى ٣ بِتاتٍ مضمونة
-        n >= 2 && (b[0].toInt() and 0xFF) == 0xFF && (b[1].toInt() and 0xE0) == 0xE0 -> true
-        else -> false
+    /** البحث عن رأس إطار MPEG صالح — وجود ID3 وحده لا يثبت أن الملف يحتوي صوتاً. */
+    internal fun sniffAudio(b: ByteArray, n: Int): Boolean {
+        if (n < 4) return false
+        for (i in 0..(n - 4)) {
+            if ((b[i].toInt() and 0xFF) != 0xFF) continue
+            val second = b[i + 1].toInt() and 0xFF
+            val third = b[i + 2].toInt() and 0xFF
+            if ((second and 0xE0) != 0xE0) continue
+            val mpegVersion = (second shr 3) and 0x03
+            val layer = (second shr 1) and 0x03
+            val bitrateIndex = (third shr 4) and 0x0F
+            val sampleRateIndex = (third shr 2) and 0x03
+            if (mpegVersion != 0x01 && layer != 0 && bitrateIndex in 1..14 && sampleRateIndex != 0x03) {
+                return true
+            }
+        }
+        return false
     }
 
-    /** هل هذا الملف على القرص صوتٌ حقيقيٌّ لا ردّاً تالفاً محفوظاً؟ */
+    /** هل الملف يحوي إطار MP3 فعلياً بعد وسم ID3، وليس صفحة HTML أو ملفاً مبتوراً؟ */
     internal fun isAudioFile(f: File): Boolean {
-        if (!f.isFile || f.length() <= 0L) return false
+        if (!f.isFile || f.length() < 128L) return false
         return runCatching {
-            val b = ByteArray(3)
-            val n = f.inputStream().use { s -> s.read(b) }
-            sniffAudio(b, n)
+            RandomAccessFile(f, "r").use { raf ->
+                var audioOffset = 0L
+                val header = ByteArray(10)
+                val headerBytes = raf.read(header)
+                if (
+                    headerBytes >= 10 &&
+                    header[0] == 0x49.toByte() &&
+                    header[1] == 0x44.toByte() &&
+                    header[2] == 0x33.toByte()
+                ) {
+                    // حجم ID3v2 مكتوب بصيغة synchsafe؛ تخطّيه للوصول لأول إطار صوت.
+                    val tagSize =
+                        ((header[6].toInt() and 0x7F) shl 21) or
+                        ((header[7].toInt() and 0x7F) shl 14) or
+                        ((header[8].toInt() and 0x7F) shl 7) or
+                        (header[9].toInt() and 0x7F)
+                    val footer = if ((header[5].toInt() and 0x10) != 0) 10L else 0L
+                    audioOffset = 10L + tagSize.toLong() + footer
+                }
+                if (audioOffset < 0L || audioOffset + 4L > raf.length()) return@use false
+                raf.seek(audioOffset)
+                val bytes = ByteArray(minOf(64L * 1024L, raf.length() - audioOffset).toInt())
+                val count = raf.read(bytes)
+                sniffAudio(bytes, count)
+            }
         }.getOrDefault(false)
     }
 
