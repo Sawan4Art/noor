@@ -14,8 +14,9 @@ import org.json.JSONObject
  * - **غير مسأل قطّ** (أول فتح، أو إذنٌ جديد أضفناه مستقبلاً) ← يُطلب.
  * - **ممنوح** (يعمل الآن) ← لا يُزاح أبداً حتى بعد أي تحديث.
  * - **مرفوض بلا سابقة منح**: الإشعارات والمنبهات الدقيقة تُعاد
- *   مطالبتُهما عند الفتح التالي لأنهما تؤثران في تنبيهات الصلاة؛ أما
- *   الموقع وكامل الشاشة وعدم الإزعاج فلا يُلحّ فيها بعد الرفض.
+ *   مطالبتُهما عند الفتح التالي لأنهما تؤثران في تنبيهات الصلاة؛ وإذن
+ *   الموقع بالخلفية يُطلب فقط إذا كانت ميزة التحديد التلقائي مفعلة.
+ *   أما الموقع أثناء الاستخدام وكامل الشاشة وعدم الإزعاج فلا يُلحّ فيها.
  * - **ممنوحٌ سابقاً ثم فُقد** (أوقفته إعدادات النظام) ← يُعاد طلبه
  *   مرةً واحدة، مع توضيح السبب والتوجيه للإعدادات إذا منع النظام
  *   ظهور نافذة الإذن مرة أخرى.
@@ -26,14 +27,14 @@ import org.json.JSONObject
 object PermissionGate {
 
     /** مفاتيح الأذونات المعروفة — إذنٌ جديد مستقبلاً = مفتاح جديد يُطلب مرة */
-    val KEYS = listOf("location", "notifications", "exact_alarm", "full_screen", "dnd")
+    val KEYS = listOf("location", "background_location", "notifications", "exact_alarm", "full_screen", "dnd")
 
     /**
      * صلاحيات مرتبطة مباشرة بوصول تنبيهات الصلاة في وقتها.
      * رفضها لا يُسجَّل كرفض دائم: يُعاد عرض طلبها في الفتح التالي،
      * بينما تبقى الصلاحيات الاختيارية هادئة بعد الرفض الأول.
      */
-    val RETRY_ON_DENIAL = setOf("notifications", "exact_alarm")
+    val RETRY_ON_DENIAL = setOf("notifications", "exact_alarm", "background_location")
 
     /** حالة الإذن الواحد */
     data class PermState(
@@ -48,8 +49,12 @@ object PermissionGate {
      * غيرُ مسألٍ يُطلب، وممنوحٌ سابقاً فُقد يُطلب، ورفضُ صلاحية التنبيه
      * المهمة يُعاد عرضه عند الفتح التالي؛ الاختيارية لا تُلحّ بعد الرفض.
      */
-    fun decide(state: Map<String, PermState>, currentlyGranted: Map<String, Boolean>): List<String> =
-        KEYS.filter { key ->
+    fun decide(
+        state: Map<String, PermState>,
+        currentlyGranted: Map<String, Boolean>,
+        keys: List<String> = KEYS,
+    ): List<String> =
+        keys.filter { key ->
             val s = state[key] ?: PermState()
             val now = currentlyGranted[key] ?: false
             if (now) {
