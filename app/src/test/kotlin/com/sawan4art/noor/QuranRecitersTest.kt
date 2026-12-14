@@ -319,7 +319,7 @@ class QuranAudioRouteTest {
                 QuranReciters.hostedAyahUrl(reciter, 2, 255),
             )
             assertEquals(
-                "https://raw.githubusercontent.com/Sawan4Art/noor-audio/refs/heads/" + branch + "/" + reciter.folder + "/002255.mp3",
+                "https://raw.githubusercontent.com/Sawan4Art/noor-audio/" + branch + "/" + reciter.folder + "/002255.mp3",
                 QuranReciters.hostedAyahRawUrl(reciter, 2, 255),
             )
         }
