@@ -62,8 +62,8 @@ class MainActivity : BaseActivity() {
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
     ) {
-        // بغض النظر عن النتيجة: الخطوة التالية — والمرفوض نهائياً
-        // يمرّ صامتاً فوراً فتنهي السلسلة بالحالة الفعلية.
+        // بغض النظر عن النتيجة نكمل السلسلة؛ قرار إعادة الطلب محفوظ
+        // في PermissionGate ويُنفذ في الفتح التالي للصلاحيات المهمة.
         launchNextStep()
     }
 
@@ -239,8 +239,8 @@ class MainActivity : BaseActivity() {
 
     /**
      * **بوابة الصلاحيات** — تُقرأ حالة كل إذنٍ من DataStore وتُقارن
-     * بالوضع الحقيقي: يُبنى طلبٌ فقط لمن يلزمه — أولُ مرةٍ أو إذنٌ
-     * جديد أو ممنوحٌ فُقد — والباقي يمضي صامتاً ما دام يعمل.
+     * بالوضع الحقيقي: يُبنى طلبٌ لأول مرة أو بعد سحب إذنٍ ممنوح،
+     * ويُعاد طلب الإشعارات والمنبهات الدقيقة بعد الرفض في الفتح التالي.
      */
     private fun shouldRunPermissionFlow(): Pair<List<String>, Map<String, Boolean>>? {
         val state = runCatching {
