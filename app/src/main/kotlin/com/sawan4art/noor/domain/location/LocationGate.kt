@@ -1,6 +1,7 @@
 package com.sawan4art.noor.domain.location
 
 import android.content.Context
+import android.os.Build
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -117,6 +118,14 @@ object LocationGateChecker {
             PackageManager.PERMISSION_GRANTED ||
             ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_COARSE_LOCATION) ==
             PackageManager.PERMISSION_GRANTED
+
+    /** صلاحية الخلفية مطلوبة فقط لدورة WorkManager على Android 10+. */
+    fun hasBackgroundLocationPermission(context: Context): Boolean =
+        Build.VERSION.SDK_INT < 29 ||
+            ContextCompat.checkSelfPermission(
+                context,
+                android.Manifest.permission.ACCESS_BACKGROUND_LOCATION,
+            ) == PackageManager.PERMISSION_GRANTED
 
     fun isLocationServiceOn(context: Context): Boolean {
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
