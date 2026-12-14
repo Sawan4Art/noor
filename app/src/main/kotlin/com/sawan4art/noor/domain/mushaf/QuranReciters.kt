@@ -8,7 +8,7 @@ package com.sawan4art.noor.domain.mushaf
  * المعرفات ثابتة للحفاظ على اختيارات المستخدم المحفوظة، وأي معرف قديم
  * لم يعد موجوداً يعود بأمان إلى القارئ الافتراضي العفاسي.
  *
- * الترتيب: 10 قراء مصريين ثم 20 قارئاً من بقية البلدان.
+ * الترتيب: 10 اختيارات مصرية (مع الحفاظ على نسختي المنشاوي والحصري المجودتين) ثم 20 اختياراً من بقية البلدان.
  * جميع الملفات تستخدم نمط SSSAAA.mp3 (ثلاث خانات للسورة وثلاث للآية).
  */
 object QuranReciters {
@@ -32,19 +32,19 @@ object QuranReciters {
     /** مجلد التلاوات المفتوح — مصدر الروابط والتنزيل معاً */
     const val DATA_BASE_URL = "https://everyayah.com/data"
 
-    // ===== الاختيارات المصرية الاثنا عشر =====
+    // ===== الاختيارات المصرية العشرة: كل الاختيارات المصرية السابقة محفوظة =====
 
     private val EGYPTIAN = listOf(
         Reciter("abdelbaset", "عبد الباسط عبد الصمد", "Abdul_Basit_Murattal_192kbps", "مصر", Origin.EGYPTIAN),
         Reciter("minshawi", "محمد صديق المنشاوي", "Minshawy_Murattal_128kbps", "مصر", Origin.EGYPTIAN),
+        Reciter("minshawi_mujawwad", "المنشاوي المجود", "Minshawy_Mujawwad_192kbps", "مصر", Origin.EGYPTIAN),
         Reciter("husary", "محمود خليل الحصري", "Husary_128kbps", "مصر", Origin.EGYPTIAN),
+        Reciter("husary_mujawwad", "الحصري المجود", "Husary_128kbps_Mujawwad", "مصر", Origin.EGYPTIAN),
         Reciter("al_banna", "محمود علي البنا", "mahmoud_ali_al_banna_32kbps", "مصر", Origin.EGYPTIAN),
         Reciter("tablaway", "محمد محمود الطبلاوي", "Mohammad_al_Tablaway_128kbps", "مصر", Origin.EGYPTIAN),
         Reciter("jibreel", "محمد جبريل", "Muhammad_Jibreel_128kbps", "مصر", Origin.EGYPTIAN),
         Reciter("neana", "أحمد نعينع", "Ahmed_Neana_128kbps", "مصر", Origin.EGYPTIAN),
         Reciter("hajjaj", "علي حجاج السويسي", "Ali_Hajjaj_AlSuesy_128kbps", "مصر", Origin.EGYPTIAN),
-        Reciter("yaser_salamah", "ياسر سلامة", "Yaser_Salamah_128kbps", "مصر", Origin.EGYPTIAN),
-        Reciter("akram_alaqimy", "أكرم العلاقمي", "Akram_AlAlaqimy_128kbps", "مصر", Origin.EGYPTIAN),
     )
 
     // ===== الاختيارات من غير المصريين الثمانية عشر =====
@@ -79,12 +79,7 @@ object QuranReciters {
     const val DEFAULT_ID = "alafasy"
 
     /** الشيخ بالمعرّف — ومعرّف غريب يسير بأمان إلى الافتراضي */
-    fun byId(id: String): Reciter = when (id) {
-        // ترحيل اختيارات النسخ القديمة التي كانت تعرض المجود كمدخل مستقل.
-        "minshawi_mujawwad" -> ALL.first { it.id == "minshawi" }
-        "husary_mujawwad" -> ALL.first { it.id == "husary" }
-        else -> ALL.firstOrNull { it.id == id } ?: ALL.first { it.id == DEFAULT_ID }
-    }
+    fun byId(id: String): Reciter = ALL.firstOrNull { it.id == id } ?: ALL.first { it.id == DEFAULT_ID }
 
     /** رابط آية واحدة للشيخ على مصدر التلاوات — «٣ سورة + ٣ آية.mp3» */
     fun ayahUrl(reciter: Reciter, sura: Int, ayah: Int): String =
