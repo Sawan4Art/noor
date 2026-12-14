@@ -1,30 +1,30 @@
 {
-  "version": "2.1.10",
-  "code": 50110,
-  "apk": "noor-almuslim-v2.1.10.apk",
+  "version": "2.1.12",
+  "code": 50112,
+  "apk": "noor-almuslim-2.1.12.apk",
   "size": 157518578,
-  "sha256": "595d9767672b7cb13e1d4f6612bebbadb320acf192158a5bd2e76035cea6b6a9",
+  "sha256": "d53938826256878b491f7018326089c216b67b2825a9f8951b58cc9c816abea5",
   "parts": [
     {
-      "url": "https://sawan4art.github.io/noor/parts/noor-almuslim-2.1.10.part-00",
-      "mirror": "https://raw.githubusercontent.com/Sawan4Art/noor/site-assets/parts/noor-almuslim-2.1.10.part-00",
+      "url": "https://sawan4art.github.io/noor/parts/noor-almuslim-2.1.12.part-00",
+      "mirror": "https://raw.githubusercontent.com/Sawan4Art/noor/site-assets/parts/noor-almuslim-2.1.12.part-00",
       "bytes": 50331648
     },
     {
-      "url": "https://sawan4art.github.io/noor/parts/noor-almuslim-2.1.10.part-01",
-      "mirror": "https://raw.githubusercontent.com/Sawan4Art/noor/site-assets/parts/noor-almuslim-2.1.10.part-01",
+      "url": "https://sawan4art.github.io/noor/parts/noor-almuslim-2.1.12.part-01",
+      "mirror": "https://raw.githubusercontent.com/Sawan4Art/noor/site-assets/parts/noor-almuslim-2.1.12.part-01",
       "bytes": 50331648
     },
     {
-      "url": "https://sawan4art.github.io/noor/parts/noor-almuslim-2.1.10.part-02",
-      "mirror": "https://raw.githubusercontent.com/Sawan4Art/noor/site-assets/parts/noor-almuslim-2.1.10.part-02",
+      "url": "https://sawan4art.github.io/noor/parts/noor-almuslim-2.1.12.part-02",
+      "mirror": "https://raw.githubusercontent.com/Sawan4Art/noor/site-assets/parts/noor-almuslim-2.1.12.part-02",
       "bytes": 50331648
     },
     {
-      "url": "https://sawan4art.github.io/noor/parts/noor-almuslim-2.1.10.part-03",
-      "mirror": "https://raw.githubusercontent.com/Sawan4Art/noor/site-assets/parts/noor-almuslim-2.1.10.part-03",
+      "url": "https://sawan4art.github.io/noor/parts/noor-almuslim-2.1.12.part-03",
+      "mirror": "https://raw.githubusercontent.com/Sawan4Art/noor/site-assets/parts/noor-almuslim-2.1.12.part-03",
       "bytes": 6523634
     }
   ],
-  "updated": "2026-12-13T23:29:04Z"
+  "updated": "2026-12-14T00:27:02Z"
 }
