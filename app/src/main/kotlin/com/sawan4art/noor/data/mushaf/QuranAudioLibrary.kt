@@ -623,7 +623,7 @@ object QuranAudioLibrary {
                 ?: return false // لا أصلَ للشيخ على المرآة — طرقه الأخرى تكفيه
             // v1.93 — فشل الناقل المقطّع → مدير النظام (طريق التحديثات)
             if (!SurahZipFetch.fetch(zipUrl, zip, onZipPct) &&
-                !DownloadStack.fetchViaManager(context, zipUrl, zip)
+                !DownloadStack.fetchViaManager(context, zipUrl, zip, fileType = DownloadStack.FileType.ZIP)
             ) {
                 return false
             }
