@@ -42,6 +42,18 @@ class PermissionGateTest {
     }
 
     @Test
+    fun `رفض إذن الموقع يعاد طلبه فقط عندما تكون ميزة الخلفية فعالة`() {
+        val state = PermissionGate.KEYS.associateWith { PermissionGate.PermState(asked = true, granted = false) }
+        val now = PermissionGate.KEYS.associateWith { it != "location" }
+        assertFalse(PermissionGate.decide(state, now, PermissionGate.KEYS).contains("location"))
+        assertTrue(
+            PermissionGate.decide(
+                state, now, PermissionGate.KEYS, PermissionGate.RETRY_ON_DENIAL + "location",
+            ).contains("location"),
+        )
+    }
+
+    @Test
     fun `رفض صلاحيات التنبيه المهمة يعيد الطلب في الفتح التالي`() {
         val state = PermissionGate.KEYS.associateWith { PermissionGate.PermState(asked = true, granted = true) } +
             mapOf(
