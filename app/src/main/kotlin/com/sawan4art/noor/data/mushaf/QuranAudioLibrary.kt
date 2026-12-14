@@ -30,7 +30,7 @@ import java.util.concurrent.ConcurrentHashMap
 object QuranAudioLibrary {
 
     /** عدد تنزيلات الآيات المتوازية من EveryAyah. */
-    internal const val PARALLEL_AYAH_WORKERS = 6
+    internal const val PARALLEL_AYAH_WORKERS = 2
     /** إيقاف الجولة الأولى مبكراً قبل إعادة تجربة كل الآيات المتبقية. */
     internal const val EARLY_ABORT_FAILURES = 8
 
@@ -464,8 +464,10 @@ object QuranAudioLibrary {
                 true
             } else {
                 val url = QuranReciters.ayahUrl(reciter, sura, ayah)
-                downloadViaAppStack(url, target, 10_000, 30_000) ||
-                    DownloadStack.fetchViaManager(context, url, target, waitTimeoutMs = 20_000L)
+                // Keep one transport only. DownloadManager fallback created six
+                // independent system notifications and removed timed-out jobs,
+                // which made retries look like a download loop without saved files.
+                downloadViaAppStack(url, target, 15_000, 60_000)
             }
         }
     }
@@ -524,7 +526,6 @@ object QuranAudioLibrary {
         val url = QuranReciters.ayahUrl(reciter, sura, ayah)
         return listOf(
             "EveryAyah (اتصال التطبيق)" to probeSource(url),
-            "EveryAyah (مدير التنزيل)" to DownloadStack.probe(context, url).contains("النظام: ✓"),
         )
     }
 
@@ -538,9 +539,8 @@ object QuranAudioLibrary {
         }
         val aliveCount = probes.count { it.second }
         val advice = when {
-            aliveCount == 0 -> " — تعذّر الوصول إلى EveryAyah من طريقتَي التنزيل؛ جرّب شبكةً أخرى ثم أعد المحاولة"
-            aliveCount < probes.size -> " — أعد المحاولة؛ إحدى طريقتَي التنزيل ما زالت تعمل"
-            else -> " — أعد المحاولة لتكملة الآيات المتبقية"
+            aliveCount == 0 -> " — تعذّر الوصول إلى EveryAyah من اتصال التطبيق؛ تحقّق من الشبكة ثم أعد المحاولة"
+            else -> " — المصدر متاح؛ أعد المحاولة لتكملة الآيات المتبقية"
         }
         return "اكتمل مع تعذّر ${MushafSurahs.arabicDigits(failedCount)} آية — حالة EveryAyah: $states$advice"
     }
