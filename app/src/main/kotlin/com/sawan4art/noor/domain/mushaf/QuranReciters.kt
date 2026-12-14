@@ -64,7 +64,7 @@ object QuranReciters {
         Reciter("ghamdi", "سعد الغامدي", "Ghamadi_40kbps", "السعودية", Origin.OTHER),
         Reciter("hani_rifai", "هاني الرفاعي", "Hani_Rifai_192kbps", "السعودية", Origin.OTHER),
         Reciter("hudhaify", "علي الحذيفي", "Hudhaify_128kbps", "السعودية", Origin.OTHER),
-        Reciter("ibrahim_akhdar", "إبراهيم الأخضر", "Ibrahim_Akhdar_64kbps", "السعودية", Origin.OTHER),
+        Reciter("ibrahim_akhdar", "إبراهيم الأخضر", "Ibrahim_Akhdar_32kbps", "السعودية", Origin.OTHER),
         Reciter("ayyoub", "محمد أيوب", "Muhammad_Ayyoub_128kbps", "السعودية", Origin.OTHER),
         Reciter("shuraym", "سعود الشريم", "Saood_ash-Shuraym_128kbps", "السعودية", Origin.OTHER),
         Reciter("parhizgar", "شهريار برهيزكار", "Parhizgar_48kbps", "إيران", Origin.OTHER),
