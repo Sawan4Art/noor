@@ -487,14 +487,15 @@ object QuranAudioLibrary {
             // جميع مصادر الآية المستقلة. لا نبدأ به حتى لا نعلّق الشبكات
             // التي تحجب github.com، ولا نترك الدالة المعرّفة بلا استدعاء.
             val missingBeforeMirror = missingAyahs(context, reciterId, s, count)
+            val beforeMirrorCount = missingBeforeMirror.size
             if (missingBeforeMirror.isNotEmpty() && QuranReciters.mirrorSurahUrl(reciter, s) != null) {
                 mirrorFill(attempts = 2)
             }
 
-            // (٣) آخر مرورٍ رخيص — ما بقي بعد الضغط آيةً آيةً بلا ضغطٍ
-            // ولا استسلامٍ مبكرٍ فالمتبقي قليلٌ غالباً
+            // (٣) نعيد مرور الآيات فقط إذا نجحت المرآة في تقليل المتبقي؛
+            // إذا لم تضف ملفاً، فتكرار نفس الشبكات لن يغير النتيجة وسيطيل الانتظار.
             val missing3 = missingAyahs(context, reciterId, s, count)
-            if (missing3.isNotEmpty()) {
+            if (missing3.isNotEmpty() && missing3.size < beforeMirrorCount) {
                 runParallelAyahs(
                     context, reciter, dir, reciterId, s, missing3,
                     abortLimit = 0,
@@ -530,7 +531,7 @@ object QuranAudioLibrary {
             }
         }
         publish(active = false, error = message)
-        return !cancelled
+        return !cancelled && failed == 0
     }
 
     /** قرار الاستسلام المبكر — دالةٌ نقية تُختبر: نجاحٌ صفرٌ وفشلٌ بلغ الحد
