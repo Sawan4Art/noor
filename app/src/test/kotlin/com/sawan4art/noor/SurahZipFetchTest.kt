@@ -1,6 +1,8 @@
 package com.sawan4art.noor
 
 import com.sawan4art.noor.data.mushaf.SurahZipFetch
+import com.sawan4art.noor.data.mushaf.DownloadStack
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -41,6 +43,21 @@ class SurahZipFetchTest {
         assertTrue(SurahZipFetch.contentRangeStartsAt("bytes 500-999/1000", 500L, 1000L))
         assertFalse(SurahZipFetch.contentRangeStartsAt("bytes 0-999/1000", 500L, 1000L))
         assertFalse(SurahZipFetch.contentRangeStartsAt("bytes 500-999/2000", 500L, 1000L))
+    }
+
+    @Test
+    fun `مدير التنزيل يميز أرشيف ZIP عن ملف MP3`() {
+        val zip = File.createTempFile("noor", ".zip")
+        val html = File.createTempFile("noor", ".zip")
+        try {
+            zip.writeBytes(byteArrayOf(0x50, 0x4B, 0x03, 0x04, 1, 2, 3, 4))
+            html.writeText("<html>blocked</html>")
+            assertTrue(DownloadStack.isZipFile(zip))
+            assertFalse(DownloadStack.isZipFile(html))
+        } finally {
+            zip.delete()
+            html.delete()
+        }
     }
 
     @Test
