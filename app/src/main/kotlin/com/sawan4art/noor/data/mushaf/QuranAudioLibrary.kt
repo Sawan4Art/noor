@@ -638,19 +638,21 @@ object QuranAudioLibrary {
                     if (!entry.isDirectory && QuranAudioMath.validZipEntry(name, sura)) {
                         val ayah = QuranAudioMath.zipEntryAyah(name)
                         val target = ayahFile(context, reciter.id, sura, ayah)
-                        if (isAudioFile(target)) {
-                            extracted++
-                        } else {
-                            target.parentFile?.mkdirs()
-                            val tmp = File(target.parentFile, "${target.name}.part")
-                            FileOutputStream(tmp).use { zin.copyTo(it) }
-                            // v1.100 — وصم البصمة قبل التسمية فلا يظل ردٌّ
-                            // تالفٌ (HTML مثلاً) باسم mp3 ولا يُحسب ناجحاً
-                            if (isAudioFile(tmp) && finalizeDownloadFile(tmp, target)) {
+                        val lock = ayahFileLocks.computeIfAbsent(target.absolutePath) { Any() }
+                        synchronized(lock) {
+                            if (isAudioFile(target)) {
                                 extracted++
-                                onExtracted()
                             } else {
-                                tmp.delete()
+                                target.parentFile?.mkdirs()
+                                val tmp = File(target.parentFile, "${target.name}.part")
+                                FileOutputStream(tmp).use { zin.copyTo(it) }
+                                // لا نسمّي الملف قبل فحص إطار MP3 الفعلي.
+                                if (isAudioFile(tmp) && finalizeDownloadFile(tmp, target)) {
+                                    extracted++
+                                    onExtracted()
+                                } else {
+                                    tmp.delete()
+                                }
                             }
                         }
                     }
