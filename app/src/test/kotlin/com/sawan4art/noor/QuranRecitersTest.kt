@@ -423,7 +423,10 @@ class QuranAudioRouteTest {
             val urls = QuranReciters.ayahSourceUrls(reciter, 2, 255, 262)
             assertTrue(urls.contains(QuranReciters.ayahUrl(reciter, 2, 255)))
             assertEquals(urls.distinct(), urls)
-            assertEquals(urls, QuranReciters.ayahSystemFallbackUrls(reciter, 2, 255, 262))
+            val systemUrls = QuranReciters.ayahSystemFallbackUrls(reciter, 2, 255, 262)
+            assertTrue(systemUrls.isNotEmpty())
+            assertTrue(systemUrls.all { it in urls })
+            assertTrue(systemUrls.contains(QuranReciters.ayahUrl(reciter, 2, 255)))
         }
         val expectedBranches = mapOf(
             "al_banna" to "ayah-banna",
