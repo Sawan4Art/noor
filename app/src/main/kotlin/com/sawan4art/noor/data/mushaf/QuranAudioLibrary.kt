@@ -145,7 +145,7 @@ object QuranAudioLibrary {
 
     /** ملف آية الشيخ المحلي — موجودٌ أم لا يعرف المُنادي بنفسه */
     fun ayahFile(context: Context, reciterId: String, sura: Int, ayah: Int): File =
-        File(reciterDir(context, reciterId), QuranAudioMath.ayahFileName(sura, ayah))
+        File(reciterDir(context, reciterId), QuranAudioMath.localAudioFileName(sura, ayah))
 
     /**
      * **بصمة الصوت السحرية** — v1.100 الإصلاح الجذري الثاني لبلاغ المالك
@@ -476,7 +476,7 @@ object QuranAudioLibrary {
             if (isAudioFile(target)) {
                 true
             } else {
-                val url = QuranReciters.ayahUrl(reciter, sura, ayah)
+                val url = QuranAudioLinks.url(context, reciter.id, sura, ayah) ?: return@synchronized false
                 // Keep one transport only. DownloadManager fallback created six
                 // independent system notifications and removed timed-out jobs,
                 // which made retries look like a download loop without saved files.
@@ -536,7 +536,8 @@ object QuranAudioLibrary {
         sura: Int,
         ayah: Int,
     ): List<Pair<String, Boolean>> {
-        val url = QuranReciters.ayahUrl(reciter, sura, ayah)
+        val url = QuranAudioLinks.url(context, reciter.id, sura, ayah)
+            ?: return listOf("الرابط غير موجود في الفهرس الثابت" to false)
         return listOf(
             "EveryAyah (اتصال التطبيق)" to probeSource(url),
         )
