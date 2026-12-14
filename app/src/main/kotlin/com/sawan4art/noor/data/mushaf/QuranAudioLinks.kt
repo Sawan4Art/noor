@@ -34,10 +34,7 @@ object QuranAudioLinks {
         if (index !in urls.indices) return null
 
         return urls[index].takeIf { value ->
-            value.startsWith("https://everyayah.com/data/") &&
-                value.endsWith(".mp3") &&
-                !value.contains('\\r') &&
-                !value.contains('\\n')
+            value.startsWith("https://everyayah.com/data/") && value.endsWith(".mp3")
         }
     }
 }
