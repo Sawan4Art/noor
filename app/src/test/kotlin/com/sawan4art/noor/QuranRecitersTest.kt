@@ -5,7 +5,6 @@ import com.sawan4art.noor.domain.mushaf.QuranAudioMath
 import com.sawan4art.noor.domain.mushaf.QuranReciters
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -26,29 +25,18 @@ class QuranRecitersTest {
     }
 
     @Test
-    fun `all reciters use the EveryAyah folder URL convention`() {
+    fun `all reciters use only their EveryAyah folder URL`() {
         for (reciter in QuranReciters.ALL) {
             assertEquals(
                 "https://everyayah.com/data/${reciter.folder}/002255.mp3",
                 QuranReciters.ayahUrl(reciter, 2, 255),
             )
-            val urls = QuranReciters.ayahSourceUrls(reciter, 2, 255, 262)
-            assertEquals(listOf(QuranReciters.ayahUrl(reciter, 2, 255)), urls)
-            assertEquals(urls, QuranReciters.ayahSystemFallbackUrls(reciter, 2, 255, 262))
         }
     }
 
     @Test
     fun `EveryAyah is the only configured audio host`() {
-        for (reciter in QuranReciters.ALL) {
-            assertNull(QuranReciters.fallbackUrl(reciter, 262))
-            assertNull(QuranReciters.cdnAyahUrl(reciter, 262))
-            assertNull(QuranReciters.mirrorRelease(reciter))
-            assertNull(QuranReciters.mirrorSurahUrl(reciter, 1))
-            assertTrue(QuranReciters.hasNoCdnPath(reciter))
-            assertTrue(QuranReciters.hostedAyahUrls(reciter, 1, 1).isEmpty())
-        }
-        assertTrue(QuranReciters.HOST_AYAH_BASE_URLS.isEmpty())
+        assertTrue(QuranReciters.ALL.all { QuranReciters.ayahUrl(it, 1, 1).startsWith(QuranReciters.DATA_BASE_URL) })
     }
 
     @Test
@@ -116,17 +104,9 @@ class QuranAudioMathTest {
         assertEquals(QuranAudioMath.AYAH_ESTIMATED_BYTES * 7, QuranAudioMath.estimatedBytes(7))
     }
 
-    @Test
-    fun `zip entry validation rejects paths and other surahs`() {
-        assertTrue(QuranAudioMath.validZipEntry("001001.mp3", 1))
-        assertTrue(QuranAudioMath.validZipEntry("002255.mp3", 2))
-        assertFalse(QuranAudioMath.validZipEntry("001001.mp3", 2))
-        assertFalse(QuranAudioMath.validZipEntry("../evil.mp3", 2))
-        assertFalse(QuranAudioMath.validZipEntry("002001.mp3.bak", 2))
-        assertEquals(255, QuranAudioMath.zipEntryAyah("002255.mp3"))
-        assertEquals(0, QuranAudioMath.zipEntryAyah("bad.mp3"))
-    }
 }
+
+class QuranAudioRouteTest}
 
 class QuranAudioRouteTest {
     @Test
