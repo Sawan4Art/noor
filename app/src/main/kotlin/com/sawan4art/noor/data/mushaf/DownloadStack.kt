@@ -19,8 +19,9 @@ import java.net.URL
  * محاولةٍ طريقان: مخّ التطبيق أولاً ثم **مدير النظام** فوراً عند
  * الفشل، على كل مصدرٍ من المصادر بلا استثناء.
  *
- * ومدير النظام لا يظهر شيئاً في واجهة التنزيلات (مخفيٌّ تماماً) ويُحذف
- * سجلُه بعد نسخ البايتات إلى ملف الآية فلا يبقى أثراً.
+ * مدير النظام يعرض إشعار اكتمال التنزيل (لا نستخدم VISIBILITY_HIDDEN
+ * لأنها تتطلب صلاحية نظام خاصة لا يملكها التطبيق العادي)، ثم يُحذف
+ * سجلُه بعد نسخ البايتات إلى ملف الآية فلا يبقى ملفٌ عام.
  */
 object DownloadStack {
 
@@ -30,7 +31,7 @@ object DownloadStack {
 
     /**
      * تنزيل ملفٍ واحدٍ بمدير النظام — true عند نجاح النسخ للملف الهدف.
-     * مخفيٌّ من شريط الإشعارات ومن واجهة التنزيلات معاً.
+     * بإشعار اكتمال واضح؛ لا يعتمد على صلاحية DOWNLOAD_WITHOUT_NOTIFICATION.
      */
     fun fetchViaManager(
         context: Context,
@@ -43,7 +44,7 @@ object DownloadStack {
         val name = "${target.name}.${System.currentTimeMillis()}.part"
         val request = DownloadManager.Request(Uri.parse(url))
             .setTitle("Noor")
-            // مخفيٌّ كلياً — لا إشعاراً ولا سطراً في واجهة التنزيلات
+            // إشعار عند الاكتمال؛ VISIBILITY_HIDDEN يسبب SecurityException بلا صلاحية نظام
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setVisibleInDownloadsUi(false)
             .setAllowedOverMetered(true)
@@ -111,7 +112,7 @@ object DownloadStack {
     ): Boolean = runCatching {
         dm.openDownloadedFile(id).use { parcel ->
             target.parentFile?.mkdirs()
-            val tmp = File(target.parentFile, "${target.name}.dmpart")
+            val tmp = File(target.parentFile, "${target.name}.${System.nanoTime()}.dmpart")
             parcel.fileDescriptor.let { pfd ->
                 java.io.FileInputStream(pfd).use { input ->
                     tmp.outputStream().use { output -> input.copyTo(output) }
