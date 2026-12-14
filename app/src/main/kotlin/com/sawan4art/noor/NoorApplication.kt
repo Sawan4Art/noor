@@ -2,7 +2,6 @@ package com.sawan4art.noor
 
 import android.app.Application
 import com.sawan4art.noor.data.mushaf.AyahAudioCache
-import com.sawan4art.noor.data.mushaf.FirestoreReciterCatalog
 import com.sawan4art.noor.data.mushaf.QuranAudioLibrary
 import com.sawan4art.noor.data.update.UpdateManager
 import com.sawan4art.noor.data.update.UpdateNotifier
@@ -43,8 +42,6 @@ class NoorApplication : Application() {
         UpdateManager.init(this)
         UpdateNotifier.ensureChannel(this)
         UpdateWorker.schedule(this)
-        // تحديث فهرس مجلدات EveryAyah من Firestore مع إبقاء آخر نسخة محلية عند انقطاع الشبكة.
-        runCatching { FirestoreReciterCatalog.initialize(this) }
         // v1.102 — عدّاد التثبيت المجهول: نداءٌ صامتٌ واحدٌ عند أول
         // تشغيلٍ بعد التثبيت (بلا أي بياناتٍ شخصية — إفصاحٌ كاملٌ في
         // سياسة الخصوصية)، والرابط فارغٌ فلا اتصالً حتى يضبطه المالك
