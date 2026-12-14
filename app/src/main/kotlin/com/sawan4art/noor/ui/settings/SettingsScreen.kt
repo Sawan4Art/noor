@@ -826,14 +826,6 @@ private fun LocationSection(
         else showPermissionSettingsDialog = true
     }
 
-    LaunchedEffect(settings.autoLocation) {
-        if (settings.autoLocation && !hasBackgroundLocation()) {
-            // سحب إذن الخلفية يوقف الدورة فوراً ويعيد شرح المطلوب عند فتح الصفحة.
-            onSetAutoLocation(false)
-            showBackgroundPermissionDialog = true
-        }
-    }
-
     Column {
         // ===== المجموعة الأولى: الموقع الحالي =====
         SettingLabel("موقعك الحالي")
