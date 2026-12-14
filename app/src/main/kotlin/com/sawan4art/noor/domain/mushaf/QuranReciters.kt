@@ -136,7 +136,8 @@ object QuranReciters {
      * بأماكنها تحقّقت آلياً (١١٤ أصلاً لكل واحدٍ منهم) — ثم تكملةُ
      * النواقص آيةً آيةً من everyayah بعدها. دالةٌ نقيةٌ تُختبر آلياً.
      */
-    fun hasNoCdnPath(reciter: Reciter): Boolean = false
+    fun hasNoCdnPath(reciter: Reciter): Boolean =
+        !reciter.cdnHighBitrate && reciter.fallbackEdition == null
 
     /**
      * **مرآة جت هب** — بلاغ المالك alpha59: «عايز اخلي الاصوات دي تكون
@@ -172,7 +173,8 @@ object QuranReciters {
         "%s-%03d.zip".format(folder, sura.coerceIn(1, 114))
 
     /** رابط سورة الشيخ المضغوطة على المرآة — والفراغ لمن لا أصلَ له فيها */
-    fun mirrorSurahUrl(reciter: Reciter, sura: Int): String? = null
+    fun mirrorSurahUrl(reciter: Reciter, sura: Int): String? =
+        mirrorRelease(reciter)?.let { "$MIRROR_BASE_URL/$it/${mirrorAssetName(reciter.folder, sura)}" }
 
     // ===== استضافة الآيات على فروع المستودع (v1.85 — إصلاح الأربعة) =====
 
