@@ -360,7 +360,7 @@ class QuranAudioRouteTest {
         assertEquals("مصر", m.country)
         assertFalse(m.cdnHighBitrate) // ar.minshawimujawwad بلا ١٢٨ قياساً حياً
         val h = QuranReciters.byId("husary_mujawwad")
-        assertEquals("Husary_Mujawwad_64kbps", h.folder)
+        assertEquals("Husary_128kbps_Mujawwad", h.folder)
         assertTrue(h.cdnHighBitrate) // ar.husarymujawwad يخدم ١٢٨ قياساً حياً
         // واسم الملف الموحد يجري عليهما كما على الجميع
         assertEquals(
