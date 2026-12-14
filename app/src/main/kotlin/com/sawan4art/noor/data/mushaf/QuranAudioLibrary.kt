@@ -264,6 +264,15 @@ object QuranAudioLibrary {
     fun hasAyah(context: Context, reciterId: String, sura: Int, ayah: Int): Boolean =
         isAudioFile(ayahFile(context, reciterId, sura, ayah))
 
+    /** حذف آية ثبت فشل فكّها، تحت القفل نفسه المستخدم في كل مسارات التنزيل. */
+    fun invalidateAyah(context: Context, reciterId: String, sura: Int, ayah: Int): Boolean {
+        val target = ayahFile(context, reciterId, sura, ayah)
+        val lock = ayahFileLocks.computeIfAbsent(target.absolutePath) { Any() }
+        return synchronized(lock) {
+            !target.exists() || target.delete()
+        }
+    }
+
     /**
      * مسار آية الشيخ **المحمَّل على الجهاز فقط** — null إن غاب الملف
      * (توجيه المالك alpha56: لا بثٌّ من الشبكة، كل الأصوات تحميلٌ
