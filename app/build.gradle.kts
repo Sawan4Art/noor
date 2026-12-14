@@ -393,7 +393,7 @@ android {
                 storeFile = file(ksPath)
                 storePassword = System.getenv("NOOR_KS_PASS")
                 keyAlias = System.getenv("NOOR_KEY_ALIAS")
-                keyPassword = System.getenv("NOOR_KEY_PASS") ?: System.getenv("NOOR_KS_PASS")
+                keyPassword = System.getenv("NOOR_KEY_PASS")?.takeIf { it.isNotEmpty() } ?: System.getenv("NOOR_KS_PASS")
             }
         }
     }
