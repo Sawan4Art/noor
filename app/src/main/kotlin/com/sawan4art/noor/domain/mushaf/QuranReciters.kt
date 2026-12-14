@@ -136,8 +136,7 @@ object QuranReciters {
      * بأماكنها تحقّقت آلياً (١١٤ أصلاً لكل واحدٍ منهم) — ثم تكملةُ
      * النواقص آيةً آيةً من everyayah بعدها. دالةٌ نقيةٌ تُختبر آلياً.
      */
-    fun hasNoCdnPath(reciter: Reciter): Boolean =
-        !reciter.cdnHighBitrate && reciter.fallbackEdition == null
+    fun hasNoCdnPath(reciter: Reciter): Boolean = false
 
     /**
      * **مرآة جت هب** — بلاغ المالك alpha59: «عايز اخلي الاصوات دي تكون
@@ -173,10 +172,7 @@ object QuranReciters {
         "%s-%03d.zip".format(folder, sura.coerceIn(1, 114))
 
     /** رابط سورة الشيخ المضغوطة على المرآة — والفراغ لمن لا أصلَ له فيها */
-    fun mirrorSurahUrl(reciter: Reciter, sura: Int): String? =
-        mirrorRelease(reciter)?.let {
-            "$MIRROR_BASE_URL/$it/${mirrorAssetName(reciter.folder, sura)}"
-        }
+    fun mirrorSurahUrl(reciter: Reciter, sura: Int): String? = null
 
     // ===== استضافة الآيات على فروع المستودع (v1.85 — إصلاح الأربعة) =====
 
@@ -281,15 +277,7 @@ fun pagesAyahUrl(reciter: Reciter, sura: Int, ayah: Int): String? = null
         sura: Int,
         ayah: Int,
         globalAyah: Int,
-    ): List<String> = buildList {
-        pagesAyahUrl(reciter, sura, ayah)?.let(::add)
-        cdnAyahUrl(reciter, globalAyah)?.let(::add)
-        addAll(hostedAyahUrls(reciter, sura, ayah))
-        hostedAyahRawUrl(reciter, sura, ayah)?.let(::add)
-        hostedAyahGithackUrl(reciter, sura, ayah)?.let(::add)
-        add(ayahUrl(reciter, sura, ayah))
-        fallbackUrl(reciter, globalAyah)?.let(::add)
-    }.distinct()
+    ): List<String> = listOf(ayahUrl(reciter, sura, ayah))
 
     /**
      * بدائل DownloadManager بعد فشل اتصالات التطبيق السريعة.
@@ -297,10 +285,7 @@ fun pagesAyahUrl(reciter: Reciter, sura: Int, ayah: Int): String? = null
      * المستقل فقط، حتى لا يتحول فشل التنزيل إلى انتظار طويل متكرر.
      */
     fun ayahSystemFallbackUrls(reciter: Reciter, sura: Int, ayah: Int): List<String> =
-        listOfNotNull(
-            hostedAyahUrl(reciter, sura, ayah),
-            hostedAyahRawUrl(reciter, sura, ayah),
-        ).distinct()
+        listOf(ayahUrl(reciter, sura, ayah))
 
     /** عدد المصريين: سبعة بمن فيهم نسختا التلاوة المجودة */
     const val EGYPTIAN_COUNT = 7
