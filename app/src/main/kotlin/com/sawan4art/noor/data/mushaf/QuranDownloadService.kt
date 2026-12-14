@@ -54,16 +54,28 @@ class QuranDownloadService : Service() {
         // التنزيل نفسه في المكتبة (مجالها المستقل) — والخدمة تُبقي العملية حية
         QuranAudioLibrary.start(this, reciterId, sura, counts)
 
-        if (watcher?.isActive != true) {
-            watcher = scope.launch {
-                while (true) {
-                    delay(1_500)
-                    val active = QuranAudioLibrary.downloads.value.values.any { it.active }
-                    if (!active) break
+        // Restart the watcher for the newest startId. The library starts its
+        // coroutine asynchronously; checking after 1.5s could observe an empty
+        // state map, stop the service, and make the foreground notification flash.
+        watcher?.cancel()
+        watcher = scope.launch {
+            var observedActiveDownload = false
+            var idleChecks = 0
+            while (idleChecks < 10) {
+                delay(1_000)
+                val active = QuranAudioLibrary.downloads.value.values.any { it.active }
+                if (active) {
+                    observedActiveDownload = true
+                    idleChecks = 0
                     notifyProgress()
+                } else if (observedActiveDownload) {
+                    break
+                } else {
+                    // Give the asynchronous library job time to publish its first state.
+                    idleChecks++
                 }
-                stopSelf()
             }
+            stopSelfResult(startId)
         }
         return START_NOT_STICKY
     }
