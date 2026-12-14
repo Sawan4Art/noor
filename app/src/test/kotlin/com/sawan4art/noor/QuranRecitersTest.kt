@@ -148,9 +148,11 @@ class QuranRecitersTest {
     fun `مدير التنزيل يستخدم قائمة احتياط قصيرة وموحدة`() {
         val banna = QuranReciters.byId("al_banna")
         val bannaUrls = QuranReciters.ayahSystemFallbackUrls(banna, 1, 1, 1)
-        assertEquals(2, bannaUrls.size)
+        assertEquals(4, bannaUrls.size)
         assertEquals(QuranReciters.hostedAyahUrl(banna, 1, 1), bannaUrls[0])
-        assertEquals(QuranReciters.ayahUrl(banna, 1, 1), bannaUrls[1])
+        assertEquals(QuranReciters.hostedAyahGithackUrl(banna, 1, 1), bannaUrls[1])
+        assertEquals(QuranReciters.hostedAyahRawUrl(banna, 1, 1), bannaUrls[2])
+        assertEquals(QuranReciters.ayahUrl(banna, 1, 1), bannaUrls[3])
         val afasy = QuranReciters.byId("alafasy")
         val afasyUrls = QuranReciters.ayahSystemFallbackUrls(afasy, 1, 1, 1)
         assertEquals(3, afasyUrls.size)
