@@ -9,24 +9,11 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * **طريق الاتصال نفسه الذي تعمل به التحديثات على شبكة المالك** —
- * v1.93 (بلاغ المالك: «مشكله الاربع اصوات لسه مفيش ايه واحده بتتحمل
- * منهم الاربعه يعم جرب تشغلهم بنفس الطريقه اللي البقاي شغال بيهم انا
- * بجد عايزهم يشتغلوا»): تشريح جهاز المالك أثبت أن كل ما يعمل على
- * شبكته (تنزيل التحديثات من sawan4art.github.io في كل إصدار) يمرّ
- * **بمدير تنزيل النظام DownloadManager** بينما الآيات كانت تمرّ بمخّ
- * الاتصال داخل التطبيق HttpURLConnection فحجبتها شبكته — فصار لكل
- * محاولةٍ طريقان: مخّ التطبيق أولاً ثم **مدير النظام** فوراً عند
- * الفشل، على كل مصدرٍ من المصادر بلا استثناء.
- *
- * مدير النظام يعرض إشعار اكتمال التنزيل (لا نستخدم VISIBILITY_HIDDEN
- * لأنها تتطلب صلاحية نظام خاصة لا يملكها التطبيق العادي)، ثم يُحذف
- * سجلُه بعد نسخ البايتات إلى ملف الآية فلا يبقى ملفٌ عام.
+ * ناقل احتياطي لتنزيل ملفات MP3 من رابط EveryAyah نفسه عبر DownloadManager.
+ * يُستخدم فقط إذا فشل اتصال التطبيق المباشر، ويتحقق من بصمة MP3 قبل
+ * نقل الملف المؤقت إلى مكتبة الصوت الخاصة بالتطبيق.
  */
 object DownloadStack {
-
-    /** نوع الملف المطلوب التحقق منه بعد تنزيل مدير النظام. */
-    enum class FileType { MP3, ZIP }
 
     /** مهلة انتظار مدير النظام للآية الصغيرة — ٩٠ ثانيةً كافيةٌ للـ٢٠٠ك.ب */
     private const val WAIT_MS = 90_000L
@@ -41,7 +28,6 @@ object DownloadStack {
         url: String,
         target: File,
         waitTimeoutMs: Long = WAIT_MS,
-        fileType: FileType = FileType.MP3,
     ): Boolean = runCatching {
         val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
             ?: return@runCatching false
@@ -78,7 +64,7 @@ object DownloadStack {
                         if (statusCol >= 0) {
                             when (cursor.getInt(statusCol)) {
                                 DownloadManager.STATUS_SUCCESSFUL -> {
-                                    ok = copyFromManager(context, dm, id, target, fileType)
+                                    ok = copyFromManager(context, dm, id, target)
                                     terminal = true
                                     return@use
                                 }
@@ -114,7 +100,6 @@ object DownloadStack {
         dm: DownloadManager,
         id: Long,
         target: File,
-        fileType: FileType,
     ): Boolean = runCatching {
         dm.openDownloadedFile(id).use { parcel ->
             target.parentFile?.mkdirs()
@@ -126,10 +111,7 @@ object DownloadStack {
                     }
                 }
                 // فحص نوع المحتوى قبل اعتماد الملف النهائي.
-                val valid = when (fileType) {
-                    FileType.MP3 -> QuranAudioLibrary.isAudioFile(tmp)
-                    FileType.ZIP -> isZipFile(tmp)
-                }
+                val valid = QuranAudioLibrary.isAudioFile(tmp)
                 if (!valid) {
                     tmp.delete()
                     return false
@@ -139,21 +121,6 @@ object DownloadStack {
                 tmp.delete()
                 throw t
             }
-        }
-    }.getOrDefault(false)
-
-    /** تحقق سريع من توقيع ZIP قبل اعتماد أرشيف السورة. */
-    internal fun isZipFile(file: File): Boolean = runCatching {
-        if (!file.isFile || file.length() < 4L) return@runCatching false
-        java.io.FileInputStream(file).use { input ->
-            val signature = ByteArray(4)
-            if (input.read(signature) != 4) return@use false
-            signature[0] == 0x50.toByte() &&
-                signature[1] == 0x4B.toByte() &&
-                (
-                    (signature[2] == 0x03.toByte() && signature[3] == 0x04.toByte()) ||
-                    (signature[2] == 0x05.toByte() && signature[3] == 0x06.toByte())
-                )
         }
     }.getOrDefault(false)
 

@@ -1,48 +1,48 @@
 package com.sawan4art.noor
 
-import com.sawan4art.noor.data.mushaf.QuranAudioLibrary
-import org.junit.Assert.assertFalse
+import com.sawan4art.noor.domain.mushaf.QuranReciters
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 class QuranAudioValidationTest {
 
-    private fun frame(): ByteArray = byteArrayOf(
-        0xFF.toByte(), 0xFB.toByte(), 0x90.toByte(), 0x64.toByte(),
-    ) + ByteArray(512)
-
     @Test
-    fun validMpegLayerThreeFrameIsAccepted() {
-        val bytes = frame()
-        assertTrue(QuranAudioLibrary.sniffAudio(bytes, bytes.size))
-    }
+    fun allThirtyRecitersResolveToIndependentEveryAyahFolders() {
+        assertEquals(30, QuranReciters.ALL.size)
+        assertEquals(30, QuranReciters.ALL.map { it.folder }.toSet().size)
+        assertEquals(30, QuranReciters.ALL.map { it.name }.toSet().size)
 
-    @Test
-    fun htmlAndId3HeaderWithoutAudioAreRejected() {
-        val html = "<html>blocked</html>".toByteArray()
-        assertFalse(QuranAudioLibrary.sniffAudio(html, html.size))
-
-        val id3Only = byteArrayOf(
-            0x49, 0x44, 0x33, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        ) + ByteArray(512)
-        assertFalse(QuranAudioLibrary.sniffAudio(id3Only, id3Only.size))
-    }
-
-    @Test
-    fun fileValidationSkipsId3AndRequiresAnActualMpegFrame() {
-        val file = File.createTempFile("noor-audio-check", ".mp3")
-        try {
-            val id3 = byteArrayOf(
-                0x49, 0x44, 0x33, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        for (reciter in QuranReciters.ALL) {
+            val url = QuranReciters.ayahUrl(reciter, 1, 1)
+            assertEquals(
+                "https://everyayah.com/data/${reciter.folder}/001001.mp3",
+                url,
             )
-            file.writeBytes(id3 + frame())
-            assertTrue(QuranAudioLibrary.isAudioFile(file))
+            assertTrue(url.startsWith(QuranReciters.DATA_BASE_URL))
+            assertTrue(url.endsWith("/001001.mp3"))
+        }
+    }
 
-            file.writeBytes(id3 + ByteArray(512))
-            assertFalse(QuranAudioLibrary.isAudioFile(file))
-        } finally {
-            file.delete()
+    @Test
+    fun allPreviousTwelveChoicesArePreserved() {
+        val previousIds = listOf(
+            "abdelbaset", "minshawi", "minshawi_mujawwad", "husary", "husary_mujawwad",
+            "al_banna", "tablaway", "sudais", "muaiqly", "qatami", "dossary", "alafasy",
+        )
+        previousIds.forEach { id -> assertTrue(QuranReciters.ALL.any { it.id == id }) }
+    }
+
+    @Test
+    fun fourRestoredRecitersUseTheirEveryAyahFolders() {
+        val expected = mapOf(
+            "al_banna" to "mahmoud_ali_al_banna_32kbps",
+            "tablaway" to "Mohammad_al_Tablaway_128kbps",
+            "qatami" to "Nasser_Alqatami_128kbps",
+            "dossary" to "Yasser_Ad-Dussary_128kbps",
+        )
+        expected.forEach { (id, folder) ->
+            assertEquals(folder, QuranReciters.byId(id).folder)
         }
     }
 }

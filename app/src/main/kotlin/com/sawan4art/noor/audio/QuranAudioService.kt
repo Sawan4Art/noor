@@ -69,7 +69,9 @@ class QuranAudioService : Service() {
             ACTION_PAUSE -> MushafPlayer.pause()
             ACTION_RESUME -> MushafPlayer.resume()
             ACTION_STOP -> {
-                MushafPlayer.stop()
+                // لا نستدعي stop() العام من داخل الخدمة لأنه يرسل ACTION_STOP
+                // مرة أخرى؛ نوقف المحرك مباشرةً وننهي الخدمة دون إعادة إرسال الأمر.
+                MushafPlayer.stopFromService()
                 stopForegroundCompat()
                 stopSelf()
             }
