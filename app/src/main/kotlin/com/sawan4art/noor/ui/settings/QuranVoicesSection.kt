@@ -111,17 +111,22 @@ fun QuranVoicesSection(
                 )
             }
         } else {
-            // القائمة واحدةٌ بلا عناوين مجموعاتٍ ولا شرحٍ — المصريون
-            // أولاً ثم غيرهم بترتيب القائمة نفسها (بلاغ المالك v1.86)
-            ReciterGroup(
-                title = "",
-                reciters = QuranReciters.ALL,
-                reciterId = reciterId,
-                counts = counts,
-                tick = diskTick,
-                onSelect = onSetReciter,
-                onManage = { managerFor = it },
-            )
+            // تقسيم الأصوات حسب الدولة الفعلية، مع إبقاء مصر أولاً.
+            // لا نجمع كل غير المصريين في عنوان «عالمي» واحد.
+            QuranReciters.COUNTRY_ORDER.forEach { country ->
+                val countryReciters = QuranReciters.ALL.filter { it.country == country }
+                if (countryReciters.isNotEmpty()) {
+                    ReciterGroup(
+                        title = country,
+                        reciters = countryReciters,
+                        reciterId = reciterId,
+                        counts = counts,
+                        tick = diskTick,
+                        onSelect = onSetReciter,
+                        onManage = { managerFor = it },
+                    )
+                }
+            }
         }
     }
 
