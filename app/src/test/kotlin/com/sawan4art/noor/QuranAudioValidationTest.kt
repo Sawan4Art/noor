@@ -1,6 +1,7 @@
 package com.sawan4art.noor
 
 import com.sawan4art.noor.data.mushaf.QuranAudioLibrary
+import com.sawan4art.noor.domain.mushaf.QuranReciters
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -45,4 +46,30 @@ class QuranAudioValidationTest {
             file.delete()
         }
     }
+    @Test
+    fun fourRestoredRecitersHaveIndependentHostedAudioAndMirrorSources() {
+        val expected = mapOf(
+            "al_banna" to ("ayah-banna" to "audio-v1"),
+            "tablaway" to ("ayah-tablawy" to "audio-v1"),
+            "qatami" to ("ayah-qatami" to "audio-v2"),
+            "dossary" to ("ayah-dossary" to "audio-v3"),
+        )
+
+        expected.forEach { (id, mapping) ->
+            val reciter = QuranReciters.byId(id)
+            assertTrue(QuranReciters.ALL.any { it.id == id })
+            assertTrue(QuranReciters.hasNoCdnPath(reciter))
+            assertTrue(QuranReciters.hostAyahBranch(reciter) == mapping.first)
+            assertTrue(QuranReciters.mirrorRelease(reciter) == mapping.second)
+
+            val hosted = QuranReciters.hostedAyahUrls(reciter, 1, 1)
+            assertTrue(hosted.size >= 4)
+            assertTrue(hosted.all { it.contains("/${mapping.first}/") })
+            assertTrue(QuranReciters.hostedAyahGithackUrl(reciter, 1, 1)!!.contains(mapping.first))
+            assertTrue(QuranReciters.hostedAyahRawUrl(reciter, 1, 1)!!.contains(mapping.first))
+            assertTrue(QuranReciters.ayahSourceUrls(reciter, 1, 1, 1).isNotEmpty())
+            assertTrue(QuranReciters.mirrorSurahUrl(reciter, 1)!!.contains(mapping.second))
+        }
+    }
+
 }
