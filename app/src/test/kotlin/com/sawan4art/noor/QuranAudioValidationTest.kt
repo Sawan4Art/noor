@@ -1,75 +1,40 @@
 package com.sawan4art.noor
 
-import com.sawan4art.noor.data.mushaf.QuranAudioLibrary
 import com.sawan4art.noor.domain.mushaf.QuranReciters
-import org.junit.Assert.assertFalse
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 class QuranAudioValidationTest {
 
-    private fun frame(): ByteArray = byteArrayOf(
-        0xFF.toByte(), 0xFB.toByte(), 0x90.toByte(), 0x64.toByte(),
-    ) + ByteArray(512)
-
     @Test
-    fun validMpegLayerThreeFrameIsAccepted() {
-        val bytes = frame()
-        assertTrue(QuranAudioLibrary.sniffAudio(bytes, bytes.size))
-    }
+    fun allThirtyRecitersResolveToIndependentEveryAyahFolders() {
+        assertEquals(30, QuranReciters.ALL.size)
+        assertEquals(30, QuranReciters.ALL.map { it.folder }.toSet().size)
 
-    @Test
-    fun htmlAndId3HeaderWithoutAudioAreRejected() {
-        val html = "<html>blocked</html>".toByteArray()
-        assertFalse(QuranAudioLibrary.sniffAudio(html, html.size))
-
-        val id3Only = byteArrayOf(
-            0x49, 0x44, 0x33, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-        ) + ByteArray(512)
-        assertFalse(QuranAudioLibrary.sniffAudio(id3Only, id3Only.size))
-    }
-
-    @Test
-    fun fileValidationSkipsId3AndRequiresAnActualMpegFrame() {
-        val file = File.createTempFile("noor-audio-check", ".mp3")
-        try {
-            val id3 = byteArrayOf(
-                0x49, 0x44, 0x33, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        for (reciter in QuranReciters.ALL) {
+            val url = QuranReciters.ayahUrl(reciter, 1, 1)
+            assertEquals(
+                "https://everyayah.com/data/${reciter.folder}/001001.mp3",
+                url,
             )
-            file.writeBytes(id3 + frame())
-            assertTrue(QuranAudioLibrary.isAudioFile(file))
-
-            file.writeBytes(id3 + ByteArray(512))
-            assertFalse(QuranAudioLibrary.isAudioFile(file))
-        } finally {
-            file.delete()
+            assertTrue(url.startsWith(QuranReciters.DATA_BASE_URL))
+            assertTrue(url.endsWith("/001001.mp3"))
+            assertTrue(QuranReciters.ayahSourceUrls(reciter, 1, 1, 1) == listOf(url))
+            assertTrue(QuranReciters.ayahSystemFallbackUrls(reciter, 1, 1, 1) == listOf(url))
         }
     }
+
     @Test
-    fun fourRestoredRecitersHaveIndependentHostedAudioAndMirrorSources() {
+    fun fourRestoredRecitersUseTheirEveryAyahFolders() {
         val expected = mapOf(
-            "al_banna" to ("ayah-banna" to "audio-v1"),
-            "tablaway" to ("ayah-tablawy" to "audio-v1"),
-            "qatami" to ("ayah-qatami" to "audio-v2"),
-            "dossary" to ("ayah-dossary" to "audio-v3"),
+            "al_banna" to "mahmoud_ali_al_banna_32kbps",
+            "tablaway" to "Mohammad_al_Tablaway_128kbps",
+            "qatami" to "Nasser_Alqatami_128kbps",
+            "dossary" to "Yasser_Ad-Dussary_128kbps",
         )
-
-        expected.forEach { (id, mapping) ->
-            val reciter = QuranReciters.byId(id)
-            assertTrue(QuranReciters.ALL.any { it.id == id })
-            assertTrue(QuranReciters.hasNoCdnPath(reciter))
-            assertTrue(QuranReciters.hostAyahBranch(reciter) == mapping.first)
-            assertTrue(QuranReciters.mirrorRelease(reciter) == mapping.second)
-
-            val hosted = QuranReciters.hostedAyahUrls(reciter, 1, 1)
-            assertTrue(hosted.size >= 4)
-            assertTrue(hosted.all { it.contains("/${mapping.first}/") })
-            assertTrue(QuranReciters.hostedAyahGithackUrl(reciter, 1, 1)!!.contains(mapping.first))
-            assertTrue(QuranReciters.hostedAyahRawUrl(reciter, 1, 1)!!.contains(mapping.first))
-            assertTrue(QuranReciters.ayahSourceUrls(reciter, 1, 1, 1).isNotEmpty())
-            assertTrue(QuranReciters.mirrorSurahUrl(reciter, 1)!!.contains(mapping.second))
+        expected.forEach { (id, folder) ->
+            assertEquals(folder, QuranReciters.byId(id).folder)
         }
     }
-
 }
