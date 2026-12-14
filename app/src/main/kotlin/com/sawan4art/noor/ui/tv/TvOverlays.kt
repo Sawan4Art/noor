@@ -118,23 +118,20 @@ fun rememberTvTicker(): TvTickerState {
                     com.sawan4art.noor.domain.prayer.PrayerTimeKey.MAGHRIB to "المغرب",
                     com.sawan4art.noor.domain.prayer.PrayerTimeKey.ISHA to "العشاء",
                 )
-                // أزواج اللفات — الفجر أولها فلا يغيب أبداً
+                // عرض المواقيت الستة معاً في سطرٍ واحد ثابت — لا شريط متحرك.
+                val allPrayerKeys = listOf(
+                    com.sawan4art.noor.domain.prayer.PrayerTimeKey.FAJR,
+                    com.sawan4art.noor.domain.prayer.PrayerTimeKey.SUNRISE,
+                    com.sawan4art.noor.domain.prayer.PrayerTimeKey.DHUHR,
+                    com.sawan4art.noor.domain.prayer.PrayerTimeKey.ASR,
+                    com.sawan4art.noor.domain.prayer.PrayerTimeKey.MAGHRIB,
+                    com.sawan4art.noor.domain.prayer.PrayerTimeKey.ISHA,
+                )
                 val pairs = listOf(
-                    listOf(
-                        com.sawan4art.noor.domain.prayer.PrayerTimeKey.FAJR,
-                        com.sawan4art.noor.domain.prayer.PrayerTimeKey.SUNRISE,
-                    ),
-                    listOf(
-                        com.sawan4art.noor.domain.prayer.PrayerTimeKey.DHUHR,
-                        com.sawan4art.noor.domain.prayer.PrayerTimeKey.ASR,
-                    ),
-                    listOf(
-                        com.sawan4art.noor.domain.prayer.PrayerTimeKey.MAGHRIB,
-                        com.sawan4art.noor.domain.prayer.PrayerTimeKey.ISHA,
-                    ),
-                ).map { two ->
-                    two.joinToString("  •  ") { key -> names[key] + " " + times[key].format(fmt) }
-                }
+                    allPrayerKeys.joinToString("   •   ") { key ->
+                        names[key] + " " + times[key].format(fmt)
+                    },
+                )
                 val s = next.remainingSeconds.coerceAtLeast(0)
                 value = TvTickerState(
                     countdown = "متبقي على " + next.arabicName + ": " +
@@ -175,7 +172,7 @@ fun TvTickerBar(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .fillMaxHeight()
-                    .width(scaledDp(150f, scale))
+                    .width(scaledDp(220f, scale))
                     .background(Color(design.gold).copy(alpha = 0.14f)),
             ) {
                 Text(
