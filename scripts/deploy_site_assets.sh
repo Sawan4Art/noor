@@ -22,11 +22,13 @@ if [ "$CHECKOUT_VER" != "$VER" ] || [ "$CHECKOUT_CODE" != "$CODE" ]; then
   echo "إصدار البناء ($VER/$CODE) لا يطابق Gradle ($CHECKOUT_VER/$CHECKOUT_CODE)"
   exit 1
 fi
+BUILD_COMMIT=$(git rev-parse HEAD)
 git fetch origin main
-MAIN_VER=$(git show origin/main:app/build.gradle.kts | grep -m1 -E 'versionName *= *"' | sed -E 's/.*versionName *= *"([^"]+)".*/\\1/')
+MAIN_VER=$(git show origin/main:app/build.gradle.kts | grep -m1 -E 'versionName *= *"' | sed -E 's/.*versionName *= *"([^"]+)".*/\1/')
 MAIN_CODE=$(git show origin/main:app/build.gradle.kts | grep -oE 'versionCode *= *[0-9]+' | head -1 | grep -oE '[0-9]+')
-if [ "$MAIN_VER" != "$VER" ] || [ "$MAIN_CODE" != "$CODE" ]; then
-  echo "main تغيّر إلى إصدارٍ آخر ($MAIN_VER/$MAIN_CODE)؛ أوقف نشر أصول الإصدار القديم"
+if [ "$MAIN_VER" != "$VER" ] || [ "$MAIN_CODE" != "$CODE" ] ||
+   ! git diff --quiet "$BUILD_COMMIT" origin/main -- app/ CHANGELOG.md scripts/ .github/workflows/build-release.yml; then
+  echo "main تغيّر بعد بناء APK ($MAIN_VER/$MAIN_CODE)؛ أوقف نشر ملف قديم"
   exit 1
 fi
 
@@ -58,10 +60,11 @@ cd "$GIT_DIR_ABS/.."
 # ٢) نسخة الصفحة على main — مع إعادة محاولةٍ لو تقدّم main أثناء البناء
 for i in 1 2 3; do
   git fetch origin main
-  MAIN_VER=$(git show origin/main:app/build.gradle.kts | grep -m1 -E 'versionName *= *"' | sed -E 's/.*versionName *= *"([^"]+)".*/\\1/')
+  MAIN_VER=$(git show origin/main:app/build.gradle.kts | grep -m1 -E 'versionName *= *"' | sed -E 's/.*versionName *= *"([^"]+)".*/\1/')
   MAIN_CODE=$(git show origin/main:app/build.gradle.kts | grep -oE 'versionCode *= *[0-9]+' | head -1 | grep -oE '[0-9]+')
-  if [ "$MAIN_VER" != "$VER" ] || [ "$MAIN_CODE" != "$CODE" ]; then
-    echo "main تقدّم إلى إصدارٍ آخر أثناء البناء ($MAIN_VER/$MAIN_CODE) — لا نكتب بياناً قديماً"
+  if [ "$MAIN_VER" != "$VER" ] || [ "$MAIN_CODE" != "$CODE" ] ||
+     ! git diff --quiet "$BUILD_COMMIT" origin/main -- app/ CHANGELOG.md scripts/ .github/workflows/build-release.yml; then
+    echo "main تقدّم أو تغيّر مصدره أثناء البناء ($MAIN_VER/$MAIN_CODE) — لا نكتب بياناً قديماً"
     exit 1
   fi
   git checkout -B main origin/main
