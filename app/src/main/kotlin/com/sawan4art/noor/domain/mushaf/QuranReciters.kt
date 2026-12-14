@@ -13,8 +13,11 @@ package com.sawan4art.noor.domain.mushaf
  */
 object QuranReciters {
 
-    /** بلد القارئ كما يظهر في تصنيف القائمة */
+    /** تصنيف البلد الأصلي للقارئ؛ التجميع المرئي يعتمد اسم الدولة لا ثنائية مصري/عالمي. */
     enum class Origin(val label: String) { EGYPTIAN("مصري"), OTHER("عالمي") }
+
+    /** ترتيب الدول في واجهة الأصوات: مصر أولاً ثم بقية الدول. */
+    val COUNTRY_ORDER: List<String> = listOf("مصر", "السعودية", "الكويت", "الإمارات", "إيران", "اليمن")
 
     /** الشيخ الواحد — معرّف ثابت يُخزَّن ويُقرأ من الإعدادات */
     data class Reciter(
