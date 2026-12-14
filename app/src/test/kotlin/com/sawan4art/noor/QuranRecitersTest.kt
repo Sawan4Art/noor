@@ -21,6 +21,20 @@ class QuranRecitersTest {
     }
 
     @Test
+    fun recitersAreGroupedByTheirActualCountriesInStableOrder() {
+        assertEquals(
+            listOf("مصر", "السعودية", "الكويت", "الإمارات", "إيران", "اليمن"),
+            QuranReciters.COUNTRY_ORDER,
+        )
+        assertEquals(
+            setOf("مصر", "السعودية", "الكويت", "الإمارات", "إيران", "اليمن"),
+            QuranReciters.ALL.map { it.country }.toSet(),
+        )
+        assertEquals(10, QuranReciters.ALL.count { it.country == "مصر" })
+        assertEquals(15, QuranReciters.ALL.count { it.country == "السعودية" })
+    }
+
+    @Test
     fun allChoicesBuildOnlyEveryAyahUrls() {
         QuranReciters.ALL.forEach { reciter ->
             assertEquals(
