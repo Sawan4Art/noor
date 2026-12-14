@@ -77,6 +77,7 @@ class MainActivity : BaseActivity() {
     /** الوضع الحقيقي لكل إذن الآن — أساس قرار البوابة وحفظها بعدا */
     private fun currentlyGranted(): Map<String, Boolean> {
         val fine = Manifest.permission.ACCESS_FINE_LOCATION
+        val background = Manifest.permission.ACCESS_BACKGROUND_LOCATION
         val notifications = Manifest.permission.POST_NOTIFICATIONS
         val nm = getSystemService(NOTIFICATION_SERVICE) as? NotificationManager
         val alarm = getSystemService(ALARM_SERVICE) as? AlarmManager
@@ -104,6 +105,7 @@ class MainActivity : BaseActivity() {
 
     private fun permissionCopy(key: String): Pair<String, String> = when (key) {
         "location" -> "صلاحية الموقع" to "السماح بالموقع يفعّل تحديد مدينتك تلقائياً وحساب المواقيت بدقة أفضل."
+        "background_location" -> "السماح بالموقع طوال الوقت" to "الميزة التلقائية تحتاج الموقع بالخلفية لتحديث المواقيت حتى لو التطبيق مقفول."
         "notifications" -> "صلاحية الإشعارات مهمة" to "بدونها قد لا تصلك تنبيهات الأذان والأذكار والتحديثات في موعدها."
         "exact_alarm" -> "صلاحية المنبهات الدقيقة مهمة" to "بدونها قد تتأخر تنبيهات الأذان عن وقتها المحدد."
         "full_screen" -> "عرض التنبيه فوق القفل" to "السماح بها يتيح إظهار شاشة تنبيه الأذان فوق شاشة القفل؛ ويمكنك الاستمرار بدونها."
@@ -180,6 +182,28 @@ class MainActivity : BaseActivity() {
                     steps.addLast { requestRuntimePermission("location", arrayOf(fine, coarse)) }
                 }
             }
+            "background_location" -> {
+                if (Build.VERSION.SDK_INT < 29 ||
+                    ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_BACKGROUND_LOCATION) ==
+                    PackageManager.PERMISSION_GRANTED
+                ) return
+                steps.addLast {
+                    if (Build.VERSION.SDK_INT >= 30) {
+                        requestSpecialAccess(
+                            "background_location",
+                            Intent(
+                                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                android.net.Uri.parse("package:$packageName"),
+                            ),
+                        )
+                    } else {
+                        requestRuntimePermission(
+                            "background_location",
+                            arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION),
+                        )
+                    }
+                }
+            }
             "notifications" -> {
                 if (Build.VERSION.SDK_INT >= 33 &&
                     ContextCompat.checkSelfPermission(this, notifications) != PackageManager.PERMISSION_GRANTED
@@ -244,8 +268,9 @@ class MainActivity : BaseActivity() {
      * ويُعاد طلب الإشعارات والمنبهات الدقيقة بعد الرفض في الفتح التالي.
      */
     private suspend fun shouldRunPermissionFlow(): Pair<List<String>, Map<String, Boolean>>? {
+        val settings = SettingsRepository(this@MainActivity)
         val state = runCatching {
-            PermissionGate.fromJson(SettingsRepository(this@MainActivity).permissionGateJsonOnce())
+            PermissionGate.fromJson(settings.permissionGateJsonOnce())
         }.getOrElse {
             // فشل القراءة لا يُعامل كأول تشغيل حتى لا نعيد إزعاج المستخدم كل مرة.
             com.sawan4art.noor.util.CrashLog.breadcrumb(
@@ -255,7 +280,13 @@ class MainActivity : BaseActivity() {
         }
         permissionStateBeforeFlow = state
         val now = currentlyGranted()
-        val toAsk = PermissionGate.decide(state, now)
+        val autoLocationEnabled = runCatching { settings.autoLocationOnce() }.getOrDefault(false)
+        val activeKeys = if (autoLocationEnabled) {
+            PermissionGate.KEYS
+        } else {
+            PermissionGate.KEYS.filterNot { it == "background_location" }
+        }
+        val toAsk = PermissionGate.decide(state, now, activeKeys)
         return if (toAsk.isEmpty()) null else toAsk to now
     }
 
