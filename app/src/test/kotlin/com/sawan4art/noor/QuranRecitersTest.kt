@@ -329,6 +329,27 @@ class QuranAudioRouteTest {
         for (reciter in QuranReciters.ALL) {
             assertEquals(null, QuranReciters.pagesAyahUrl(reciter, 2, 255))
         }
+        // تغطية أصول المرآة الفعلية للقراء العشرة الذين لهم أرشيفات منشورة.
+        val expectedReleases = mapOf(
+            "abdelbaset" to "audio-v1",
+            "minshawi" to "audio-v1",
+            "husary" to "audio-v1",
+            "al_banna" to "audio-v1",
+            "tablaway" to "audio-v1",
+            "sudais" to "audio-v2",
+            "muaiqly" to "audio-v2",
+            "qatami" to "audio-v2",
+            "alafasy" to "audio-v2",
+            "dossary" to "audio-v3",
+        )
+        for ((id, release) in expectedReleases) {
+            val reciter = QuranReciters.byId(id)
+            assertEquals(release, QuranReciters.mirrorRelease(reciter))
+            for (sura in listOf(1, 114)) {
+                assertTrue(QuranReciters.mirrorSurahUrl(reciter, sura)!!
+                    .endsWith(QuranReciters.mirrorAssetName(reciter.folder, sura)))
+            }
+        }
     }
 
     @Test
