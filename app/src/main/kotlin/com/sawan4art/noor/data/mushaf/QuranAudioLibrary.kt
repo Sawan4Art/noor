@@ -745,13 +745,29 @@ object QuranAudioLibrary {
             connectTimeout = 8_000
             readTimeout = 8_000
             instanceFollowRedirects = true
-            setRequestProperty("Range", "bytes=0-1023")
+            setRequestProperty("Range", "bytes=0-65535")
             setRequestProperty("User-Agent", DownloadStack.userAgent())
+            setRequestProperty("Accept", "audio/mpeg,audio/*;q=0.9,*/*;q=0.8")
         }
-        val ok = conn.responseCode in 200..299
-        if (ok) conn.inputStream.use { it.read(ByteArray(16)) }
-        conn.disconnect()
-        ok
+        try {
+            if (conn.responseCode !in 200..299) return@runCatching false
+            val contentType = (conn.contentType ?: "").lowercase()
+            if (
+                contentType.contains("text/") ||
+                contentType.contains("application/json") ||
+                contentType.contains("application/xhtml")
+            ) return@runCatching false
+            conn.inputStream.use { input ->
+                val prefix = ByteArray(64 * 1024)
+                val count = input.read(prefix)
+                count >= 3 && (
+                    (prefix[0] == 0x49.toByte() && prefix[1] == 0x44.toByte() && prefix[2] == 0x33.toByte()) ||
+                        sniffAudio(prefix, count)
+                    )
+            }
+        } finally {
+            conn.disconnect()
+        }
     }.getOrDefault(false)
 
     /**
@@ -765,10 +781,16 @@ object QuranAudioLibrary {
         ayah: Int,
         global: Int,
     ): List<Pair<String, Boolean>> {
-        val url = QuranReciters.ayahUrl(reciter, sura, ayah)
-        val app = probeSource(url)
-        val manager = DownloadStack.probe(context, url).contains("النظام: ✓")
-        return listOf("EveryAyah عبر التطبيق" to app, "EveryAyah عبر مدير التنزيل" to manager)
+        val urls = QuranReciters.ayahSourceUrls(reciter, sura, ayah, global)
+        val appResults = urls.mapIndexed { index, url ->
+            val host = runCatching { URL(url).host }.getOrDefault("مصدر")
+            "المصدر ${index + 1} ($host) عبر التطبيق" to probeSource(url)
+        }
+        // نختبر مدير النظام على أول مصدر فعلي فقط حتى لا نكرر تنزيلات التشخيص
+        // لكل مرآة؛ فكل رابطٍ سبق اختباره عبر اتصال التطبيق أعلاه.
+        val managerUrl = urls.firstOrNull() ?: QuranReciters.ayahUrl(reciter, sura, ayah)
+        val manager = DownloadStack.probe(context, managerUrl).contains("النظام: ✓")
+        return appResults + ("مدير التنزيل (المصدر الأول)" to manager)
     }
 
     /**
@@ -810,65 +832,62 @@ object QuranAudioLibrary {
         connectTimeoutMs: Int = 20_000,
         readTimeoutMs: Int = 60_000,
     ): Boolean {
-        // v1.103 — سبب الفشل الحقيقي يُلتقط ويُسجَّل (بلاغ المالك: «اضف
-        // تسجيل اخطاء واضح ومفصل يوضح بالضبط … ما هو الرابط أو المسار
-        // النهائي الذي يحاول التحميل منه وما هو كود الخطأ أو سبب الفشل
-        // الحقيقي») — كود HTTP أو نوع الاستثناء بالحرف في دفتر الأعطال
         var failReason = ""
+        val parent = target.parentFile ?: return false
+        val tmp = File(parent, "${target.name}.part")
         val ok = try {
+            parent.mkdirs()
             val conn = (URL(url).openConnection() as HttpURLConnection).apply {
                 connectTimeout = connectTimeoutMs
                 readTimeout = readTimeoutMs
                 instanceFollowRedirects = true
-                // هوية متصفحٍ عادية — الفلاتر تردّ على الهوية الغريبة (v1.93)
                 setRequestProperty("User-Agent", DownloadStack.userAgent())
                 setRequestProperty("Accept", "audio/mpeg,audio/*;q=0.9,*/*;q=0.8")
                 setRequestProperty("Referer", "https://everyayah.com/")
                 setRequestProperty("Cache-Control", "no-cache")
                 useCaches = false
             }
-            conn.connect()
-            if (conn.responseCode !in 200..299) {
-                failReason = "HTTP ${conn.responseCode}"
-                conn.disconnect()
-                false
-            } else {
-                // v1.100 — رفض المحتوى غير الوسائطي **قبل** حفظ بايتٍ واحدٍ:
-                // شبكةٌ حاجبةٌ تردّ صفحة HTML كود 200 فتُحفظ قديماً كملفٍ صوتيٍّ
-                // تالفٍ «منزّلٍ» لا يعمل — نصيحة مطوّري مشغّلات الوسائط (تحقق
-                // النمط لا الامتداد): text/html وjson وplain تُرفض فوراً
-                val ctype = conn.contentType ?: ""
-                val textish = ctype.contains("text/html") || ctype.contains("application/json") ||
-                    ctype.contains("text/plain") || ctype.contains("application/xhtml")
-                if (textish) {
-                    failReason = "رد غير صوتي ($ctype)"
-                    conn.disconnect()
+            try {
+                conn.connect()
+                val code = conn.responseCode
+                if (code !in 200..299 || code == HttpURLConnection.HTTP_PARTIAL) {
+                    failReason = "HTTP $code"
+                    tmp.delete()
                     false
                 } else {
-                    target.parentFile?.mkdirs()
-                    val tmp = File(target.parentFile, "${target.name}.part")
-                    conn.inputStream.use { input ->
-                        tmp.outputStream().use { output -> input.copyTo(output) }
-                    }
-                    conn.disconnect()
-                    // الجذر المُصلَح (alpha58 — بلاغ المالك: «يقول جاري التحميل و
-                    // الشريط لا يتقدم حتى خطوة»): الحكم على الاكتمال كان بعد rename
-                    // بحساب length() للملف المنقول نفسه فطوله صفرٌ دائماً — كل آيةٍ
-                    // نزلت سليمةً حُسبت فاشلةً وأُعيد تنزيلها خمس مرات وظلّ العدّاد
-                    // والشريط على صفر. الآن الحكم من حجم المؤقت قبل النقل:
-                    // **وv1.100: وفحصُ البصمة السحرية قبل التسمية** فلا يظل ردٌّ تالفٌ
-                    // باسم mp3 أبداً (انظر sniffAudio)
-                    if (!isAudioFile(tmp)) {
-                        failReason = "محتوى بلا بصمة صوت"
+                    val contentType = (conn.contentType ?: "").lowercase()
+                    val textish = contentType.contains("text/") ||
+                        contentType.contains("application/json") ||
+                        contentType.contains("application/xhtml")
+                    if (textish) {
+                        failReason = "رد غير صوتي ($contentType)"
                         tmp.delete()
                         false
                     } else {
-                        finalizeDownloadFile(tmp, target)
+                        val expectedLength = conn.contentLengthLong
+                        val copied = conn.inputStream.use { input ->
+                            tmp.outputStream().use { output -> input.copyTo(output) }
+                        }
+                        if (expectedLength > 0L && copied != expectedLength) {
+                            failReason = "حجم ناقص: $copied من $expectedLength"
+                            tmp.delete()
+                            false
+                        } else if (!isAudioFile(tmp)) {
+                            failReason = "محتوى بلا بصمة صوت"
+                            tmp.delete()
+                            false
+                        } else {
+                            finalizeDownloadFile(tmp, target)
+                        }
                     }
                 }
+            } finally {
+                conn.disconnect()
             }
         } catch (t: Throwable) {
+            if (t is kotlinx.coroutines.CancellationException) throw t
             failReason = t.javaClass.simpleName
+            tmp.delete()
             false
         }
         if (!ok) {
