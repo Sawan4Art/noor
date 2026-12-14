@@ -788,8 +788,8 @@ object QuranAudioLibrary {
     private fun downloadViaAppStack(
         url: String,
         target: File,
-        connectTimeoutMs: Int = 12_000,
-        readTimeoutMs: Int = 30_000,
+        connectTimeoutMs: Int = 20_000,
+        readTimeoutMs: Int = 60_000,
     ): Boolean {
         // v1.103 — سبب الفشل الحقيقي يُلتقط ويُسجَّل (بلاغ المالك: «اضف
         // تسجيل اخطاء واضح ومفصل يوضح بالضبط … ما هو الرابط أو المسار
@@ -803,6 +803,10 @@ object QuranAudioLibrary {
                 instanceFollowRedirects = true
                 // هوية متصفحٍ عادية — الفلاتر تردّ على الهوية الغريبة (v1.93)
                 setRequestProperty("User-Agent", DownloadStack.userAgent())
+                setRequestProperty("Accept", "audio/mpeg,audio/*;q=0.9,*/*;q=0.8")
+                setRequestProperty("Referer", "https://everyayah.com/")
+                setRequestProperty("Cache-Control", "no-cache")
+                useCaches = false
             }
             conn.connect()
             if (conn.responseCode !in 200..299) {
