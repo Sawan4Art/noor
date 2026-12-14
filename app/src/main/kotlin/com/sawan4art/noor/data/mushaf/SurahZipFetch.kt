@@ -316,7 +316,7 @@ object SurahZipFetch {
                     HttpURLConnection.HTTP_OK, HttpURLConnection.HTTP_PARTIAL -> {
                         if (conn.responseCode == HttpURLConnection.HTTP_OK) {
                             from = 0L // تجاهل النطاق — من الصفر
-                        } else if (!contentRangeStartsAt(conn.getHeaderField("Content-Range"), from, total)) {
+                        } else if (from <= 0L || !contentRangeStartsAt(conn.getHeaderField("Content-Range"), from, total)) {
                             throw IOException("استئناف النطاق لا يبدأ من البايت المطلوب")
                         }
                         val append = from > 0L
