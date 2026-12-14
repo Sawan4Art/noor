@@ -31,7 +31,7 @@ class QuranRecitersTest {
             QuranReciters.ALL.map { it.country }.toSet(),
         )
         assertEquals(10, QuranReciters.ALL.count { it.country == "مصر" })
-        assertEquals(15, QuranReciters.ALL.count { it.country == "السعودية" })
+        assertEquals(16, QuranReciters.ALL.count { it.country == "السعودية" })
     }
 
     @Test
