@@ -460,6 +460,9 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.activity.compose)
+    // fragment حديث صريح — يطيح بـ1.1.0 الانتقالية من Firestore ويُسكِت
+    // خطأ lint الفيتال InvalidFragmentVersionForActivityResult (v2.1.20)
+    implementation(libs.androidx.fragment.ktx)
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
