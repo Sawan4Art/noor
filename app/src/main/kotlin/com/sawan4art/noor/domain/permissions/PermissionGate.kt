@@ -53,6 +53,7 @@ object PermissionGate {
         state: Map<String, PermState>,
         currentlyGranted: Map<String, Boolean>,
         keys: List<String> = KEYS,
+        retryOnDenialKeys: Set<String> = RETRY_ON_DENIAL,
     ): List<String> =
         keys.filter { key ->
             val s = state[key] ?: PermState()
@@ -60,7 +61,7 @@ object PermissionGate {
             if (now) {
                 false // يعمل — لا يُزاح أبداً
             } else {
-                !s.asked || s.granted || key in RETRY_ON_DENIAL // أول مرة/إذن جديد أو سُحب أو رفض إذن تنبيه مهم
+                !s.asked || s.granted || key in retryOnDenialKeys // أول مرة/إذن جديد أو سُحب أو رفض إذن مهم
             }
         }
 
