@@ -64,9 +64,8 @@ object QuranReciters {
         // (٤٠٣ على ١٢٨) فلا راية جودةٍ عاليةٍ له على CDN
         Reciter("minshawi_mujawwad", "المنشاوي المجود", "Minshawy_Mujawwad_192kbps", "مصر", Origin.EGYPTIAN, "ar.minshawimujawwad"),
         Reciter("husary", "محمود خليل الحصري", "Husary_128kbps", "مصر", Origin.EGYPTIAN, "ar.husary", cdnHighBitrate = true),
-        // المجود (v1.85 بلاغ المالك) — مجلد everyayah ٦٤kbps ونظيره
-        // ar.husarymujawwad يخدم ١٢٨ قياساً حياً فصار طريقه الأول
-        Reciter("husary_mujawwad", "الحصري المجود", "Husary_Mujawwad_64kbps", "مصر", Origin.EGYPTIAN, "ar.husarymujawwad", cdnHighBitrate = true),
+        // المجود — نستخدم مجلد EveryAyah الموثق بجودة ١٢٨kbps
+        Reciter("husary_mujawwad", "الحصري المجود", "Husary_128kbps_Mujawwad", "مصر", Origin.EGYPTIAN, "ar.husarymujawwad", cdnHighBitrate = true),
         // استعادة البنا والطبلاوي: أصول السور متاحة على مرآة noor-audio
         // audio-v1، ولكل منهما فرع آيات احتياطي مستقل.
         Reciter("al_banna", "محمود علي البنا", "mahmoud_ali_al_banna_32kbps", "مصر", Origin.EGYPTIAN),
