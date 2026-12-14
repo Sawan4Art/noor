@@ -16,7 +16,7 @@ MODE="${4:-full}"
 BRANCH="site-assets"
 
 # لا ننشر أجزاء APK أو بيان موقعٍ من إصدارٍ مختلف عن كود البناء.
-CHECKOUT_VER=$(grep -m1 -E 'versionName *= *"' app/build.gradle.kts | sed -E 's/.*versionName *= *"([^"]+)".*/\\1/')
+CHECKOUT_VER=$(grep -m1 -E 'versionName *= *"' app/build.gradle.kts | sed -E 's/.*versionName *= *"([^"]+)".*/\1/')
 CHECKOUT_CODE=$(grep -oE 'versionCode *= *[0-9]+' app/build.gradle.kts | head -1 | grep -oE '[0-9]+')
 if [ "$CHECKOUT_VER" != "$VER" ] || [ "$CHECKOUT_CODE" != "$CODE" ]; then
   echo "إصدار البناء ($VER/$CODE) لا يطابق Gradle ($CHECKOUT_VER/$CHECKOUT_CODE)"
