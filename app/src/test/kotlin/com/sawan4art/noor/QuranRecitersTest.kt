@@ -401,34 +401,17 @@ class QuranAudioRouteTest {
     }
 
     @Test
-    fun `مصادر الآيات الأربعة موحدة وتبدأ بروابط الاستضافة المباشرة`() {
-        val expected = mapOf(
-            "al_banna" to "ayah-banna",
-            "tablaway" to "ayah-tablawy",
-            "qatami" to "ayah-qatami",
-            "dossary" to "ayah-dossary",
-        )
-        for ((id, branch) in expected) {
-            val reciter = QuranReciters.byId(id)
-            val urls = QuranReciters.ayahSourceUrls(reciter, 2, 255, 262)
-            assertEquals(7, urls.size)
-            assertEquals(
-                "https://cdn.jsdelivr.net/gh/Sawan4Art/noor-audio@" + branch + "/" + reciter.folder + "/002255.mp3",
-                urls.first(),
-            )
-            assertTrue(urls[4].startsWith("https://raw.githubusercontent.com/"))
-            assertTrue(urls[5].startsWith("https://raw.githack.com/"))
-            assertTrue(urls[6].startsWith("https://everyayah.com/"))
-            assertFalse(urls.any { it.contains("cdn.islamic.network") })
-            assertEquals(
-                listOf(
-                    QuranReciters.hostedAyahUrl(reciter, 2, 255),
-                    QuranReciters.hostedAyahRawUrl(reciter, 2, 255),
-                ),
-                QuranReciters.ayahSystemFallbackUrls(reciter, 2, 255),
-            )
+    fun `كل القراء يستخدمون مصدر EveryAyah نفسه دون استثناءات`() {
+        for (reciter in QuranReciters.ALL) {
+            val expected = "https://everyayah.com/data/" + reciter.folder + "/002255.mp3"
+            assertEquals(listOf(expected), QuranReciters.ayahSourceUrls(reciter, 2, 255, 262))
+            assertEquals(listOf(expected), QuranReciters.ayahSystemFallbackUrls(reciter, 2, 255))
+        }
+        for (id in listOf("al_banna", "tablaway", "qatami", "dossary")) {
+            assertTrue(QuranReciters.ayahUrl(QuranReciters.byId(id), 2, 255).startsWith("https://everyayah.com/data/"))
         }
     }
+
     @Test
     fun `الاستسلام المبكر بلا نجاح عند بلوغ الحد فقط`() {
         // نجاحٌ صفرٌ وفشلٌ بلغ الحد أو فوقه = استسلام

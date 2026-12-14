@@ -480,12 +480,6 @@ object QuranAudioLibrary {
             cancelled = cancelled || !kotlinx.coroutines.currentCoroutineContext().isActive
             if (cancelled) break@outer
 
-            // (٢) حشو المرآة — لما بقي بعد الطريق السريع (محاولتان
-            // بنسبةٍ حيّة كما في alpha62)
-            if (surahDownloadedCount(context, reciterId, s, count) < count) {
-                mirrorFill(attempts = 3) // v1.88
-            }
-
             // (٣) آخر مرورٍ رخيص — ما بقي بعد الضغط آيةً آيةً بلا ضغطٍ
             // ولا استسلامٍ مبكرٍ فالمتبقي قليلٌ غالباً
             val missing3 = missingAyahs(context, reciterId, s, count)
@@ -677,52 +671,22 @@ object QuranAudioLibrary {
      *    الضغط لكل آيةٍ غائبةٍ منفردةً — فالضغط طورٌ مستقلٌ في المسار.
      * والتنزيل إلى ملف مؤقت ثم تسميته نهائياً بعد اكتماله.
      */
+    /**
+     * مسار تنزيل موحّد لكل القراء: EveryAyah فقط، بنفس التحقق من MP3
+     * ونفس مسار الشبكة داخل التطبيق ثم DownloadManager كناقل بديل.
+     * لا فروع استضافة خاصة ولا CDN آخر ولا أرشيف ZIP.
+     */
     private fun fetchAyahFile(
         context: Context,
         reciter: QuranReciters.Reciter,
         sura: Int,
         ayah: Int,
         target: File,
-        allowZip: Boolean = true,
+        allowZip: Boolean = false,
     ): Boolean {
         if (isAudioFile(target)) return true
-
-        val global = MushafDb.globalAyah(context, sura, ayah)
-        val sources = QuranReciters.ayahSourceUrls(reciter, sura, ayah, global)
-
-        if (QuranReciters.hasNoCdnPath(reciter)) {
-            // القراء الأربعة: جرّب روابط الملفات الفردية مباشرة بمهلات
-            // قصيرة. لا نطلق DownloadManager لكل مرآة؛ ذلك كان يكرر
-            // انتظار 90 ثانية على عدة نطاقات قبل الوصول للمصدر التالي.
-            for (url in sources) {
-                if (downloadViaAppStack(
-                        url = url,
-                        target = target,
-                        connectTimeoutMs = 5_000,
-                        readTimeoutMs = 8_000,
-                    )
-                ) return true
-            }
-
-            // بعد فشل كل اتصالات التطبيق السريعة، جرّب مدير أندرويد
-            // على مصدرين مستقلين فقط (jsDelivr الأساسي وraw GitHub).
-            for (url in QuranReciters.ayahSystemFallbackUrls(reciter, sura, ayah)) {
-                if (DownloadStack.fetchViaManager(context, url, target, waitTimeoutMs = 25_000L)) return true
-            }
-        } else {
-            // بقية القراء تحتفظ بمسارها الحالي، مع نفس ترتيب المصادر
-            // المركزي الذي تختبره QuranRecitersTest.
-            for (url in sources) {
-                if (downloadTo(context, url, target)) return true
-            }
-        }
-
-        // أرشيف السورة مسار احتياطي لتنزيل السورة الكاملة فقط؛ لا يُفرض
-        // على طلب آية واحدة أثناء التشغيل.
-        if (allowZip && downloadSurahZip(context, reciter, sura)) {
-            return isAudioFile(target)
-        }
-        return false
+        val url = QuranReciters.ayahUrl(reciter, sura, ayah)
+        return downloadTo(context, url, target)
     }
 
     /**
@@ -782,38 +746,10 @@ object QuranAudioLibrary {
         ayah: Int,
         global: Int,
     ): List<Pair<String, Boolean>> {
-        val probes = mutableListOf<Pair<String, Boolean>>()
-        QuranReciters.pagesAyahUrl(reciter, sura, ayah)?.let {
-            probes += "صفحات التطبيق" to probeSource(it)
-        }
-        // v1.93 — الطريق الذي يعمل به التحديث على جهاز المالك يُفحص بعينه
-        QuranReciters.pagesAyahUrl(reciter, sura, ayah)?.let {
-            probes += "مدير النظام (طريق التحديث)" to DownloadStack.fetchViaManager(
-                context, it, File.createTempFile("probe", ".mp3", context.cacheDir),
-            )
-        }
-        QuranReciters.mirrorSurahUrl(reciter, sura)?.let {
-            probes += "المرآة" to probeSource(it)
-        }
-        QuranReciters.cdnAyahUrl(reciter, global)?.let {
-            probes += "الشبكة الأساسية" to probeSource(it)
-        }
-        if (QuranReciters.hostAyahBranch(reciter) != null) {
-            val jsdelivrAlive = QuranReciters.hostedAyahUrls(reciter, sura, ayah)
-                .any { probeSource(it) }
-            probes += "شبكات jsDelivr" to jsdelivrAlive
-        }
-        QuranReciters.hostedAyahRawUrl(reciter, sura, ayah)?.let {
-            probes += "raw جت هب" to probeSource(it)
-        }
-        QuranReciters.hostedAyahGithackUrl(reciter, sura, ayah)?.let {
-            probes += "githack" to probeSource(it)
-        }
-        probes += "everyayah" to probeSource(QuranReciters.ayahUrl(reciter, sura, ayah))
-        QuranReciters.fallbackUrl(reciter, global)?.let {
-            probes += "الشبكة النظيرة" to probeSource(it)
-        }
-        return probes
+        val url = QuranReciters.ayahUrl(reciter, sura, ayah)
+        val app = probeSource(url)
+        val manager = DownloadStack.probe(context, url).contains("النظام: ✓")
+        return listOf("EveryAyah عبر التطبيق" to app, "EveryAyah عبر مدير التنزيل" to manager)
     }
 
     /**

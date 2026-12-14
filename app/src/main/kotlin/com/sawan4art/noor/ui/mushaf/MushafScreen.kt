@@ -2671,7 +2671,6 @@ object MushafPlayer {
                     )
                     _playing.value = exo.isPlaying
                     refreshProtection()
-                    appendNext(index + 1, generation)
                 }
 
                 override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
@@ -2795,30 +2794,14 @@ object MushafPlayer {
         exo.prepare()
         if (!paused) exo.play()
         refreshProtection()
-        appendNext(index + 1, gen)
     }
 
-    /** إضافة الآية التالية إلى قائمة ExoPlayer فور اكتمال تنزيلها؛ الانتقال يتم داخل محرك الوسائط. */
-    private fun appendNext(index: Int, gen: Long) {
-        if (gen != generation || index !in queue.indices || index in queuedIndices) return
-        val ctx = appContext ?: return
-        queuedIndices += index
-        val track = queue[index]
-        scope.launch {
-            val path = withContext(Dispatchers.IO) {
-                AyahAudioCache.ensureAyah(ctx, reciterId, track.sura, track.ayah)
-            }
-            if (gen != generation) return@launch
-            if (path.isNullOrBlank()) {
-                queuedIndices.remove(index)
-                return@launch
-            }
-            val exo = engine ?: return@launch
-            exo.addMediaItem(item(index, path, gen))
-            refreshProtection()
-        }
-    }
-
+    /**
+     * تشغيل متسلسل حتمي: كل ملف آية يُحمّل إلى محرك Media3 نفسه،
+     * وعند STATE_ENDED ينتقل handleEnded إلى الآية التالية. لا نضيف
+     * MediaItems ديناميكياً أثناء انتهاء الملف، لتفادي سباق التحميل
+     * مع نهاية الآية الذي كان قد يترك قائمة التشغيل فارغة.
+     */
     private fun nextIndexOf(index: Int): Int? {
         if (queue.isEmpty()) return null
         val next = index + 1
