@@ -151,11 +151,26 @@ jobs:
       # إصدارٍ آلياً فلا يبقى في الصفحة رابطٌ مكتوبٌ يدوياً يموت مع التنظيف
       - name: نشر أصول الموقع (أجزاء APK ونسخة الصفحة)
         if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
-        continue-on-error: true
         run: |
           VER="${{ steps.release_meta.outputs.version }}"
           CODE=$(grep -oE 'versionCode *= *[0-9]+' app/build.gradle.kts | head -1 | grep -oE '[0-9]+')
+          export EXPECTED_VERSION="$VER" EXPECTED_CODE="$CODE"
           bash scripts/deploy_site_assets.sh "$VER" "$CODE" "noor-almuslim-${VER}.apk"
+          python3 - <<'PY'
+          import json, os
+          with open("docs/version.json", encoding="utf-8") as f:
+              manifest = json.load(f)
+          expected_version = os.environ.get("EXPECTED_VERSION", "")
+          expected_code = int(os.environ.get("EXPECTED_CODE", "0"))
+          assert manifest.get("version") == expected_version, (manifest.get("version"), expected_version)
+          assert manifest.get("code") == expected_code, (manifest.get("code"), expected_code)
+          assert manifest.get("apk") == f"noor-almuslim-{expected_version}.apk"
+          assert len(manifest.get("sha256", "")) == 64
+          parts = manifest.get("parts", [])
+          assert parts and all(p.get("bytes", 0) > 0 and p.get("url") and p.get("mirror") for p in parts)
+          assert sum(p["bytes"] for p in parts) == manifest.get("size")
+          print(f"Verified site manifest: {expected_version} ({expected_code}), {len(parts)} parts")
+          PY
       - name: ملخص
         run: |
           echo "### ✅ بناء نور المسلم الكوتلني نجح" >> $GITHUB_STEP_SUMMARY
