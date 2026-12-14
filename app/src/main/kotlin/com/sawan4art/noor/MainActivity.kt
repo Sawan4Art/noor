@@ -52,6 +52,7 @@ class MainActivity : BaseActivity() {
      */
     private val steps = ArrayDeque<() -> Unit>()
     private var permissionFlowStarted = false
+    private var permissionCheckRunning = false
     private var permissionFlowInProgress = false
     private var permissionStateBeforeFlow: Map<String, PermissionGate.PermState> = emptyMap()
     private var lastPermissionSnapshot: Map<String, Boolean>? = null
@@ -242,11 +243,9 @@ class MainActivity : BaseActivity() {
      * بالوضع الحقيقي: يُبنى طلبٌ لأول مرة أو بعد سحب إذنٍ ممنوح،
      * ويُعاد طلب الإشعارات والمنبهات الدقيقة بعد الرفض في الفتح التالي.
      */
-    private fun shouldRunPermissionFlow(): Pair<List<String>, Map<String, Boolean>>? {
+    private suspend fun shouldRunPermissionFlow(): Pair<List<String>, Map<String, Boolean>>? {
         val state = runCatching {
-            kotlinx.coroutines.runBlocking {
-                PermissionGate.fromJson(SettingsRepository(this@MainActivity).permissionGateJsonOnce())
-            }
+            PermissionGate.fromJson(SettingsRepository(this@MainActivity).permissionGateJsonOnce())
         }.getOrElse {
             // فشل القراءة لا يُعامل كأول تشغيل حتى لا نعيد إزعاج المستخدم كل مرة.
             com.sawan4art.noor.util.CrashLog.breadcrumb(
@@ -364,18 +363,27 @@ class MainActivity : BaseActivity() {
             // سُحبت صلاحية كانت ممنوحة أثناء وجود التطبيق في الخلفية.
             permissionFlowStarted = false
         }
-        if (!permissionFlowStarted) {
-            val plan = shouldRunPermissionFlow()
-            if (plan != null) {
-                permissionFlowStarted = true
-                permissionFlowInProgress = true
-                lastPermissionSnapshot = currentPermissions
-                askedKeys = plan.first
-                steps.clear()
-                for (key in plan.first) enqueueStep(key)
-                launchNextStep()
-            } else {
-                lastPermissionSnapshot = currentPermissions
+        if (!permissionFlowStarted && !permissionCheckRunning) {
+            permissionCheckRunning = true
+            lifecycleScope.launch {
+                try {
+                    val plan = shouldRunPermissionFlow()
+                    if (plan != null) {
+                        permissionFlowStarted = true
+                        permissionFlowInProgress = true
+                        lastPermissionSnapshot = currentlyGranted()
+                        askedKeys = plan.first
+                        steps.clear()
+                        for (key in plan.first) enqueueStep(key)
+                        launchNextStep()
+                    } else {
+                        // اكتمل الفحص بلا طلب؛ لا نقرأ DataStore مجدداً مع كل onResume.
+                        permissionFlowStarted = true
+                        lastPermissionSnapshot = currentlyGranted()
+                    }
+                } finally {
+                    permissionCheckRunning = false
+                }
             }
         }
         // إشعار «الوقت المتبقي» الدائم + البلاطة السريعة — يظهران مع كل
