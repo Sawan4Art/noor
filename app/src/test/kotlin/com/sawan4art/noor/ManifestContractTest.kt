@@ -3,6 +3,7 @@ package com.sawan4art.noor
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -80,17 +81,24 @@ class ManifestContractTest {
     }
 
     @Test
-    fun `أذونات الأساس الوظيفي باقية — الموقع والشبكة والوسائط`() {
+    fun `أذونات الأساس الوظيفي باقية — الموقع والشبكة والخلفية`() {
         val required = setOf(
             "android.permission.INTERNET",
             "android.permission.ACCESS_NETWORK_STATE",
             "android.permission.ACCESS_COARSE_LOCATION",
             "android.permission.ACCESS_FINE_LOCATION",
-            "android.permission.READ_MEDIA_AUDIO",
+            "android.permission.ACCESS_BACKGROUND_LOCATION",
         )
         val present = permissions()
         val missing = required - present
         assertTrue("أذونات أساسية ناقصة: $missing", missing.isEmpty())
+    }
+
+    @Test
+    fun `منتقي الصوت الآمن لا يحتاج صلاحيات قراءة التخزين العامة`() {
+        val present = permissions()
+        assertFalse("لا نطلب READ_MEDIA_AUDIO مع استخدام منتقي ملفات النظام", "android.permission.READ_MEDIA_AUDIO" in present)
+        assertFalse("لا نطلب READ_EXTERNAL_STORAGE مع التخزين الخاص بالتطبيق", "android.permission.READ_EXTERNAL_STORAGE" in present)
     }
 
     /**
