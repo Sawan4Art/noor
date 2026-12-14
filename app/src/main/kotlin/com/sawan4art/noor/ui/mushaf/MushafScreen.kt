@@ -970,8 +970,8 @@ private fun MushafPage(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .padding(bottom = 6.dp),
-                contentAlignment = Alignment.BottomCenter,
+                    .padding(top = 4.dp),
+                contentAlignment = Alignment.TopCenter,
             ) {
                 Surface(
                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
