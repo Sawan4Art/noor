@@ -496,15 +496,14 @@ object QuranAudioLibrary {
             // جميع مصادر الآية المستقلة. لا نبدأ به حتى لا نعلّق الشبكات
             // التي تحجب github.com، ولا نترك الدالة المعرّفة بلا استدعاء.
             val missingBeforeMirror = missingAyahs(context, reciterId, s, count)
-            val beforeMirrorCount = missingBeforeMirror.size
             if (missingBeforeMirror.isNotEmpty() && QuranReciters.mirrorSurahUrl(reciter, s) != null) {
                 mirrorFill(attempts = 2)
             }
 
-            // (٣) نعيد مرور الآيات فقط إذا نجحت المرآة في تقليل المتبقي؛
-            // إذا لم تضف ملفاً، فتكرار نفس الشبكات لن يغير النتيجة وسيطيل الانتظار.
+            // المرور الأخير ضروري لأن الاستسلام المبكر قد يترك آياتٍ لم
+            // تُجرّب أصلاً؛ نحاول كل ما تبقى حتى لو فشلت المرآة.
             val missing3 = missingAyahs(context, reciterId, s, count)
-            if (missing3.isNotEmpty() && missing3.size < beforeMirrorCount) {
+            if (missing3.isNotEmpty()) {
                 runParallelAyahs(
                     context, reciter, dir, reciterId, s, missing3,
                     abortLimit = 0,
