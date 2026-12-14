@@ -5,6 +5,9 @@ name: بناء وإصدار APK — نور المسلم (كوتلن أصلي)
 # عند دفع main: اختبارات + بناء + نشر الإصدار المحدد في Gradle تلقائياً
 
 on:
+  pull_request:
+    branches:
+      - main
   push:
     tags:
       - 'v*'
@@ -54,11 +57,16 @@ jobs:
 
       - name: استرجاع مفتاح التوقيع من الأسرار
         run: |
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > $HOME/noor-release.keystore
-          echo "NOOR_KEYSTORE=$HOME/noor-release.keystore" >> $GITHUB_ENV
-          echo "NOOR_KS_PASS=${{ secrets.KEYSTORE_PASSWORD }}" >> $GITHUB_ENV
-          echo "NOOR_KEY_ALIAS=${{ secrets.KEY_ALIAS }}" >> $GITHUB_ENV
-          echo "NOOR_KS_PASS=${{ secrets.KEY_PASSWORD }}" >> $GITHUB_ENV
+          if [ -n "${{ secrets.KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > $HOME/noor-release.keystore
+            echo "NOOR_KEYSTORE=$HOME/noor-release.keystore" >> $GITHUB_ENV
+            echo "NOOR_KS_PASS=${{ secrets.KEYSTORE_PASSWORD }}" >> $GITHUB_ENV
+            echo "NOOR_KEY_ALIAS=${{ secrets.KEY_ALIAS }}" >> $GITHUB_ENV
+            echo "NOOR_KEY_PASS=${{ secrets.KEY_PASSWORD }}" >> $GITHUB_ENV
+          else
+            # طلبات المراجعة من دون أسرار تستخدم توقيع debug للبناء والتحقق فقط.
+            echo "NOOR_KEYSTORE=" >> $GITHUB_ENV
+          fi
 
       # اختبارات الوحدة — الاختبار الذهبي يفشل البناء عند أي انحراف في المواقيت
       # ودروب GitHub الحالي (504) قد يقطع تنزيل اعتمادية — إعادة المحاولة تنقذ
@@ -88,7 +96,7 @@ jobs:
       # على كل الاصدارات الموجوده») تطبيقٌ واحدٌ بمعرّفٍ واحدٍ وملفٍ
       # واحدٍ يتثبّت فوق كل ما قبله — لا نكهة ألفا ولا حزم منفصلة
       - name: بناء نسخة release عند الوسم
-        if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
+        if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
         run: |
           for i in 1 2 3 4 5; do
             if ./gradlew :app:assembleRelease --console=plain --stacktrace; then exit 0; fi
@@ -98,7 +106,7 @@ jobs:
           exit 1
 
       - name: التحقق من التوقيع
-        if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
+        if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
         run: |
           $ANDROID_HOME/build-tools/36.0.0/apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk | head -4
 
