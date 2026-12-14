@@ -1,12 +1,12 @@
 package com.sawan4art.noor.domain.mushaf
 
 /**
- * قائمة القراء الحالية: اثنا عشر قارئاً، مع نسختين مجودتين للحصري
- * والمنشاوي. أُعيد تفعيل البنا والطبلاوي والقطامي والدوسري بعد التحقق
+ * قائمة القراء الحالية: ثلاثون اختياراً صوتياً من EveryAyah، مع نسختين
+ * مجودتين للحصري والمنشاوي. أُعيد تفعيل البنا والطبلاوي والقطامي والدوسري بعد التحقق
  * من وجود ملفاتهم كاملةً في مستودع noor-audio (114 ملف سورة مضغوطاً
  * لكل قارئ، وملفات آيات كاملة على فروع الاستضافة الأربعة).
  * تعتمد القائمة على معرفات ثابتة حتى تظل اختيارات المستخدم المخزنة
- * صالحة، وتستخدم المرآة لتنزيل السورة كاملةً قبل تشغيل آياتها محلياً.
+ * صالحة، ووتُنزّل الآيات مباشرةً من EveryAyah لتشغيلها محلياً.
  *
  * الشيوخ المحذوفون التسعة (أيمن سويد، الحجاج، نائنا، جبريل، الجهني،
  * الرفاعي، بو خاطر، الطنيجي، الشريم) ومعرّفُهم المخزَّنُ في نسخةٍ قديمة
@@ -54,36 +54,47 @@ object QuranReciters {
     /** مجلد التلاوات المفتوح — مصدر الروابط والتنزيل معاً */
     const val DATA_BASE_URL = "https://everyayah.com/data"
 
-    // ===== القراء المصريون السبعة =====
+    // ===== القراء المصريون الاثنا عشر =====
 
     private val EGYPTIAN = listOf(
         Reciter("abdelbaset", "عبد الباسط عبد الصمد", "Abdul_Basit_Murattal_192kbps", "مصر", Origin.EGYPTIAN, "ar.abdulbasitmurattal"),
         Reciter("minshawi", "محمد صديق المنشاوي", "Minshawy_Murattal_128kbps", "مصر", Origin.EGYPTIAN, "ar.minshawi", cdnHighBitrate = true),
-        // المجود (v1.85 بلاغ المالك) — ١٩٢kbps أعلى جودةٍ له على everyayah
-        // ونظيره ar.minshawimujawwad على CDN يخدم ٦٤ فقط قياساً حياً
-        // (٤٠٣ على ١٢٨) فلا راية جودةٍ عاليةٍ له على CDN
         Reciter("minshawi_mujawwad", "المنشاوي المجود", "Minshawy_Mujawwad_192kbps", "مصر", Origin.EGYPTIAN, "ar.minshawimujawwad"),
         Reciter("husary", "محمود خليل الحصري", "Husary_128kbps", "مصر", Origin.EGYPTIAN, "ar.husary", cdnHighBitrate = true),
-        // المجود — نستخدم مجلد EveryAyah الموثق بجودة ١٢٨kbps
         Reciter("husary_mujawwad", "الحصري المجود", "Husary_128kbps_Mujawwad", "مصر", Origin.EGYPTIAN, "ar.husarymujawwad", cdnHighBitrate = true),
-        // استعادة البنا والطبلاوي: أصول السور متاحة على مرآة noor-audio
-        // audio-v1، ولكل منهما فرع آيات احتياطي مستقل.
         Reciter("al_banna", "محمود علي البنا", "mahmoud_ali_al_banna_32kbps", "مصر", Origin.EGYPTIAN),
         Reciter("tablaway", "محمد محمود الطبلاوي", "Mohammad_al_Tablaway_128kbps", "مصر", Origin.EGYPTIAN),
+        Reciter("jibreel", "محمد جبريل", "Muhammad_Jibreel_128kbps", "مصر", Origin.EGYPTIAN),
+        Reciter("neana", "أحمد نعينع", "Ahmed_Neana_128kbps", "مصر", Origin.EGYPTIAN),
+        Reciter("hajjaj", "علي حجاج السويسي", "Ali_Hajjaj_AlSuesy_128kbps", "مصر", Origin.EGYPTIAN),
+        Reciter("yaser_salamah", "ياسر سلامة", "Yaser_Salamah_128kbps", "مصر", Origin.EGYPTIAN),
+        Reciter("akram_alaqimy", "أكرم العلاقمي", "Akram_AlAlaqimy_128kbps", "مصر", Origin.EGYPTIAN),
     )
 
-    // ===== القراء من غير المصريين الخمسة =====
+    // ===== القراء من غير المصريين الثمانية عشر =====
 
     private val OTHER = listOf(
         Reciter("sudais", "عبد الرحمن السديس", "Abdurrahmaan_As-Sudais_192kbps", "السعودية", Origin.OTHER, "ar.abdurrahmaansudais"),
         Reciter("muaiqly", "ماهر المعيقلي", "MaherAlMuaiqly128kbps", "السعودية", Origin.OTHER, "ar.mahermuaiqly", cdnHighBitrate = true),
-        // استعادة القطامي والدوسري: أصول audio-v2 وaudio-v3 موجودة كاملة.
         Reciter("qatami", "ناصر القطامي", "Nasser_Alqatami_128kbps", "السعودية", Origin.OTHER),
         Reciter("dossary", "ياسر الدوسري", "Yasser_Ad-Dussary_128kbps", "السعودية", Origin.OTHER),
         Reciter("alafasy", "مشاري راشد العفاسي", "Alafasy_128kbps", "الكويت", Origin.OTHER, "ar.alafasy", cdnHighBitrate = true),
+        Reciter("basfar", "عبد الله بصفر", "Abdullah_Basfar_192kbps", "السعودية", Origin.OTHER),
+        Reciter("shaatree", "أبو بكر الشاطري", "Abu_Bakr_Ash-Shaatree_128kbps", "السعودية", Origin.OTHER),
+        Reciter("ajamy", "أحمد بن علي العجمي", "ahmed_ibn_ali_al_ajamy_128kbps", "السعودية", Origin.OTHER),
+        Reciter("ghamdi", "سعد الغامدي", "Ghamadi_40kbps", "السعودية", Origin.OTHER),
+        Reciter("hani_rifai", "هاني الرفاعي", "Hani_Rifai_192kbps", "السعودية", Origin.OTHER),
+        Reciter("hudhaify", "علي الحذيفي", "Hudhaify_128kbps", "السعودية", Origin.OTHER),
+        Reciter("ibrahim_akhdar", "إبراهيم الأخضر", "Ibrahim_Akhdar_64kbps", "السعودية", Origin.OTHER),
+        Reciter("ayyoub", "محمد أيوب", "Muhammad_Ayyoub_128kbps", "السعودية", Origin.OTHER),
+        Reciter("shuraym", "سعود الشريم", "Saood_ash-Shuraym_128kbps", "السعودية", Origin.OTHER),
+        Reciter("parhizgar", "شهريار برهيزكار", "Parhizgar_48kbps", "إيران", Origin.OTHER),
+        Reciter("bukhatir", "صلاح عبد الرحمن بو خاطر", "Salaah_AbdulRahman_Bukhatir_128kbps", "الإمارات", Origin.OTHER),
+        Reciter("muhsin_alqasim", "محسن القاسم", "Muhsin_Al_Qasim_192kbps", "السعودية", Origin.OTHER),
+        Reciter("juhany", "عبد الله عواد الجهني", "Abdullaah_3awwaad_Al-Juhaynee_128kbps", "السعودية", Origin.OTHER),
     )
 
-    /** الاثنا عشر كاملة — المصريون السبعة أولاً ثم الخمسة من غير المصريين */
+    /** الثلاثون اختياراً — المصريون أولاً ثم بقية القراء */
     val ALL: List<Reciter> = EGYPTIAN + OTHER
 
     /** مقرئ التلاوة الافتراضي — العفاسي (كان هو المصدر الوحيد قبلهما) */
@@ -146,11 +157,11 @@ object QuranReciters {
         globalAyah: Int,
     ): List<String> = listOf(ayahUrl(reciter, sura, ayah))
 
-    /** عدد المصريين: سبعة بمن فيهم نسختا التلاوة المجودة */
-    const val EGYPTIAN_COUNT = 7
+    /** عدد عناصر القراء المصريين */
+    const val EGYPTIAN_COUNT = 12
 
-    /** عدد القراء من غير المصريين */
-    const val OTHER_COUNT = 5
+    /** عدد عناصر القراء من غير المصريين */
+    const val OTHER_COUNT = 18
 
     /** إجمالي القراء الحاليين */
     const val COUNT = 12
