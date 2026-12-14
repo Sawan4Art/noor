@@ -148,7 +148,7 @@ object QuranReciters {
     const val OTHER_COUNT = 18
 
     /** إجمالي القراء الحاليين */
-    const val COUNT = 12
+    const val COUNT = 30
 }
 
 /**
