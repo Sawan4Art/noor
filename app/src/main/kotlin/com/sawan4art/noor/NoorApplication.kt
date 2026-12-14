@@ -43,7 +43,9 @@ class NoorApplication : Application() {
         UpdateManager.init(this)
         UpdateNotifier.ensureChannel(this)
         UpdateWorker.schedule(this)
-        // تحديث فهرس مجلدات EveryAyah من Firestore مع إبقاء آخر نسخة محلية عند انقطاع الشبكة.\n        runCatching { FirestoreReciterCatalog.initialize(this) }\n        // v1.102 — عدّاد التثبيت المجهول: نداءٌ صامتٌ واحدٌ عند أول
+        // تحديث فهرس مجلدات EveryAyah من Firestore مع إبقاء آخر نسخة محلية عند انقطاع الشبكة.
+        runCatching { FirestoreReciterCatalog.initialize(this) }
+        // v1.102 — عدّاد التثبيت المجهول: نداءٌ صامتٌ واحدٌ عند أول
         // تشغيلٍ بعد التثبيت (بلا أي بياناتٍ شخصية — إفصاحٌ كاملٌ في
         // سياسة الخصوصية)، والرابط فارغٌ فلا اتصالً حتى يضبطه المالك
         com.sawan4art.noor.data.telemetry.InstallPing.pingIfFirstLaunch(this)
