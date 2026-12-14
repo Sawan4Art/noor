@@ -7,8 +7,6 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.graphics.BitmapFactory
-import android.media.AudioAttributes
-import android.media.MediaPlayer
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
@@ -2583,144 +2581,172 @@ private fun BottomSheet(
  */
 object MushafPlayer {
 
-    /** الآية الواحدة في قائمة التلاوة */
     data class Track(val sura: Int, val ayah: Int)
 
-    /** حالة التلاوة الكاملة — ما يُسمع الآن وما يجري خلفه */
     data class State(
-        /** هل صوتٌ يُسمَع الآن */
         val playing: Boolean = false,
-        /** تجهيزٌ جارٍ خلفياً — تنزيل الآية أو تحضير مشغّلها */
         val loading: Boolean = false,
-        /** الآية التي يتعامل معها المشغّل الآن */
         val track: Track? = null,
-        /** رسالة عطلٍ تُعرض للمستخدم — التشغيل التالي يمسحها */
         val error: String = "",
     )
 
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state
-
     private val _playing = MutableStateFlow(false)
     val playing: StateFlow<Boolean> = _playing
-
-    /** الآية النشطة لحظياً بالمزامنة — انظر توثيق الكائن */
     private val _activeAyah = MutableStateFlow<Track?>(null)
     val activeAyah: StateFlow<Track?> = _activeAyah
 
-    private const val PREPARE_ERROR =
-        "تعذّر تجهيز صوت التلاوة — تحقق من الاتصال ثم أعد المحاولة"
-    private const val CORRUPT_ERROR =
-        "تعذّر تشغيل التلاوة — أعد تنزيل صوت السورة من قسم «أصوات الشيخ»"
-
-    /** سقف الأخطاء المتتالية قبل وقفٍ مهذبٍ برسالةٍ بدل حلقةٍ صامتة */
+    private const val PREPARE_ERROR = "تعذّر تجهيز صوت التلاوة — تحقق من الاتصال ثم أعد المحاولة"
+    private const val CORRUPT_ERROR = "تعذّر تشغيل التلاوة — أعد تنزيل صوت السورة من قسم «أصوات الشيوخ»"
     private const val MAX_CONSECUTIVE_ERRORS = 3
 
-    // قائمة الآيات ودورها وشيخها
-    @Volatile
-    private var queue: List<Track> = emptyList()
-    @Volatile
-    private var playingIndex = 0
-    @Volatile
-    private var loop = false
-    @Volatile
-    private var reciterId = ""
+    @Volatile private var queue: List<Track> = emptyList()
+    @Volatile private var playingIndex = 0
+    @Volatile private var loop = false
+    @Volatile private var reciterId = ""
     private var appContext: Context? = null
-
-    /** اسم الشيخ الحالي للإشعار — نصٌّ فارغٌ بلا تلاوة */
     val currentReciterId: String get() = reciterId
-
-    /**
-     * علامة الإيقاف المؤقت (v1.83) — المشغّل يبقى محمَّلاً بآيته
-     * وموضعه ويمضي التسلسل بعد الاستئناف؛ التدفق [state] يبقى
-     * صادقاً مع كل تغيير ليقرأه الإشعار.
-     */
-    @Volatile
-    private var paused = false
-
+    @Volatile private var paused = false
+    @Volatile private var generation = 0L
+    @Volatile private var consecutiveErrors = 0
     private val lock = Any()
-    private var current: MediaPlayer? = null
-    private var next: MediaPlayer? = null
-    private var nextIndex = -1
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
-    /** تحضيراتٌ جاريةٌ بمؤشراتها — حارسٌ واحدٌ فلا تحضيرٌ مزدوجاً قط */
-    private val preparing: MutableSet<Int> =
-        java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap())
+    private var engine: androidx.media3.exoplayer.ExoPlayer? = null
+    private val queuedIndices = mutableSetOf<Int>()
+    private val retryCounts = mutableMapOf<Int, Int>()
 
-    /** جيل التشغيل — يبطل مستقبلات وتدفقات الجيل القديم بعد إيقافٍ */
-    @Volatile
-    private var generation = 0L
-    @Volatile
-    private var consecutiveErrors = 0
+    /** محرك Media3 واحد على خيط الواجهة؛ يتولى قوائم التشغيل والانتقال الآمن بين ملفات الآيات. */
+    private fun player(context: Context): androidx.media3.exoplayer.ExoPlayer {
+        engine?.let { return it }
+        return androidx.media3.exoplayer.ExoPlayer.Builder(context.applicationContext).build().also { exo ->
+            exo.setAudioAttributes(
+                androidx.media3.common.AudioAttributes.Builder()
+                    .setUsage(androidx.media3.common.C.USAGE_MEDIA)
+                    .setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_SPEECH)
+                    .build(),
+                true,
+            )
+            exo.setHandleAudioBecomingNoisy(true)
+            exo.addListener(object : androidx.media3.common.Player.Listener {
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    if (exo !== engine) return
+                    _playing.value = isPlaying
+                    _state.value = _state.value.copy(playing = isPlaying, loading = false)
+                }
 
-    /**
-     * مجال التلاوة — أحداث المستمعات تصل هنا والتنزيل والتحضير في
-     * Dispatchers.IO كاملاً.
-     */
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (exo !== engine) return
+                    when (playbackState) {
+                        androidx.media3.common.Player.STATE_BUFFERING -> {
+                            if (_state.value.track != null) {
+                                _state.value = _state.value.copy(loading = true, playing = false)
+                                _playing.value = false
+                            }
+                        }
+                        androidx.media3.common.Player.STATE_READY -> {
+                            _state.value = _state.value.copy(loading = false, playing = exo.isPlaying)
+                            _playing.value = exo.isPlaying
+                        }
+                        androidx.media3.common.Player.STATE_ENDED -> handleEnded(generation)
+                    }
+                }
 
-    /** بدء تلاوة مُدى آيات — التنزيل والتحضير خلفيةٌ كاملة والبداية فورية */
+                override fun onMediaItemTransition(
+                    mediaItem: androidx.media3.common.MediaItem?,
+                    reason: Int,
+                ) {
+                    val index = mediaItem?.mediaId?.toIntOrNull() ?: return
+                    if (exo !== engine || index !in queue.indices) return
+                    playingIndex = index
+                    consecutiveErrors = 0
+                    _activeAyah.value = queue[index]
+                    _state.value = State(
+                        playing = exo.isPlaying,
+                        loading = exo.playbackState == androidx.media3.common.Player.STATE_BUFFERING,
+                        track = queue[index],
+                    )
+                    _playing.value = exo.isPlaying
+                    refreshProtection()
+                    appendNext(index + 1, generation)
+                }
+
+                override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                    if (exo !== engine) return
+                    handlePlaybackError(generation)
+                }
+            })
+            engine = exo
+        }
+    }
+
     fun play(context: Context, reciterId: String, sura: Int, ayahs: List<Int>, loop: Boolean = false) {
-        val tracks = ayahs.filter { it >= 1 }.map { Track(sura, it) }
+        val tracks = ayahs.filter { it >= 1 }.distinct().map { Track(sura, it) }
         if (tracks.isEmpty()) return
+        val ctx = context.applicationContext
+        val gen: Long
         synchronized(lock) {
             stopInternal()
-            appContext = context.applicationContext
+            appContext = ctx
             this.reciterId = reciterId
             queue = tracks
             playingIndex = 0
             this.loop = loop
-            consecutiveErrors = 0
             paused = false
-            val gen = ++generation
+            consecutiveErrors = 0
+            retryCounts.clear()
+            queuedIndices.clear()
+            gen = generation
             _state.value = State(loading = true, track = tracks.first())
             _activeAyah.value = tracks.first()
-            val ctx = appContext ?: return@synchronized
-            // تدفئة توقيتات السورة في الذاكرة مبكراً — مزامنةٌ بلا أول انتظار
+            player(ctx)
             scope.launch { runCatching { AyahTimings.suraTimings(ctx, sura) } }
-            scope.launch { prepareAndRun(gen) }
-            // الإشعار التفاعلي الثابت (v1.83 بلاغ المالك) — يظهر من
-            // أول تشغيلٍ ويبقي الصوت حياً مع إغلاق التطبيق كله
+            scope.launch { loadAndPlay(0, gen) }
+            AyahAudioCache.preload(ctx, reciterId, sura, tracks.drop(1).take(AyahAudioCache.PRELOAD_AHEAD).map { it.ayah })
             com.sawan4art.noor.audio.QuranAudioService.start(ctx)
         }
     }
 
     fun stop() {
+        val ctx = appContext
         synchronized(lock) { stopInternal() }
-        appContext?.let { com.sawan4art.noor.audio.QuranAudioService.stop(it) }
+        ctx?.let { com.sawan4art.noor.audio.QuranAudioService.stop(it) }
     }
 
-    /**
-     * إيقاف مؤقت (v1.83) — المشغّل الحي يُجمَّد على موضعه والصوت
-     * يسكت، والإشعار يقلب زرَّه إلى «تشغيل». آمنٌ قبل اكتمال
-     * التحضير: علامةٌ تُحترم لحظة بدء الصوت الفعلي.
-     */
     fun pause() {
         synchronized(lock) {
             paused = true
-            current?.let { p -> runCatching { p.pause() } }
+            engine?.pause()
             _playing.value = false
             _state.value = _state.value.copy(playing = false)
         }
     }
 
-    /** استئناف بعد الإيقاف المؤقت — من الموضع نفسه لا من البداية */
     fun resume() {
         synchronized(lock) {
             paused = false
-            current?.let { p -> runCatching { p.start() } }
-            _playing.value = current != null
-            _state.value = _state.value.copy(playing = current != null, loading = current == null)
+            engine?.play()
+            _playing.value = engine?.isPlaying == true
+            _state.value = _state.value.copy(
+                playing = engine?.isPlaying == true,
+                loading = engine?.playbackState == androidx.media3.common.Player.STATE_BUFFERING,
+            )
         }
     }
 
     private fun stopInternal() {
         generation++
-        releaseAll()
+        runCatching {
+            engine?.stop()
+            engine?.clearMediaItems()
+        }
         queue = emptyList()
         playingIndex = 0
         loop = false
-        preparing.clear()
+        paused = false
+        queuedIndices.clear()
+        retryCounts.clear()
         consecutiveErrors = 0
         _playing.value = false
         _state.value = State()
@@ -2728,363 +2754,168 @@ object MushafPlayer {
         AyahAudioCache.protectedPaths = emptySet()
     }
 
-    private fun releaseAll() {
-        current?.let { p ->
-            runCatching { p.setNextMediaPlayer(null) }
-            runCatching { if (p.isPlaying) p.stop() }
-            runCatching { p.release() }
-        }
-        runCatching { next?.release() }
-        current = null
-        next = null
-        nextIndex = -1
-    }
+    private fun item(index: Int, path: String): androidx.media3.common.MediaItem =
+        androidx.media3.common.MediaItem.Builder()
+            .setMediaId(index.toString())
+            .setUri(android.net.Uri.fromFile(java.io.File(path)))
+            .build()
 
-    /**
-     * بناء مشغّل آيةٍ بالمؤشر **كاملاً في الخلفية**: تنزيلٌ إن غاب
-     * صوتها ثم فتحٌ وتحضير — ويعود جاهزاً للربط أو البدء، أو لا شيء
-     * إن تعذّر تجهيزها. لا خيطَ واجهةٍ يلمس هذه العملية قط.
-     */
-    private suspend fun buildPlayer(index: Int, gen: Long): MediaPlayer? {
-        val ctx = appContext ?: return null
-        val track = queue.getOrNull(index) ?: return null
-        val path = AyahAudioCache.ensureAyah(ctx, reciterId, track.sura, track.ayah)
-            ?: return null
-        return withContext(Dispatchers.IO) {
-            runCatching {
-                MediaPlayer().apply {
-                    setAudioAttributes(
-                        AudioAttributes.Builder()
-                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                            .setUsage(AudioAttributes.USAGE_MEDIA)
-                            .build(),
-                    )
-                    setDataSource(path)
-                    setOnCompletionListener { done -> onCompletedLocked(done, gen) }
-                    // **v2.1.9 — الإصلاح الذاتي** (بلاغ المالك: «تشغيل
-                    // الاصوات لا يعمل بالرغم من وجود الصوت في التحميلات»):
-                    // فشلُ التشغيل بملفٍ محمَّلٍ يعني ملفاً فاسداً — يُحذف
-                    // فوراً فيُعاد تنزيله سليماً في المحاولة التالية
-                    setOnErrorListener { _, _, _ ->
-                        track?.let { t ->
-                            val f = QuranAudioLibrary.ayahFile(ctx, reciterId, t.sura, t.ayah)
-                            if (f.exists()) f.delete()
-                        }
-                        onErrorLocked(gen)
-                        true
-                    }
-                    prepare()
-                }
-            }.getOrNull()
+    /** تجهيز الملف محلياً ثم تشغيله؛ كل تنزيل وقراءة ملفات خارج خيط الواجهة. */
+    private suspend fun loadAndPlay(index: Int, gen: Long) {
+        val ctx = appContext ?: return
+        val track = queue.getOrNull(index) ?: return
+        if (gen != generation) return
+        playingIndex = index
+        _activeAyah.value = track
+        _state.value = State(loading = true, track = track)
+        _playing.value = false
+        val path = withContext(Dispatchers.IO) {
+            AyahAudioCache.ensureAyah(ctx, reciterId, track.sura, track.ayah)
         }
-    }
-
-    /** أول الآيات: تُحضَّر خلفيةً ثم تُبدأ — ومنها تُطلَق بقية الآليات */
-    private suspend fun prepareAndRun(gen: Long) {
-        val first = buildPlayer(0, gen)
-        synchronized(lock) {
-            if (gen != generation) {
-                runCatching { first?.release() }
-                return
-            }
-            if (first == null) {
-                _state.value = State(error = PREPARE_ERROR)
-                _playing.value = false
-                queue = emptyList()
-                return
-            }
-            current = first
-            val started = runCatching { first.start() }.isSuccess
-            // أُوقِف مؤقتاً أثناء التحضير؟ ابدأ ثم أجمِد فوراً —
-            // والموضع صفرٌ فيبدأ الاستئناف من أول الآية
-            if (started && paused) runCatching { first.pause() }
-            consecutiveErrors = if (started) 0 else 1
-            _playing.value = started && !paused
-            _state.value = _state.value.copy(playing = started && !paused, loading = !started)
-            if (!started) {
-                runCatching { first.release() }
-                current = null
-            }
+        if (gen != generation) return
+        if (path.isNullOrBlank()) {
+            onPrepareFailed(gen, index)
+            return
         }
+        val exo = player(ctx)
+        queuedIndices.clear()
+        queuedIndices += index
+        exo.setMediaItem(item(index, path))
+        exo.prepare()
+        if (!paused) exo.play()
         refreshProtection()
-        advance(gen)
-        startTicker(gen)
+        appendNext(index + 1, gen)
     }
 
-    /** مؤشر الآية التالية بدور الحفظ — لا تالٍ بعد الأخير بلا دورٍ */
-    private fun nextIndexOf(index: Int): Int? {
-        val size = queue.size
-        if (size == 0) return null
-        var idx = index + 1
-        if (idx >= size) {
-            if (!loop) return null
-            idx = 0
-        }
-        return idx
-    }
-
-    /**
-     * محرّك التسلسل — يُنادى بعد كل تغيّرٍ حالة: الجاريةُ الغائبة
-     * تُحضَّر وتُبدأ فور جاهزيتها، والحاضرةُ تاليتها تُحضَّر وتُربط —
-     * وكلٌّ في خلفيته، بلا ازدواجٍ (حارس [preparing]) وبلا إعادةِ
-     * تحضيرٍ لما حاضرٌ أصلاً.
-     */
-    private fun advance(gen: Long) {
-        var index = -1
-        synchronized(lock) {
-            if (gen != generation) return
-            val target = if (current == null) playingIndex else nextIndexOf(playingIndex)
-            if (target == null) return
-            if (target == nextIndex && next != null) return
-            if (target == playingIndex && current != null) return
-            if (target in preparing) return
-            preparing += target
-            index = target
-        }
-        if (index < 0) return
+    /** إضافة الآية التالية إلى قائمة ExoPlayer فور اكتمال تنزيلها؛ الانتقال يتم داخل محرك الوسائط. */
+    private fun appendNext(index: Int, gen: Long) {
+        if (gen != generation || index !in queue.indices || index in queuedIndices) return
+        val ctx = appContext ?: return
+        queuedIndices += index
+        val track = queue[index]
         scope.launch {
-            val p = try {
-                buildPlayer(index, gen)
-            } finally {
-                preparing.remove(index)
+            val path = withContext(Dispatchers.IO) {
+                AyahAudioCache.ensureAyah(ctx, reciterId, track.sura, track.ayah)
             }
-            if (p == null) {
-                onPrepareFailed(gen, index)
+            if (gen != generation) return@launch
+            if (path.isNullOrBlank()) {
+                queuedIndices.remove(index)
                 return@launch
             }
-            var failedStart = false
-            synchronized(lock) {
-                if (gen != generation) {
-                    runCatching { p.release() }
-                    return@synchronized
-                }
-                when {
-                    // الجارية انتظرت التحضير — تُبدأ لحظة جاهزيتها
-                    index == playingIndex && current == null -> {
-                        current = p
-                        val started = runCatching { p.start() }.isSuccess
-                        if (started) {
-                            consecutiveErrors = 0
-                            _playing.value = true
-                            _state.value = _state.value.copy(
-                                playing = true, loading = false,
-                                track = queue.getOrNull(index), error = "",
-                            )
-                        } else {
-                            consecutiveErrors++
-                            failedStart = true
-                        }
-                    }
-                    // تاليةٌ جاهزة — تُربط بالجارية فتبدأ لحظة نهايتها
-                    index != playingIndex -> {
-                        runCatching { next?.release() }
-                        next = p
-                        nextIndex = index
-                        runCatching { current?.setNextMediaPlayer(p) }
-                    }
-                    // تحضيرٌ عدّت مدّته — المستمع أهدره بأدب
-                    else -> runCatching { p.release() }
-                }
-            }
-            if (failedStart) {
-                runCatching { p.release() }
-                synchronized(lock) {
-                    if (gen == generation) current = null
-                }
-                skipForwardOrStop(gen)
-                return@launch
-            }
+            val exo = engine ?: return@launch
+            exo.addMediaItem(item(index, path))
             refreshProtection()
-            advance(gen)
         }
     }
 
-    /**
-     * تعذّر تجهيز آيةٍ كانت الجارية بانتظارها — تُتخطى والتسلسل
-     * يكمل بالتالية، وسقفُ الأخطاء المتتالية يقف برسالةٍ واضحة.
-     * وتالٍ فاشلٌ لا يُقطع شيئاً: عند نهاية جاريتها يُعاد طلبُها
-     * فرصةً أخرى (فشلُ الشبكة عابرٌ لا أبديّ).
-     */
+    private fun nextIndexOf(index: Int): Int? {
+        if (queue.isEmpty()) return null
+        val next = index + 1
+        if (next < queue.size) return next
+        return if (loop) 0 else null
+    }
+
+    private fun handleEnded(gen: Long) {
+        if (gen != generation) return
+        val next = nextIndexOf(playingIndex)
+        if (next == null) {
+            stop()
+            return
+        }
+        scope.launch { loadAndPlay(next, gen) }
+    }
+
+    /** الملف الذي فشل فكّه يُحذف ويُعاد جلبه من المصادر؛ لا نعتبر وجوده دليلاً على سلامته. */
+    private fun handlePlaybackError(gen: Long) {
+        if (gen != generation) return
+        val index = playingIndex
+        val track = queue.getOrNull(index)
+        if (track != null) {
+            appContext?.let { ctx ->
+                runCatching { QuranAudioLibrary.ayahFile(ctx, reciterId, track.sura, track.ayah).delete() }
+            }
+        }
+        val attempts = (retryCounts[index] ?: 0) + 1
+        retryCounts[index] = attempts
+        consecutiveErrors++
+        if (attempts <= 2) {
+            queuedIndices.clear()
+            engine?.clearMediaItems()
+            scope.launch { loadAndPlay(index, gen) }
+        } else {
+            skipForwardOrStop(gen)
+        }
+    }
+
     private fun onPrepareFailed(gen: Long, index: Int) {
-        synchronized(lock) {
-            if (gen != generation) return
-            if (index == playingIndex && current == null) {
-                consecutiveErrors++
-                val nxt = nextIndexOf(playingIndex)
-                if (nxt == null || consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
-                    _state.value = _state.value.copy(
-                        playing = false, loading = false, error = PREPARE_ERROR,
-                    )
-                    _playing.value = false
-                    queue = emptyList()
-                    _activeAyah.value = null
-                    AyahAudioCache.protectedPaths = emptySet()
-                    return
-                }
-                playingIndex = nxt
-                _state.value = _state.value.copy(
-                    playing = false, loading = true, track = queue.getOrNull(nxt),
-                )
-                _activeAyah.value = queue.getOrNull(nxt)
-            }
+        if (gen != generation) return
+        consecutiveErrors++
+        if (consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
+            _playing.value = false
+            _state.value = State(error = PREPARE_ERROR)
+            queue = emptyList()
+            _activeAyah.value = null
+            AyahAudioCache.protectedPaths = emptySet()
+            engine?.clearMediaItems()
+            return
         }
-        refreshProtection()
-        advance(gen)
+        val next = nextIndexOf(index)
+        if (next == null) {
+            _playing.value = false
+            _state.value = State(error = PREPARE_ERROR)
+            queue = emptyList()
+            _activeAyah.value = null
+            AyahAudioCache.protectedPaths = emptySet()
+            return
+        }
+        scope.launch { loadAndPlay(next, gen) }
     }
 
-    /**
-     * فشل بدءٍ أو خطأ مشغّل — الآية الفاشلة تُتخطى والتسلسل يكمل،
-     * وسقفُ الأخطاء المتتالية يقف مهذباً بدل حلقةٍ صامتة.
-     */
     private fun skipForwardOrStop(gen: Long) {
-        synchronized(lock) {
-            if (gen != generation) return
-            if (consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
-                _state.value = _state.value.copy(
-                    playing = false, loading = false, error = CORRUPT_ERROR,
-                )
-                _playing.value = false
-                releaseAll()
-                queue = emptyList()
-                _activeAyah.value = null
-                AyahAudioCache.protectedPaths = emptySet()
-                return
-            }
-            val nxt = nextIndexOf(playingIndex)
-            if (nxt == null) {
-                // انتهى المُدى بعد فشلٍ — وقفٌ نظيف
-                queue = emptyList()
-                playingIndex = 0
-                loop = false
-                _playing.value = false
-                _state.value = State()
-                _activeAyah.value = null
-                AyahAudioCache.protectedPaths = emptySet()
-                return
-            }
-            playingIndex = nxt
-            _state.value = _state.value.copy(
-                playing = false, loading = true, track = queue.getOrNull(nxt),
-            )
-            _activeAyah.value = queue.getOrNull(nxt)
+        if (gen != generation) return
+        val next = nextIndexOf(playingIndex)
+        if (next == null || consecutiveErrors >= MAX_CONSECUTIVE_ERRORS) {
+            _playing.value = false
+            _state.value = State(error = CORRUPT_ERROR)
+            queue = emptyList()
+            engine?.clearMediaItems()
+            _activeAyah.value = null
+            AyahAudioCache.protectedPaths = emptySet()
+            return
         }
-        refreshProtection()
-        advance(gen)
+        scope.launch { loadAndPlay(next, gen) }
     }
 
-    /** نهاية آية — التالية المحضَّرة تبدأ لحظياً ونحضّر بعدها في السرّاء */
-    private fun onCompletedLocked(done: MediaPlayer, gen: Long) {
-        synchronized(lock) {
-            if (gen != generation) {
-                runCatching { done.release() }
-                return
-            }
-            if (done !== current) {
-                // مستمع مشغّلٍ سبق استبداله — يُهمل ويُحرَّر
-                runCatching { done.release() }
-                return
-            }
-            val ready = next
-            runCatching { done.setNextMediaPlayer(null) }
-            runCatching { done.release() }
-            if (ready != null) {
-                // بدأها النظام لحظة نهاية سابقتها — قفزةٌ بلا صمتٍ
-                current = ready
-                playingIndex = nextIndex
-                next = null
-                nextIndex = -1
-                consecutiveErrors = 0
-                _state.value = _state.value.copy(
-                    playing = true, loading = false,
-                    track = queue.getOrNull(playingIndex), error = "",
-                )
-            } else {
-                // لا تالٍ محضَّراً بعد — الجارية الجديدة تُحضَّر فوراً
-                current = null
-                val nxt = nextIndexOf(playingIndex)
-                if (nxt == null) {
-                    queue = emptyList()
-                    playingIndex = 0
-                    loop = false
-                    _playing.value = false
-                    _state.value = State()
-                    _activeAyah.value = null
-                    AyahAudioCache.protectedPaths = emptySet()
-                    return
-                }
-                playingIndex = nxt
-                _state.value = _state.value.copy(
-                    playing = false, loading = true, track = queue.getOrNull(nxt),
-                )
-            }
-            _activeAyah.value = queue.getOrNull(playingIndex)
-        }
-        refreshProtection()
-        advance(gen)
-    }
-
-    /** خطأ مشغّل — الفاشلة تُتخطى والتسلسل يكمل بأدب */
-    private fun onErrorLocked(gen: Long) {
-        synchronized(lock) {
-            if (gen != generation) return
-            current?.let { p ->
-                runCatching { p.setNextMediaPlayer(null) }
-                runCatching { p.release() }
-            }
-            runCatching { next?.release() }
-            current = null
-            next = null
-            nextIndex = -1
-            consecutiveErrors++
-        }
-        skipForwardOrStop(gen)
-    }
-
-    /** حماية آيات السير من سياسة الإخلاء — الجارية والمحضَّرة تاليةً */
     private fun refreshProtection() {
         val ctx = appContext ?: return
         val paths = mutableSetOf<String>()
         queue.getOrNull(playingIndex)?.let {
             paths += QuranAudioLibrary.ayahFile(ctx, reciterId, it.sura, it.ayah).absolutePath
         }
-        if (nextIndex >= 0) {
-            queue.getOrNull(nextIndex)?.let {
+        nextIndexOf(playingIndex)?.let { index ->
+            queue.getOrNull(index)?.let {
                 paths += QuranAudioLibrary.ayahFile(ctx, reciterId, it.sura, it.ayah).absolutePath
             }
         }
         AyahAudioCache.protectedPaths = paths
     }
 
-    /**
-     * نابض المزامنة اللحظية — كل ١٠٠ مللي يُحسب موضع الصوت الحالي:
-     * مع توقيتات القاعدة يكون من المرساة (بداية الآية في التوقيتات)
-     * زائد موضع المشغّل داخلها فتُحدَّد الآية النشطة قبل نهاية ملفها
-     * إن اقترب زمن تاليتها، وبغياب التوقيتات يكون من انتقال المسارات
-     * نفسه. مصفوفاتٌ في الذاكرة وبحثٌ ثنائيٌّ — لا قاعدةَ ولا تخصيصٍ
-     * في المسار الحي، والنابض يموت وحده بتغيّر الجيل.
-     */
     private fun startTicker(gen: Long) {
         scope.launch {
             while (isActive && gen == generation) {
                 delay(100L)
-                val p = current ?: continue
-                val tr = _state.value.track ?: continue
-                val sounding = runCatching { p.isPlaying }.getOrDefault(false)
-                if (!sounding) continue
-                val timings = AyahTimings.cachedSuraTimings(tr.sura)
+                val exo = engine ?: continue
+                val track = queue.getOrNull(playingIndex) ?: continue
+                if (!exo.isPlaying) continue
+                val timings = AyahTimings.cachedSuraTimings(track.sura)
                 val ayah = if (timings != null) {
-                    val anchor = timings.startTimeOf(tr.ayah)
-                    if (anchor >= 0L) {
-                        AyahTimings.ayahAt(timings, anchor + p.currentPosition.coerceAtLeast(0))
-                    } else {
-                        tr.ayah
-                    }
-                } else {
-                    tr.ayah
-                }
-                val cur = _activeAyah.value
-                if (cur?.sura != tr.sura || cur?.ayah != ayah) {
-                    _activeAyah.value = Track(tr.sura, ayah)
+                    val anchor = timings.startTimeOf(track.ayah)
+                    if (anchor >= 0L) AyahTimings.ayahAt(timings, anchor + exo.currentPosition.coerceAtLeast(0))
+                    else track.ayah
+                } else track.ayah
+                val current = _activeAyah.value
+                if (current?.sura != track.sura || current?.ayah != ayah) {
+                    _activeAyah.value = Track(track.sura, ayah)
                 }
             }
         }
