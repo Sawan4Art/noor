@@ -698,8 +698,8 @@ object QuranAudioLibrary {
                 if (downloadViaAppStack(
                         url = url,
                         target = target,
-                        connectTimeoutMs = 7_000,
-                        readTimeoutMs = 15_000,
+                        connectTimeoutMs = 5_000,
+                        readTimeoutMs = 8_000,
                     )
                 ) return true
             }
@@ -707,7 +707,7 @@ object QuranAudioLibrary {
             // بعد فشل كل اتصالات التطبيق السريعة، جرّب مدير أندرويد
             // على مصدرين مستقلين فقط (jsDelivr الأساسي وraw GitHub).
             for (url in QuranReciters.ayahSystemFallbackUrls(reciter, sura, ayah)) {
-                if (DownloadStack.fetchViaManager(context, url, target)) return true
+                if (DownloadStack.fetchViaManager(context, url, target, waitTimeoutMs = 25_000L)) return true
             }
         } else {
             // بقية القراء تحتفظ بمسارها الحالي، مع نفس ترتيب المصادر
