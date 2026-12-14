@@ -23,55 +23,53 @@ object QuranReciters {
         /** اسمه كما يُعرف بين الناس */
         val name: String,
         /** مجلد صوته في مصدر التلاوات (everyayah/data/…) */
-        val folder: String,
+        val baseUrl: String,
         /** بلد النسب — مصر أو غيرها */
         val country: String,
         val origin: Origin,
     )
 
-    /** مجلد التلاوات المفتوح — مصدر الروابط والتنزيل معاً */
-    const val DATA_BASE_URL = "https://everyayah.com/data"
 
     // ===== الاختيارات المصرية العشرة: كل الاختيارات المصرية السابقة محفوظة =====
 
     private val EGYPTIAN = listOf(
-        Reciter("abdelbaset", "عبد الباسط عبد الصمد", "Abdul_Basit_Murattal_192kbps", "مصر", Origin.EGYPTIAN),
-        Reciter("minshawi", "محمد صديق المنشاوي", "Minshawy_Murattal_128kbps", "مصر", Origin.EGYPTIAN),
-        Reciter("minshawi_mujawwad", "المنشاوي المجود", "Minshawy_Mujawwad_192kbps", "مصر", Origin.EGYPTIAN),
-        Reciter("husary", "محمود خليل الحصري", "Husary_128kbps", "مصر", Origin.EGYPTIAN),
-        Reciter("husary_mujawwad", "الحصري المجود", "Husary_128kbps_Mujawwad", "مصر", Origin.EGYPTIAN),
-        Reciter("al_banna", "محمود علي البنا", "mahmoud_ali_al_banna_32kbps", "مصر", Origin.EGYPTIAN),
-        Reciter("tablaway", "محمد محمود الطبلاوي", "Mohammad_al_Tablaway_128kbps", "مصر", Origin.EGYPTIAN),
-        Reciter("jibreel", "محمد جبريل", "Muhammad_Jibreel_128kbps", "مصر", Origin.EGYPTIAN),
-        Reciter("neana", "أحمد نعينع", "Ahmed_Neana_128kbps", "مصر", Origin.EGYPTIAN),
-        Reciter("hajjaj", "علي حجاج السويسي", "Ali_Hajjaj_AlSuesy_128kbps", "مصر", Origin.EGYPTIAN),
+        Reciter("abdelbaset", "عبد الباسط عبد الصمد", "https://everyayah.com/data/Abdul_Basit_Murattal_192kbps", "مصر", Origin.EGYPTIAN),
+        Reciter("minshawi", "محمد صديق المنشاوي", "https://everyayah.com/data/Minshawy_Murattal_128kbps", "مصر", Origin.EGYPTIAN),
+        Reciter("minshawi_mujawwad", "المنشاوي المجود", "https://everyayah.com/data/Minshawy_Mujawwad_192kbps", "مصر", Origin.EGYPTIAN),
+        Reciter("husary", "محمود خليل الحصري", "https://everyayah.com/data/Husary_128kbps", "مصر", Origin.EGYPTIAN),
+        Reciter("husary_mujawwad", "الحصري المجود", "https://everyayah.com/data/Husary_128kbps_Mujawwad", "مصر", Origin.EGYPTIAN),
+        Reciter("al_banna", "محمود علي البنا", "https://everyayah.com/data/mahmoud_ali_al_banna_32kbps", "مصر", Origin.EGYPTIAN),
+        Reciter("tablaway", "محمد محمود الطبلاوي", "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps", "مصر", Origin.EGYPTIAN),
+        Reciter("jibreel", "محمد جبريل", "https://everyayah.com/data/Muhammad_Jibreel_128kbps", "مصر", Origin.EGYPTIAN),
+        Reciter("neana", "أحمد نعينع", "https://everyayah.com/data/Ahmed_Neana_128kbps", "مصر", Origin.EGYPTIAN),
+        Reciter("hajjaj", "علي حجاج السويسي", "https://everyayah.com/data/Ali_Hajjaj_AlSuesy_128kbps", "مصر", Origin.EGYPTIAN),
     )
 
     // ===== الاختيارات من غير المصريين الثمانية عشر =====
 
     private val OTHER = listOf(
-        Reciter("sudais", "عبد الرحمن السديس", "Abdurrahmaan_As-Sudais_192kbps", "السعودية", Origin.OTHER),
-        Reciter("muaiqly", "ماهر المعيقلي", "MaherAlMuaiqly128kbps", "السعودية", Origin.OTHER),
-        Reciter("qatami", "ناصر القطامي", "Nasser_Alqatami_128kbps", "السعودية", Origin.OTHER),
-        Reciter("dossary", "ياسر الدوسري", "Yasser_Ad-Dussary_128kbps", "السعودية", Origin.OTHER),
-        Reciter("alafasy", "مشاري راشد العفاسي", "Alafasy_128kbps", "الكويت", Origin.OTHER),
-        Reciter("basfar", "عبد الله بصفر", "Abdullah_Basfar_192kbps", "السعودية", Origin.OTHER),
-        Reciter("shaatree", "أبو بكر الشاطري", "Abu_Bakr_Ash-Shaatree_128kbps", "السعودية", Origin.OTHER),
-        Reciter("ajamy", "أحمد بن علي العجمي", "ahmed_ibn_ali_al_ajamy_128kbps", "السعودية", Origin.OTHER),
-        Reciter("ghamdi", "سعد الغامدي", "Ghamadi_40kbps", "السعودية", Origin.OTHER),
-        Reciter("hani_rifai", "هاني الرفاعي", "Hani_Rifai_192kbps", "السعودية", Origin.OTHER),
-        Reciter("hudhaify", "علي الحذيفي", "Hudhaify_128kbps", "السعودية", Origin.OTHER),
+        Reciter("sudais", "عبد الرحمن السديس", "https://everyayah.com/data/Abdurrahmaan_As-Sudais_192kbps", "السعودية", Origin.OTHER),
+        Reciter("muaiqly", "ماهر المعيقلي", "https://everyayah.com/data/MaherAlMuaiqly128kbps", "السعودية", Origin.OTHER),
+        Reciter("qatami", "ناصر القطامي", "https://everyayah.com/data/Nasser_Alqatami_128kbps", "السعودية", Origin.OTHER),
+        Reciter("dossary", "ياسر الدوسري", "https://everyayah.com/data/Yasser_Ad-Dussary_128kbps", "السعودية", Origin.OTHER),
+        Reciter("alafasy", "مشاري راشد العفاسي", "https://everyayah.com/data/Alafasy_128kbps", "الكويت", Origin.OTHER),
+        Reciter("basfar", "عبد الله بصفر", "https://everyayah.com/data/Abdullah_Basfar_192kbps", "السعودية", Origin.OTHER),
+        Reciter("shaatree", "أبو بكر الشاطري", "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps", "السعودية", Origin.OTHER),
+        Reciter("ajamy", "أحمد بن علي العجمي", "https://everyayah.com/data/ahmed_ibn_ali_al_ajamy_128kbps", "السعودية", Origin.OTHER),
+        Reciter("ghamdi", "سعد الغامدي", "https://everyayah.com/data/Ghamadi_40kbps", "السعودية", Origin.OTHER),
+        Reciter("hani_rifai", "هاني الرفاعي", "https://everyayah.com/data/Hani_Rifai_192kbps", "السعودية", Origin.OTHER),
+        Reciter("hudhaify", "علي الحذيفي", "https://everyayah.com/data/Hudhaify_128kbps", "السعودية", Origin.OTHER),
         // مجلد الأخضر مُصحَّح (2026-12-14): القديم Ibrahim_Akhdar_64kbps
         // ميت 404 على EveryAyah — المجلد الصحيح المُتحقَّق منه 32kbps
-        Reciter("ibrahim_akhdar", "إبراهيم الأخضر", "Ibrahim_Akhdar_32kbps", "السعودية", Origin.OTHER),
-        Reciter("ayyoub", "محمد أيوب", "Muhammad_Ayyoub_128kbps", "السعودية", Origin.OTHER),
-        Reciter("shuraym", "سعود الشريم", "Saood_ash-Shuraym_128kbps", "السعودية", Origin.OTHER),
-        Reciter("parhizgar", "شهريار برهيزكار", "Parhizgar_48kbps", "إيران", Origin.OTHER),
-        Reciter("bukhatir", "صلاح عبد الرحمن بو خاطر", "Salaah_AbdulRahman_Bukhatir_128kbps", "الإمارات", Origin.OTHER),
-        Reciter("muhsin_alqasim", "محسن القاسم", "Muhsin_Al_Qasim_192kbps", "السعودية", Origin.OTHER),
-        Reciter("juhany", "عبد الله عواد الجهني", "Abdullaah_3awwaad_Al-Juhaynee_128kbps", "السعودية", Origin.OTHER),
-        Reciter("ali_jaber", "علي جابر", "Ali_Jaber_64kbps", "السعودية", Origin.OTHER),
-        Reciter("fares_abbad", "فارس عباد", "Fares_Abbad_64kbps", "اليمن", Origin.OTHER),
+        Reciter("ibrahim_akhdar", "إبراهيم الأخضر", "https://everyayah.com/data/Ibrahim_Akhdar_32kbps", "السعودية", Origin.OTHER),
+        Reciter("ayyoub", "محمد أيوب", "https://everyayah.com/data/Muhammad_Ayyoub_128kbps", "السعودية", Origin.OTHER),
+        Reciter("shuraym", "سعود الشريم", "https://everyayah.com/data/Saood_ash-Shuraym_128kbps", "السعودية", Origin.OTHER),
+        Reciter("parhizgar", "شهريار برهيزكار", "https://everyayah.com/data/Parhizgar_48kbps", "إيران", Origin.OTHER),
+        Reciter("bukhatir", "صلاح عبد الرحمن بو خاطر", "https://everyayah.com/data/Salaah_AbdulRahman_Bukhatir_128kbps", "الإمارات", Origin.OTHER),
+        Reciter("muhsin_alqasim", "محسن القاسم", "https://everyayah.com/data/Muhsin_Al_Qasim_192kbps", "السعودية", Origin.OTHER),
+        Reciter("juhany", "عبد الله عواد الجهني", "https://everyayah.com/data/Abdullaah_3awwaad_Al-Juhaynee_128kbps", "السعودية", Origin.OTHER),
+        Reciter("ali_jaber", "علي جابر", "https://everyayah.com/data/Ali_Jaber_64kbps", "السعودية", Origin.OTHER),
+        Reciter("fares_abbad", "فارس عباد", "https://everyayah.com/data/Fares_Abbad_64kbps", "اليمن", Origin.OTHER),
     )
 
     /** الثلاثون اختياراً — المصريون أولاً ثم بقية القراء */
@@ -83,9 +81,9 @@ object QuranReciters {
     /** الشيخ بالمعرّف — ومعرّف غريب يسير بأمان إلى الافتراضي */
     fun byId(id: String): Reciter = ALL.firstOrNull { it.id == id } ?: ALL.first { it.id == DEFAULT_ID }
 
-    /** الرابط الوحيد المعتمد لتنزيل آية للقارئ المحدد. */
-    fun ayahUrl(reciter: Reciter, sura: Int, ayah: Int): String =
-        "$DATA_BASE_URL/${reciter.folder}/${QuranAudioMath.ayahFileName(sura, ayah)}"
+    /** عنوان مجلد الصوت الثابت المضمّن لكل قارئ؛ لا Firebase ولا اكتشاف مصادر. */
+    fun directAudioFileUrl(reciter: Reciter, sura: Int, ayah: Int): String =
+        "${reciter.baseUrl}/${QuranAudioMath.ayahFileName(sura, ayah)}"
 
     /** عدد عناصر القراء المصريين */
     const val EGYPTIAN_COUNT = 10
