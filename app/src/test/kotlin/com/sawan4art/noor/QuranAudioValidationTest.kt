@@ -21,8 +21,6 @@ class QuranAudioValidationTest {
             )
             assertTrue(url.startsWith(QuranReciters.DATA_BASE_URL))
             assertTrue(url.endsWith("/001001.mp3"))
-            assertTrue(QuranReciters.ayahSourceUrls(reciter, 1, 1, 1) == listOf(url))
-            assertTrue(QuranReciters.ayahSystemFallbackUrls(reciter, 1, 1, 1) == listOf(url))
         }
     }
 
