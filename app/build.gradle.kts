@@ -67,8 +67,8 @@ android {
         // أما versionCode فيظل متسلسلاً ربيعياً صارماً (+1 لكل إصدار)
         // لأن مثبت أندرويد يرفض أي تنزيلٍ بكودٍ أقل من المنشور قبله
         // (50105 هنا فوق 50104 الإصدار السابق)
-        versionCode = 50117
-        versionName = "2.1.17"
+        versionCode = 50118
+        versionName = "2.1.18"
         // الإصدار 1.104 — ثمانية بلاغات: زر الخطبة لا يؤثر على حجم
         // أيقونات المواقيت ولا الهيدر (انتقل داخل سطر الاسم نفسه فلا
         // ارتفاعاً جديداً ولا تغيّر شكلاً)، نص الخطبة موسّط الشاشة داخل
@@ -393,7 +393,7 @@ android {
                 storeFile = file(ksPath)
                 storePassword = System.getenv("NOOR_KS_PASS")
                 keyAlias = System.getenv("NOOR_KEY_ALIAS")
-                keyPassword = System.getenv("NOOR_KS_PASS")
+                keyPassword = System.getenv("NOOR_KEY_PASS") ?: System.getenv("NOOR_KS_PASS")
             }
         }
     }
