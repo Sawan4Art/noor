@@ -480,6 +480,14 @@ object QuranAudioLibrary {
             cancelled = cancelled || !kotlinx.coroutines.currentCoroutineContext().isActive
             if (cancelled) break@outer
 
+            // (٢) أرشيف السورة على مرآة GitHub احتياطيٌّ بعد تجربة
+            // جميع مصادر الآية المستقلة. لا نبدأ به حتى لا نعلّق الشبكات
+            // التي تحجب github.com، ولا نترك الدالة المعرّفة بلا استدعاء.
+            val missingBeforeMirror = missingAyahs(context, reciterId, s, count)
+            if (missingBeforeMirror.isNotEmpty() && QuranReciters.mirrorSurahUrl(reciter, s) != null) {
+                mirrorFill(attempts = 2)
+            }
+
             // (٣) آخر مرورٍ رخيص — ما بقي بعد الضغط آيةً آيةً بلا ضغطٍ
             // ولا استسلامٍ مبكرٍ فالمتبقي قليلٌ غالباً
             val missing3 = missingAyahs(context, reciterId, s, count)
@@ -672,9 +680,9 @@ object QuranAudioLibrary {
      * والتنزيل إلى ملف مؤقت ثم تسميته نهائياً بعد اكتماله.
      */
     /**
-     * مسار تنزيل موحّد لكل القراء: EveryAyah فقط، بنفس التحقق من MP3
-     * ونفس مسار الشبكة داخل التطبيق ثم DownloadManager كناقل بديل.
-     * لا فروع استضافة خاصة ولا CDN آخر ولا أرشيف ZIP.
+     * تنزيل الآية عبر قائمة المصادر الفعلية للقارئ. نجرب كل مصادر HTTP
+     * من اتصال التطبيق أولاً، ثم نعيد القائمة عبر DownloadManager
+     * بمهلة محدودة لكل مصدر. لا نعتبر أي ملف ناجحاً إلا بعد فحص MP3.
      */
     private fun fetchAyahFile(
         context: Context,
@@ -685,8 +693,19 @@ object QuranAudioLibrary {
         allowZip: Boolean = false,
     ): Boolean {
         if (isAudioFile(target)) return true
-        val url = QuranReciters.ayahUrl(reciter, sura, ayah)
-        return downloadTo(context, url, target)
+        val globalAyah = MushafDb.globalAyah(context, sura, ayah)
+        val sources = QuranReciters.ayahSourceUrls(reciter, sura, ayah, globalAyah)
+        for (url in sources) {
+            if (downloadViaAppStack(url, target, connectTimeoutMs = 10_000, readTimeoutMs = 30_000)) {
+                return true
+            }
+        }
+        for (url in QuranReciters.ayahSystemFallbackUrls(reciter, sura, ayah, globalAyah)) {
+            if (DownloadStack.fetchViaManager(context, url, target, waitTimeoutMs = 20_000L)) {
+                return true
+            }
+        }
+        return false
     }
 
     /**
