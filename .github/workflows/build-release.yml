@@ -122,33 +122,6 @@ jobs:
         run: python3 scripts/release_body.py "${{ steps.release_meta.outputs.tag }}" > release_body.md
 
       # من 1.73: ملفٌ واحدٌ لكل إصدارٍ — القناة العادية بلا نكهات
-      - name: إنشاء GitHub Release ورفع الـ APK
-        if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ steps.release_meta.outputs.tag }}
-          target_commitish: main
-          name: نور المسلم ${{ steps.release_meta.outputs.tag }}
-          files: noor-almuslim-${{ steps.release_meta.outputs.version }}.apk
-          prerelease: false
-          generate_release_notes: true
-          body_path: release_body.md
-
-      # قانون الإصدارات (أمر المالك 2026-11-13): آخر خمسة إصداراتٍ فقط —
-      # القديم يُحذف تلقائياً بوسمه بعد كل إصدارٍ جديد، وممنوع تعطيل الخطوة
-      - name: حذف الإصدارات الأقدم من آخر خمسة
-        if: startsWith(github.ref, 'refs/tags/v')
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REPO: ${{ github.repository }}
-          KEEP: "5"
-        run: python3 scripts/prune_releases.py
-
-      # أصول تنزيل الموقع بعد كل إصدار: أجزاءُ الـ APK على فرع site-assets
-      # تُخدَم من raw.githubusercontent.com — CDN مجهولٌ لا بوابةَ تحقُّقٍ فيه
-      # (جت هب يحجز صفحاته بشاشة إلزام التحقق بخطوتين للحسابات المسجَّلة
-      # دخولاً — درس لقطة الشاشة) + docs/version.json على main تتبع آخر
-      # إصدارٍ آلياً فلا يبقى في الصفحة رابطٌ مكتوبٌ يدوياً يموت مع التنظيف
       - name: نشر أصول الموقع (أجزاء APK ونسخة الصفحة)
         if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
         run: |
@@ -176,6 +149,34 @@ jobs:
               assert os.path.getsize(path) == part["bytes"], f"wrong size: {path}"
           print(f"Verified site manifest: {expected_version} ({expected_code}), {len(parts)} parts")
           PY
+
+      - name: إنشاء GitHub Release ورفع الـ APK
+        if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.release_meta.outputs.tag }}
+          target_commitish: main
+          name: نور المسلم ${{ steps.release_meta.outputs.tag }}
+          files: noor-almuslim-${{ steps.release_meta.outputs.version }}.apk
+          prerelease: false
+          generate_release_notes: true
+          body_path: release_body.md
+
+      # قانون الإصدارات (أمر المالك 2026-11-13): آخر خمسة إصداراتٍ فقط —
+      # القديم يُحذف تلقائياً بوسمه بعد كل إصدارٍ جديد، وممنوع تعطيل الخطوة
+      - name: حذف الإصدارات الأقدم من آخر خمسة
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          KEEP: "5"
+        run: python3 scripts/prune_releases.py
+
+      # أصول تنزيل الموقع بعد كل إصدار: أجزاءُ الـ APK على فرع site-assets
+      # تُخدَم من raw.githubusercontent.com — CDN مجهولٌ لا بوابةَ تحقُّقٍ فيه
+      # (جت هب يحجز صفحاته بشاشة إلزام التحقق بخطوتين للحسابات المسجَّلة
+      # دخولاً — درس لقطة الشاشة) + docs/version.json على main تتبع آخر
+      # إصدارٍ آلياً فلا يبقى في الصفحة رابطٌ مكتوبٌ يدوياً يموت مع التنظيف
       - name: ملخص
         run: |
           echo "### ✅ بناء نور المسلم الكوتلني نجح" >> $GITHUB_STEP_SUMMARY
