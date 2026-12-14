@@ -5,27 +5,26 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** تشخيص المصدر الوحيد: EveryAyah عبر اتصال التطبيق ومدير تنزيل أندرويد. */
+/** تشخيص المصدر الوحيد: EveryAyah عبر اتصال التطبيق المباشر. */
 class DownloadDiagnosisTest {
     private val probes = listOf(
         "EveryAyah (اتصال التطبيق)" to true,
-        "EveryAyah (مدير التنزيل)" to false,
     )
 
     @Test
-    fun bothDownloadTransportsAreReportedForTheSameSource() {
+    fun onlyTheDirectEveryAyahTransportIsReported() {
         val msg = QuranAudioLibrary.failureWithDiagnosis(6, probes)
         assertTrue(msg.contains("تعذّر ٦ آية"))
         assertTrue(msg.contains("حالة EveryAyah"))
         assertTrue(msg.contains("EveryAyah (اتصال التطبيق) ✓"))
-        assertTrue(msg.contains("EveryAyah (مدير التنزيل) ✗"))
+        assertTrue(!msg.contains("مدير التنزيل"))
     }
 
     @Test
     fun adviceReflectsWhetherEitherTransportCanReachEveryAyah() {
-        assertTrue(QuranAudioLibrary.failureWithDiagnosis(3, probes).contains("إحدى طريقتَي التنزيل ما زالت تعمل"))
+        assertTrue(QuranAudioLibrary.failureWithDiagnosis(3, probes).contains("المصدر متاح؛ أعد المحاولة"))
         val bothDead = probes.map { it.first to false }
-        assertTrue(QuranAudioLibrary.failureWithDiagnosis(3, bothDead).contains("تعذّر الوصول إلى EveryAyah"))
+        assertTrue(QuranAudioLibrary.failureWithDiagnosis(3, bothDead).contains("تعذّر الوصول إلى EveryAyah من اتصال التطبيق"))
         val bothAlive = probes.map { it.first to true }
         assertTrue(QuranAudioLibrary.failureWithDiagnosis(3, bothAlive).contains("أعد المحاولة لتكملة الآيات المتبقية"))
     }
