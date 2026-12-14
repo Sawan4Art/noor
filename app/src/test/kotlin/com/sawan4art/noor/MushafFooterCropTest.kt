@@ -87,4 +87,18 @@ class MushafFooterCropTest {
             cropInImage <= 1324f,
         )
     }
+    @Test
+    fun topCropIsDisabledToKeepTheGreenFrameVisible() {
+        assertEquals(0f, MushafGeometry.TOP_CROP_REF, 0f)
+        val transform = MushafTransform(
+            imgW = 1009f, imgH = 1369f,
+            cropX0 = 0f, cropX1 = MushafGeometry.REF_W,
+            viewW = 1080f, viewH = 2000f,
+            cropY0 = MushafGeometry.TOP_CROP_REF,
+            cropY1 = MushafGeometry.cropY1(50),
+        )
+        assertEquals(0f, transform.srcY0, 0f)
+        assertTrue("يجب أن يبدأ العرض من أعلى الصورة دون قصّ الإطار", transform.srcY0 <= 0.01f)
+    }
+
 }
