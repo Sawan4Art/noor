@@ -75,7 +75,7 @@ def check_one(reciter_id: str, folder: str, surah: int, ayah: int):
 def main() -> int:
     source = CATALOG.read_text(encoding="utf-8")
     entries = re.findall(
-        r'Reciter\\("([^"]+)",\\s*"[^"]+",\\s*"([^"]+)",\\s*"[^"]+",\\s*Origin\\.',
+        r'Reciter\("([^"]+)",\s*"[^"]+",\\s*"([^"]+)",\\s*"[^"]+",\\s*Origin\\.',
         source,
     )
     if len(entries) != 30:
