@@ -169,6 +169,11 @@ jobs:
           parts = manifest.get("parts", [])
           assert parts and all(p.get("bytes", 0) > 0 and p.get("url") and p.get("mirror") for p in parts)
           assert sum(p["bytes"] for p in parts) == manifest.get("size")
+          for part in parts:
+              name = part["url"].rsplit("/", 1)[-1]
+              path = os.path.join("docs", "parts", name)
+              assert os.path.isfile(path), f"missing Pages mirror: {path}"
+              assert os.path.getsize(path) == part["bytes"], f"wrong size: {path}"
           print(f"Verified site manifest: {expected_version} ({expected_code}), {len(parts)} parts")
           PY
       - name: ملخص
