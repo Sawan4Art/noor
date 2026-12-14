@@ -685,44 +685,40 @@ object QuranAudioLibrary {
         target: File,
         allowZip: Boolean = true,
     ): Boolean {
-        // مكتملة على القرص؟ لا تعيد تنزيلها — درس alpha58: المحاولات
-        // الأربع كانت تعيد تنزيل الآية المكتملة لأن النجاح كان يُحسب فشلاً
         if (isAudioFile(target)) return true
-        // الترقيم الكلي من ذاكرة MushafDb الدائمة — حسابٌ نقيٌّ رخيص
+
         val global = MushafDb.globalAyah(context, sura, ayah)
-        // (٠) صفحات التطبيق — النطاق المضمون الوصول على شبكة المالك
-        // (نفس طريق التحديثات) أولاً لمن استُضيفت آياته عليه (v1.88)
-        QuranReciters.pagesAyahUrl(reciter, sura, ayah)?.let { url ->
-            if (downloadTo(context, url, target)) return true
+        val sources = QuranReciters.ayahSourceUrls(reciter, sura, ayah, global)
+
+        if (QuranReciters.hasNoCdnPath(reciter)) {
+            // القراء الأربعة: جرّب روابط الملفات الفردية مباشرة بمهلات
+            // قصيرة. لا نطلق DownloadManager لكل مرآة؛ ذلك كان يكرر
+            // انتظار 90 ثانية على عدة نطاقات قبل الوصول للمصدر التالي.
+            for (url in sources) {
+                if (downloadViaAppStack(
+                        url = url,
+                        target = target,
+                        connectTimeoutMs = 5_000,
+                        readTimeoutMs = 8_000,
+                    )
+                ) return true
+            }
+
+            // بعد فشل كل اتصالات التطبيق السريعة، جرّب مدير أندرويد
+            // على مصدرين مستقلين فقط (jsDelivr الأساسي وraw GitHub).
+            for (url in QuranReciters.ayahSystemFallbackUrls(reciter, sura, ayah)) {
+                if (DownloadStack.fetchViaManager(context, url, target, waitTimeoutMs = 25_000L)) return true
+            }
+        } else {
+            // بقية القراء تحتفظ بمسارها الحالي، مع نفس ترتيب المصادر
+            // المركزي الذي تختبره QuranRecitersTest.
+            for (url in sources) {
+                if (downloadTo(context, url, target)) return true
+            }
         }
-        // (١) CDN ١٢٨ — أول طريقٍ لمن إصداره يخدم الجودة العالية
-        QuranReciters.cdnAyahUrl(reciter, global)?.let { url ->
-            if (downloadTo(context, url, target)) return true
-        }
-        // (٢) شبكات jsDelivr الأربع على فرع الاستضافة — كلٌّ بنيةٌ
-        //     مستقلةٌ (Cloudflare وFastly وGcore ومخدم التجربة) — v1.86
-        for (url in QuranReciters.hostedAyahUrls(reciter, sura, ayah)) {
-            if (downloadTo(context, url, target)) return true
-        }
-        // (٣) raw على الفرع نفسه — أصلٌ خامسٌ مستقلٌّ عن jsDelivr
-        QuranReciters.hostedAyahRawUrl(reciter, sura, ayah)?.let { url ->
-            if (downloadTo(context, url, target)) return true
-        }
-        // (٣ب) githack بنطاقٍ مختلفٍ كلياً — حجبُ نطاق jsdelivr.net
-        // بالكامل على شبكةٍ ما لا يميته، والقياس الحي أثبت حيويته (v1.87)
-        QuranReciters.hostedAyahGithackUrl(reciter, sura, ayah)?.let { url ->
-            if (downloadTo(context, url, target)) return true
-        }
-        // (٤) everyayah — الشامل لكل الشيوخ
-        if (downloadTo(context, QuranReciters.ayahUrl(reciter, sura, ayah), target)) return true
-        // v1.103 — الطريق (٤ب) المضاف في v1.102 أُزيل: كان تكراراً
-        // خالصاً — downloadTo نفسه يجرب مديرَ النظام بعد المخّ على **كل
-        // رابطٍ** منذ v1.93 فلا حاجة لنداءٍ مستقلٍّ على نطاقٍ واحد
-        // (٥) CDN ٦٤ — للشيخ صاحب الإصدار النظير
-        QuranReciters.fallbackUrl(reciter, global)?.let { url ->
-            if (downloadTo(context, url, target)) return true
-        }
-        // (٦) ضغط المرآة — الطريق الأخير الثقيل
+
+        // أرشيف السورة مسار احتياطي لتنزيل السورة الكاملة فقط؛ لا يُفرض
+        // على طلب آية واحدة أثناء التشغيل.
         if (allowZip && downloadSurahZip(context, reciter, sura)) {
             return isAudioFile(target)
         }
@@ -740,15 +736,18 @@ object QuranAudioLibrary {
             val reciter = QuranReciters.byId(reciterId)
             val target = ayahFile(context, reciterId, sura, ayah)
             if (isAudioFile(target)) return@withContext true
-            // **v2.1.10 — السورة كاملةً مرةً واحدة** (توجيه المالك: «انا
-            // عايز الاصوات تحمل السوره كامله مره واحده و ليس على ايات
-            // و بعد كده يشتغل الاصوات على ايات»): أول آيةٍ غائبةٍ من
-            // سورةٍ تنزّل ضغطتها الكاملة وتُفكّ إلى ملفات الآيات فتخدم
-            // بقيةَ سورةٍ من القرص دون أي شبكة، وتفشلُ الضغطةُ يسقط
-            // للطريق الآيّة-بآيّة كخطةٍ بديلةٍ لم يُحذف.
-            val byZip = runCatching { downloadSurahZip(context, reciter, sura) }.getOrDefault(false)
-            if (byZip && isAudioFile(target)) return@withContext true
-            fetchAyahFile(context, reciter, sura, ayah, target)
+
+            // التشغيل يطلب آية واحدة: نحمّل ملفها فقط من المصدر الأسرع.
+            // لا ننزّل ZIP قد يصل إلى 100+ MB لمجرد تشغيل آية؛ تنزيل
+            // السورة المضغوطة يظل احتياطياً في مسار تنزيل السورة نفسه.
+            fetchAyahFile(
+                context = context,
+                reciter = reciter,
+                sura = sura,
+                ayah = ayah,
+                target = target,
+                allowZip = false,
+            )
         }
 
     /** تنزيل رابطٍ إلى الملف الهدف — false لأي عطلٍ أو ردٍّ غير سليم */
@@ -850,7 +849,12 @@ object QuranAudioLibrary {
         downloadViaAppStack(url, target) ||
             DownloadStack.fetchViaManager(context, url, target)
 
-    private fun downloadViaAppStack(url: String, target: File): Boolean {
+    private fun downloadViaAppStack(
+        url: String,
+        target: File,
+        connectTimeoutMs: Int = 12_000,
+        readTimeoutMs: Int = 30_000,
+    ): Boolean {
         // v1.103 — سبب الفشل الحقيقي يُلتقط ويُسجَّل (بلاغ المالك: «اضف
         // تسجيل اخطاء واضح ومفصل يوضح بالضبط … ما هو الرابط أو المسار
         // النهائي الذي يحاول التحميل منه وما هو كود الخطأ أو سبب الفشل
@@ -858,9 +862,8 @@ object QuranAudioLibrary {
         var failReason = ""
         val ok = try {
             val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 12_000
-                // مصدر التلاوات يقوده ويطوله — صبرٌ أطول ينجّي الآيات العالقة
-                readTimeout = 30_000
+                connectTimeout = connectTimeoutMs
+                readTimeout = readTimeoutMs
                 instanceFollowRedirects = true
                 // هوية متصفحٍ عادية — الفلاتر تردّ على الهوية الغريبة (v1.93)
                 setRequestProperty("User-Agent", DownloadStack.userAgent())

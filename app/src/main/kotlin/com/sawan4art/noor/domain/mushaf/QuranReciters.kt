@@ -271,6 +271,37 @@ fun pagesAyahUrl(reciter: Reciter, sura: Int, ayah: Int): String? = null
             "$HOST_AYAH_RAW_BASE_URL/$it/${reciter.folder}/${QuranAudioMath.ayahFileName(sura, ayah)}"
         }
 
+    /**
+     * قائمة مصادر الآية بترتيب واضح وموحّد:
+     * مصادر الاستضافة المستقلة أولاً للقراء الأربعة، ثم المصدر العام.
+     * تُستخدم القائمة نفسها في التنزيل العادي والتشخيص والاختبارات.
+     */
+    fun ayahSourceUrls(
+        reciter: Reciter,
+        sura: Int,
+        ayah: Int,
+        globalAyah: Int,
+    ): List<String> = buildList {
+        pagesAyahUrl(reciter, sura, ayah)?.let(::add)
+        cdnAyahUrl(reciter, globalAyah)?.let(::add)
+        addAll(hostedAyahUrls(reciter, sura, ayah))
+        hostedAyahRawUrl(reciter, sura, ayah)?.let(::add)
+        hostedAyahGithackUrl(reciter, sura, ayah)?.let(::add)
+        add(ayahUrl(reciter, sura, ayah))
+        fallbackUrl(reciter, globalAyah)?.let(::add)
+    }.distinct()
+
+    /**
+     * بدائل DownloadManager بعد فشل اتصالات التطبيق السريعة.
+     * لا نمرر كل المرايا المتشابهة للنظام؛ نستخدم CDN الأساسي وraw
+     * المستقل فقط، حتى لا يتحول فشل التنزيل إلى انتظار طويل متكرر.
+     */
+    fun ayahSystemFallbackUrls(reciter: Reciter, sura: Int, ayah: Int): List<String> =
+        listOfNotNull(
+            hostedAyahUrl(reciter, sura, ayah),
+            hostedAyahRawUrl(reciter, sura, ayah),
+        ).distinct()
+
     /** عدد المصريين: سبعة بمن فيهم نسختا التلاوة المجودة */
     const val EGYPTIAN_COUNT = 7
 

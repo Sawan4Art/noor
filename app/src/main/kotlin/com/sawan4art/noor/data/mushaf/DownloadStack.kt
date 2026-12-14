@@ -32,7 +32,12 @@ object DownloadStack {
      * تنزيل ملفٍ واحدٍ بمدير النظام — true عند نجاح النسخ للملف الهدف.
      * مخفيٌّ من شريط الإشعارات ومن واجهة التنزيلات معاً.
      */
-    fun fetchViaManager(context: Context, url: String, target: File): Boolean = runCatching {
+    fun fetchViaManager(
+        context: Context,
+        url: String,
+        target: File,
+        waitTimeoutMs: Long = WAIT_MS,
+    ): Boolean = runCatching {
         val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
             ?: return@runCatching false
         val name = "${target.name}.${System.currentTimeMillis()}.part"
@@ -51,7 +56,7 @@ object DownloadStack {
         val id = dm.enqueue(request)
         if (id < 0L) return@runCatching false
         val query = DownloadManager.Query().setFilterById(id)
-        val deadline = System.currentTimeMillis() + WAIT_MS
+        val deadline = System.currentTimeMillis() + waitTimeoutMs.coerceAtLeast(1_000L)
         var ok = false
         var lastStatus = -1
         while (System.currentTimeMillis() < deadline) {

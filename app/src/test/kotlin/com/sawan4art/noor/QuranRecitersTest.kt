@@ -401,6 +401,35 @@ class QuranAudioRouteTest {
     }
 
     @Test
+    fun `مصادر الآيات الأربعة موحدة وتبدأ بروابط الاستضافة المباشرة`() {
+        val expected = mapOf(
+            "al_banna" to "ayah-banna",
+            "tablaway" to "ayah-tablawy",
+            "qatami" to "ayah-qatami",
+            "dossary" to "ayah-dossary",
+        )
+        for ((id, branch) in expected) {
+            val reciter = QuranReciters.byId(id)
+            val urls = QuranReciters.ayahSourceUrls(reciter, 2, 255, 262)
+            assertEquals(7, urls.size)
+            assertEquals(
+                "https://cdn.jsdelivr.net/gh/Sawan4Art/noor-audio@" + branch + "/" + reciter.folder + "/002255.mp3",
+                urls.first(),
+            )
+            assertTrue(urls[4].startsWith("https://raw.githubusercontent.com/"))
+            assertTrue(urls[5].startsWith("https://raw.githack.com/"))
+            assertTrue(urls[6].startsWith("https://everyayah.com/"))
+            assertFalse(urls.any { it.contains("cdn.islamic.network") })
+            assertEquals(
+                listOf(
+                    QuranReciters.hostedAyahUrl(reciter, 2, 255),
+                    QuranReciters.hostedAyahRawUrl(reciter, 2, 255),
+                ),
+                QuranReciters.ayahSystemFallbackUrls(reciter, 2, 255),
+            )
+        }
+    }
+    @Test
     fun `الاستسلام المبكر بلا نجاح عند بلوغ الحد فقط`() {
         // نجاحٌ صفرٌ وفشلٌ بلغ الحد أو فوقه = استسلام
         assertTrue(QuranAudioLibrary.shouldAbortPerAyah(0, 8, 8))
