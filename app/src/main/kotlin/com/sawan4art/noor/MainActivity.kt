@@ -143,8 +143,14 @@ class MainActivity : BaseActivity() {
     /** إعادة طلب إذن وقتي مهم؛ وبعد الرفض النهائي نوجّه المستخدم لإعدادات التطبيق. */
     private fun requestRuntimePermission(key: String, permissions: Array<String>) {
         val previouslyAsked = permissionStateBeforeFlow[key]?.asked == true
-        if (!previouslyAsked) {
+        if (!previouslyAsked && key != "background_location") {
             permissionLauncher.launch(permissions)
+            return
+        }
+        if (!previouslyAsked && key == "background_location") {
+            showPermissionPrompt(key, "متابعة") {
+                permissionLauncher.launch(permissions)
+            }
             return
         }
         val canAskAgain = permissions.any { shouldShowRequestPermissionRationale(it) }
@@ -166,7 +172,7 @@ class MainActivity : BaseActivity() {
                 .onFailure { launchNextStep() }
             Unit
         }
-        if (permissionStateBeforeFlow[key]?.asked == true) {
+        if (permissionStateBeforeFlow[key]?.asked == true || key == "exact_alarm" || key == "background_location") {
             showPermissionPrompt(key, "فتح الإعدادات", launch)
         } else {
             launch()
