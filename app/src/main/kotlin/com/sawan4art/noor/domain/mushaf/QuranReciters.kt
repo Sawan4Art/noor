@@ -85,54 +85,9 @@ object QuranReciters {
     fun ayahUrl(reciter: Reciter, sura: Int, ayah: Int): String =
         "$DATA_BASE_URL/${reciter.folder}/${QuranAudioMath.ayahFileName(sura, ayah)}"
 
-    /**
-     * EveryAyah هو المصدر الوحيد للصوت في التطبيق.
-     * لا CDN خارجي ولا استضافة فروع ولا ZIP من مستودعات أخرى.
-     * ترقيم الملفات موحد: sssaaa.mp3.
-     */
-    fun fallbackUrl(reciter: Reciter, globalAyah: Int): String? = null
-
-    fun cdnAyahUrl(reciter: Reciter, globalAyah: Int): String? = null
-
-    fun hasNoCdnPath(reciter: Reciter): Boolean = true
-
-    /** لا توجد مرايا أو أرشيفات خارج EveryAyah في سياسة المصدر الحالية. */
-    const val MIRROR_BASE_URL = "https://everyayah.com/data"
-
-    fun mirrorRelease(reciter: Reciter): String? = null
-
-    fun mirrorAssetName(folder: String, sura: Int): String =
-        QuranAudioMath.ayahFileName(sura, 1)
-
-    fun mirrorSurahUrl(reciter: Reciter, sura: Int): String? = null
-
-    /** لا توجد فروع استضافة بديلة؛ EveryAyah فقط. */
-    fun hostAyahBranch(reciter: Reciter): String? = null
-
-    val HOST_AYAH_BASE_URLS: List<String> = emptyList()
-    const val HOST_AYAH_BASE_URL = ""
-    const val HOST_AYAH_RAW_BASE_URL = ""
-
-    fun hostedAyahUrls(reciter: Reciter, sura: Int, ayah: Int): List<String> = emptyList()
-    fun pagesAyahUrl(reciter: Reciter, sura: Int, ayah: Int): String? = null
-    fun hostedAyahGithackUrl(reciter: Reciter, sura: Int, ayah: Int): String? = null
-    fun hostedAyahUrl(reciter: Reciter, sura: Int, ayah: Int): String? = null
-    fun hostedAyahRawUrl(reciter: Reciter, sura: Int, ayah: Int): String? = null
-
-    /** كل مسارات التنزيل والتشغيل والتشخيص تعود إلى رابط EveryAyah نفسه فقط. */
-    fun ayahSourceUrls(
-        reciter: Reciter,
-        sura: Int,
-        ayah: Int,
-        globalAyah: Int,
-    ): List<String> = listOf(ayahUrl(reciter, sura, ayah))
-
-    fun ayahSystemFallbackUrls(
-        reciter: Reciter,
-        sura: Int,
-        ayah: Int,
-        globalAyah: Int,
-    ): List<String> = listOf(ayahUrl(reciter, sura, ayah))
+    /** الرابط الوحيد المعتمد لتنزيل آية للقارئ المحدد. */
+    fun ayahUrl(reciter: Reciter, sura: Int, ayah: Int): String =
+        "$DATA_BASE_URL/${reciter.folder}/${QuranAudioMath.ayahFileName(sura, ayah)}"
 
     /** عدد عناصر القراء المصريين */
     const val EGYPTIAN_COUNT = 10
@@ -160,25 +115,6 @@ object QuranAudioMath {
 
     /** اسم مجلد السورة داخل مجلد الشيخ — «surah_002» */
     fun surahDirName(sura: Int): String = "surah_%03d".format(sura.coerceIn(1, 114))
-
-    /**
-     * هل اسم مُدخلٍ في ضغط المرآة آيةً سليمةً لهذه السورة؟ — عقد
-     * alpha59: الاسم حرفيًا «٣ سورة + ٣ آية.mp3» وسورة المدخل هي
-     * السورة المطلوبة نفسها — فكل غريبٍ (مسارات «../» أو مجلدات أو
-     * امتدادات أخرى) يُرمى ولا يُستخرج أبدًا.
-     */
-    fun validZipEntry(name: String, sura: Int): Boolean {
-        val m = ENTRY_PATTERN.matchEntire(name) ?: return false
-        return (m.groupValues[1].toIntOrNull() ?: -1) == sura.coerceIn(1, 114)
-    }
-
-    /** رقم الآية من اسم مُدخلٍ سليم — للمُدخل المرفوض يعود صفر */
-    fun zipEntryAyah(name: String): Int {
-        val m = ENTRY_PATTERN.matchEntire(name) ?: return 0
-        return m.groupValues[2].toIntOrNull() ?: 0
-    }
-
-    private val ENTRY_PATTERN = Regex("^(\\d{3})(\\d{3})\\.mp3$")
 
     /**
      * عدد ملفات تنزيل السورة — عدّ آياتها كما في المصحف (الفتحة ٧
