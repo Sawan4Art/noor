@@ -84,17 +84,20 @@ object QuranReciters {
         // المجود (v1.85 بلاغ المالك) — مجلد everyayah ٦٤kbps ونظيره
         // ar.husarymujawwad يخدم ١٢٨ قياساً حياً فصار طريقه الأول
         Reciter("husary_mujawwad", "الحصري المجود", "Husary_Mujawwad_64kbps", "مصر", Origin.EGYPTIAN, "ar.husarymujawwad", cdnHighBitrate = true),
-        // **v1.104 — حذف البنا والطبلاوي بأمر المالك** («شيل الاصوات
-        // التاليه البنا و الدوسري و الطبلاوي و القطامي») بعد تعذُّرِ
-        // حلّ مشكلات تنزيلهم على شبكته عبر ستة إصداراتٍ من الإصلاحات
+        // استعادة البنا والطبلاوي: أصول السور متاحة على مرآة noor-audio
+        // audio-v1، ولكل منهما فرع آيات احتياطي مستقل.
+        Reciter("al_banna", "محمود علي البنا", "mahmoud_ali_al_banna_32kbps", "مصر", Origin.EGYPTIAN),
+        Reciter("tablaway", "محمد محمود الطبلاوي", "Mohammad_al_Tablaway_128kbps", "مصر", Origin.EGYPTIAN),
     )
 
     // ===== الخمسة من غير المصريين — بأمر المالك وترتيبه حرفياً =====
 
     private val OTHER = listOf(
-        // **v1.104 — حذف القطامي والدوسري بأمر المالك** (البلاغ نفسه)
         Reciter("sudais", "عبد الرحمن السديس", "Abdurrahmaan_As-Sudais_192kbps", "السعودية", Origin.OTHER, "ar.abdurrahmaansudais"),
         Reciter("muaiqly", "ماهر المعيقلي", "MaherAlMuaiqly128kbps", "السعودية", Origin.OTHER, "ar.mahermuaiqly", cdnHighBitrate = true),
+        // استعادة القطامي والدوسري: أصول audio-v2 وaudio-v3 موجودة كاملة.
+        Reciter("qatami", "ناصر القطامي", "Nasser_Alqatami_128kbps", "السعودية", Origin.OTHER),
+        Reciter("dossary", "ياسر الدوسري", "Yasser_Ad-Dussary_128kbps", "السعودية", Origin.OTHER),
         Reciter("alafasy", "مشاري راشد العفاسي", "Alafasy_128kbps", "الكويت", Origin.OTHER, "ar.alafasy", cdnHighBitrate = true),
     )
 
@@ -176,10 +179,9 @@ object QuranReciters {
      *  والفراغ لمن لا أصولَ له على المرآة (المجودان الجديدان v1.85:
      *  طريقُهما الأول CDN فالمرآة عنهما عبءٌ بلا أصل) */
     fun mirrorRelease(reciter: Reciter): String? = when (reciter.id) {
-        // v1.104 — البنا والطبلاوي والقطامي والدوسري حُذفوا بأمر المالك
-        // فأصواتُهم لم تعد تُطلب، وأصولُ المرآة باقيةٌ كما هي
-        "abdelbaset", "minshawi", "husary" -> "audio-v1"
-        "alafasy", "sudais", "muaiqly" -> "audio-v2"
+        "abdelbaset", "minshawi", "husary", "al_banna", "tablaway" -> "audio-v1"
+        "alafasy", "sudais", "muaiqly", "qatami" -> "audio-v2"
+        "dossary" -> "audio-v3"
         else -> null
     }
 
@@ -207,12 +209,17 @@ object QuranReciters {
      * والفراغ لمن لا فرعَ استضافةٍ له (البقية طرقُهم CDN أولاً).
      */
     /**
-     * **v2.1.9 — إزالةٌ نهائية لفروع استضافة الآيات** بأمر المالك:
-     * «ازل تبعياته وازل تبعيات الاصوات التي ازلناها سابقا نهائيا
-     * من الكود» — فلا فرعَ استضافةٍ يُطلب لأي قارئ بعد اليوم،
-     * والأفرع المرفوعة على المستودع تجاهلها هذا الكود كلياً.
+     * فروع الاستضافة المستقلة للقراء الأربعة المستعادين. يحتوي كل فرع
+     * على ملفات الآيات الكاملة للقارئ في مستودع Sawan4Art/noor-audio.
+     * تُستخدم هذه الروابط كمسار بديل إذا تعذّر تنزيل ملف السورة المضغوط.
      */
-    fun hostAyahBranch(reciter: Reciter): String? = null
+    fun hostAyahBranch(reciter: Reciter): String? = when (reciter.id) {
+        "al_banna" -> "ayah-banna"
+        "tablaway" -> "ayah-tablawy"
+        "qatami" -> "ayah-qatami"
+        "dossary" -> "ayah-dossary"
+        else -> null
+    }
 
     /**
      * **شبكات jsDelivr المستقلة لفروع المستودع** — v1.86 بلاغ المالك:
@@ -281,14 +288,14 @@ fun pagesAyahUrl(reciter: Reciter, sura: Int, ayah: Int): String? = null
             "$HOST_AYAH_RAW_BASE_URL/$it/${reciter.folder}/${QuranAudioMath.ayahFileName(sura, ayah)}"
         }
 
-    /** عدد المصريين في القائمة — سبعة بالمجودين ثم **خمسة** بعد حذف البنا والطبلاوي (v1.104 بأمر المالك) */
-    const val EGYPTIAN_COUNT = 5
+    /** عدد المصريين: سبعة بمن فيهم نسختا التلاوة المجودة */
+    const val EGYPTIAN_COUNT = 7
 
-    /** عدد غير المصريين — خمسةٌ ثم **ثلاثة** بعد حذف القطامي والدوسري (v1.104 بأمر المالك) */
-    const val OTHER_COUNT = 3
+    /** عدد القراء من غير المصريين */
+    const val OTHER_COUNT = 5
 
-    /** المجموع الكلي — اثنا عشر بالمجودين ثم **ثمانية** بعد حذف الأربعة (v1.104) */
-    const val COUNT = 8
+    /** إجمالي القراء الحاليين */
+    const val COUNT = 12
 }
 
 /**
