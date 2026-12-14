@@ -250,7 +250,7 @@ object QuranAudioLibrary {
     fun totalDownloadedCount(context: Context, reciterId: String): Int {
         val dir = reciterDir(context, reciterId)
         if (!dir.isDirectory) return 0
-        return dir.listFiles()?.count { it.isFile && it.extension == "mp3" } ?: 0
+        return dir.listFiles()?.count { it.isFile && it.extension == "mp3" && isAudioFile(it) } ?: 0
     }
 
     /** مجموع بايتات صوت الشيخ على القرص */
@@ -503,7 +503,7 @@ object QuranAudioLibrary {
     private fun missingAyahs(context: Context, reciterId: String, sura: Int, count: Int): List<Int> =
         (1..count).filter { ayah ->
             val f = ayahFile(context, reciterId, sura, ayah)
-            !(f.isFile && f.length() > 0L)
+            !isAudioFile(f)
         }
 
     /**
@@ -599,7 +599,7 @@ object QuranAudioLibrary {
                     if (!entry.isDirectory && QuranAudioMath.validZipEntry(name, sura)) {
                         val ayah = QuranAudioMath.zipEntryAyah(name)
                         val target = ayahFile(context, reciter.id, sura, ayah)
-                        if (target.isFile && target.length() > 0L) {
+                        if (isAudioFile(target)) {
                             extracted++
                         } else {
                             target.parentFile?.mkdirs()
@@ -653,7 +653,7 @@ object QuranAudioLibrary {
     ): Boolean {
         // مكتملة على القرص؟ لا تعيد تنزيلها — درس alpha58: المحاولات
         // الأربع كانت تعيد تنزيل الآية المكتملة لأن النجاح كان يُحسب فشلاً
-        if (target.isFile && target.length() > 0L) return true
+        if (isAudioFile(target)) return true
         // الترقيم الكلي من ذاكرة MushafDb الدائمة — حسابٌ نقيٌّ رخيص
         val global = MushafDb.globalAyah(context, sura, ayah)
         // (٠) صفحات التطبيق — النطاق المضمون الوصول على شبكة المالك
@@ -690,7 +690,7 @@ object QuranAudioLibrary {
         }
         // (٦) ضغط المرآة — الطريق الأخير الثقيل
         if (allowZip && downloadSurahZip(context, reciter, sura)) {
-            return target.isFile && target.length() > 0L
+            return isAudioFile(target)
         }
         return false
     }
@@ -705,7 +705,7 @@ object QuranAudioLibrary {
         withContext(Dispatchers.IO) {
             val reciter = QuranReciters.byId(reciterId)
             val target = ayahFile(context, reciterId, sura, ayah)
-            if (target.isFile && target.length() > 0L) return@withContext true
+            if (isAudioFile(target)) return@withContext true
             // **v2.1.10 — السورة كاملةً مرةً واحدة** (توجيه المالك: «انا
             // عايز الاصوات تحمل السوره كامله مره واحده و ليس على ايات
             // و بعد كده يشتغل الاصوات على ايات»): أول آيةٍ غائبةٍ من
@@ -713,7 +713,7 @@ object QuranAudioLibrary {
             // بقيةَ سورةٍ من القرص دون أي شبكة، وتفشلُ الضغطةُ يسقط
             // للطريق الآيّة-بآيّة كخطةٍ بديلةٍ لم يُحذف.
             val byZip = runCatching { downloadSurahZip(context, reciter, sura) }.getOrDefault(false)
-            if (byZip && target.isFile && target.length() > 0L) return@withContext true
+            if (byZip && isAudioFile(target)) return@withContext true
             fetchAyahFile(context, reciter, sura, ayah, target)
         }
 
