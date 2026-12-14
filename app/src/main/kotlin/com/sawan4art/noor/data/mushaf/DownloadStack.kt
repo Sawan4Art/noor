@@ -44,7 +44,7 @@ object DownloadStack {
         val request = DownloadManager.Request(Uri.parse(url))
             .setTitle("Noor")
             // مخفيٌّ كلياً — لا إشعاراً ولا سطراً في واجهة التنزيلات
-            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_HIDDEN)
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setVisibleInDownloadsUi(false)
             .setAllowedOverMetered(true)
             .setAllowedOverRoaming(true)
@@ -62,6 +62,7 @@ object DownloadStack {
         val query = DownloadManager.Query().setFilterById(id)
         val deadline = System.currentTimeMillis() + waitTimeoutMs.coerceAtLeast(1_000L)
         var ok = false
+        var terminal = false
         var lastStatus = -1
         while (System.currentTimeMillis() < deadline) {
             Thread.sleep(POLL_MS)
@@ -72,6 +73,7 @@ object DownloadStack {
                         when (cursor.getInt(statusCol)) {
                             DownloadManager.STATUS_SUCCESSFUL -> {
                                 ok = copyFromManager(context, dm, id, target)
+                                terminal = true
                                 return@use
                             }
                             DownloadManager.STATUS_FAILED -> {
@@ -81,13 +83,14 @@ object DownloadStack {
                                     DownloadManager.COLUMN_REASON,
                                 )
                                 lastStatus = if (reasonCol >= 0) cursor.getInt(reasonCol) else -1
+                                terminal = true
                                 return@use
                             }
                         }
                     }
                 }
             }
-            if (ok) break
+            if (ok || terminal) break
         }
         runCatching { dm.remove(id) }
         if (!ok) {
@@ -162,7 +165,7 @@ object DownloadStack {
         // المخ الثاني: مدير النظام
         val managerOk = runCatching {
             val tmp = File.createTempFile("probe", ".probe", context.cacheDir)
-            val done = fetchViaManager(context, url, tmp)
+            val done = fetchViaManager(context, url, tmp, waitTimeoutMs = 20_000L)
             tmp.delete()
             done
         }.getOrDefault(false)
