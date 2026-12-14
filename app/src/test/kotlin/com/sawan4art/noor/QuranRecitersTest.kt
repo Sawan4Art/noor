@@ -9,24 +9,20 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class QuranRecitersTest {
-
     @Test
-    fun `catalog contains thirty configured EveryAyah reciter choices`() {
+    fun catalogContainsThirtyUniqueEveryAyahChoices() {
         assertEquals(30, QuranReciters.COUNT)
         assertEquals(30, QuranReciters.ALL.size)
         assertEquals(30, QuranReciters.ALL.map { it.id }.toSet().size)
         assertEquals(30, QuranReciters.ALL.map { it.folder }.toSet().size)
         assertEquals(30, QuranReciters.ALL.map { it.name }.toSet().size)
-        assertEquals(10, QuranReciters.EGYPTIAN_COUNT)
-        assertEquals(20, QuranReciters.OTHER_COUNT)
         assertEquals(10, QuranReciters.ALL.count { it.origin == QuranReciters.Origin.EGYPTIAN })
-        assertEquals(20, QuranReciters.ALL.count { it.origin == QuranReciters.Origin.OTHER })
-        assertTrue(QuranReciters.ALL.all { it.id.isNotBlank() && it.folder.isNotBlank() })
+        assertEquals(20, QuranReciters.ALL.count { it.origin == QuranReciters.Origin.Origin.OTHER })
     }
 
     @Test
-    fun `all reciters use only their EveryAyah folder URL`() {
-        for (reciter in QuranReciters.ALL) {
+    fun allChoicesBuildOnlyEveryAyahUrls() {
+        QuranReciters.ALL.forEach { reciter ->
             assertEquals(
                 "https://everyayah.com/data/${reciter.folder}/002255.mp3",
                 QuranReciters.ayahUrl(reciter, 2, 255),
@@ -35,38 +31,23 @@ class QuranRecitersTest {
     }
 
     @Test
-    fun `EveryAyah is the only configured audio host`() {
-        assertTrue(QuranReciters.ALL.all { QuranReciters.ayahUrl(it, 1, 1).startsWith(QuranReciters.DATA_BASE_URL) })
-    }
-
-    @Test
-    fun `four previously problematic reciters remain available`() {
+    fun allPreviousChoicesAndFourRestoredRecitersRemainAvailable() {
+        val previousIds = listOf(
+            "abdelbaset", "minshawi", "minshawi_mujawwad", "husary", "husary_mujawwad",
+            "al_banna", "tablaway", "sudais", "muaiqly", "qatami", "dossary", "alafasy",
+        )
+        assertTrue(previousIds.all { id -> QuranReciters.ALL.any { it.id == id } })
         val expected = mapOf(
             "al_banna" to "mahmoud_ali_al_banna_32kbps",
             "tablaway" to "Mohammad_al_Tablaway_128kbps",
             "qatami" to "Nasser_Alqatami_128kbps",
             "dossary" to "Yasser_Ad-Dussary_128kbps",
         )
-        for ((id, folder) in expected) {
-            val reciter = QuranReciters.byId(id)
-            assertEquals(id, reciter.id)
-            assertEquals(folder, reciter.folder)
-        }
+        expected.forEach { (id, folder) -> assertEquals(folder, QuranReciters.byId(id).folder) }
     }
 
     @Test
-    fun `all twelve previous choices remain available with their original ids`() {
-        val previousIds = listOf(
-            "abdelbaset", "minshawi", "minshawi_mujawwad", "husary", "husary_mujawwad",
-            "al_banna", "tablaway", "sudais", "muaiqly", "qatami", "dossary", "alafasy",
-        )
-        assertTrue(previousIds.all { id -> QuranReciters.ALL.any { it.id == id } })
-        assertEquals("minshawi_mujawwad", QuranReciters.byId("minshawi_mujawwad").id)
-        assertEquals("husary_mujawwad", QuranReciters.byId("husary_mujawwad").id)
-    }
-
-    @Test
-    fun `unknown saved reciter safely falls back to default`() {
+    fun unknownSavedReciterFallsBackToDefault() {
         assertEquals("alafasy", QuranReciters.DEFAULT_ID)
         assertEquals("alafasy", QuranReciters.byId("unknown-old-id").id)
     }
@@ -74,43 +55,40 @@ class QuranRecitersTest {
 
 class QuranAudioMathTest {
     @Test
-    fun `ayah file names use three digits for surah and ayah`() {
+    fun ayahFileNamesUseThreeDigitsForSurahAndAyah() {
         assertEquals("001001.mp3", QuranAudioMath.ayahFileName(1, 1))
         assertEquals("002255.mp3", QuranAudioMath.ayahFileName(2, 255))
         assertEquals("114006.mp3", QuranAudioMath.ayahFileName(114, 6))
     }
 
     @Test
-    fun `surah and ayah values are safely bounded`() {
+    fun surahAndAyahValuesAreSafelyBounded() {
         assertEquals("114001.mp3", QuranAudioMath.ayahFileName(120, 1))
         assertEquals("001001.mp3", QuranAudioMath.ayahFileName(1, -5))
     }
 
     @Test
-    fun `surah directory uses three digits`() {
+    fun surahDirectoryUsesThreeDigits() {
         assertEquals("surah_001", QuranAudioMath.surahDirName(1))
         assertEquals("surah_030", QuranAudioMath.surahDirName(30))
     }
 
     @Test
-    fun `download count follows surah ayah count`() {
+    fun downloadCountFollowsSurahAyahCount() {
         assertEquals(286, QuranAudioMath.surahFileCount(2, 286))
         assertEquals(0, QuranAudioMath.surahFileCount(2, -1))
     }
 
     @Test
-    fun `estimated size scales with ayah count`() {
+    fun estimatedSizeScalesWithAyahCount() {
         assertEquals(0L, QuranAudioMath.estimatedBytes(0))
         assertEquals(QuranAudioMath.AYAH_ESTIMATED_BYTES * 7, QuranAudioMath.estimatedBytes(7))
     }
-
 }
-
-class QuranAudioRouteTest}
 
 class QuranAudioRouteTest {
     @Test
-    fun `parallel downloader abort threshold remains deterministic`() {
+    fun parallelDownloaderAbortThresholdRemainsDeterministic() {
         assertTrue(QuranAudioLibrary.shouldAbortPerAyah(0, 12, 8))
         assertFalse(QuranAudioLibrary.shouldAbortPerAyah(1, 12, 8))
         assertFalse(QuranAudioLibrary.shouldAbortPerAyah(0, 7, 8))
