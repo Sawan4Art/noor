@@ -48,11 +48,7 @@ object QuranAudioLibrary {
         val active: Boolean = true,
         /** رسالة خطأ أخيرة — فارغة تعني سلامة */
         val error: String = "",
-        /**
-         * طورٌ جارٍ يُعرض بجوار العدّاد (alpha62) — مثل «جارٍ تكملة
-         * السورة من مرآة التطبيق — ٤٥٪» كي لا يبدو الشريط ساكناً
-         * أثناء نزول الأصل الكبير.
-         */
+        /** وصف اختياري لحالة التنزيل بجوار العدّاد. */
         val phase: String = "",
     ) {
         val fraction: Float get() = if (total <= 0) 0f else (done.toFloat() / total).coerceIn(0f, 1f)
