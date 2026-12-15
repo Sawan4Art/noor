@@ -372,6 +372,14 @@ a:focus-visible, button:focus-visible { outline:3px solid #B58A36; outline-offse
 @media(max-width:720px){.feature-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.nav-links{display:none;}}
 @media(max-width:480px){.feature-detail-grid{grid-template-columns:1fr;}.feat-grid{grid-template-columns:repeat(2,minmax(0,1fr)) !important;}}
 
+
+/* هوية هندسية موحّدة لأيقونات المميزات */
+.feature-detail { position:relative; overflow:hidden; border:1px solid #E4E9DE; background:linear-gradient(145deg,#fffef8 0%,#f4f7ed 100%); border-radius:22px; padding:22px 20px; box-shadow:0 8px 24px rgba(38,75,58,.055); }
+.feature-detail:after { content:""; position:absolute; inset:auto -18px -22px auto; width:88px; height:88px; opacity:.16; border:1px solid #3D8B76; transform:rotate(45deg); border-radius:18px; box-shadow:0 0 0 8px rgba(61,139,118,.08),0 0 0 16px rgba(196,174,105,.08); pointer-events:none; }
+.fd-icon { width:52px;height:52px;border-radius:16px 7px 16px 7px;display:grid;place-items:center;background:linear-gradient(145deg,#D8F0E7,#F2E9C9);color:#246B5A;margin-bottom:13px;border:1px solid rgba(42,112,91,.18); }
+.fd-icon svg { width:29px;height:29px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round; }
+.feature-detail h3 {font-size:18px}
+
 </style>
 <style>
 /* أسئلة شائعة — منشورة بالبحث باسم التطبيق */
@@ -527,18 +535,18 @@ a:focus-visible, button:focus-visible { outline:3px solid #B58A36; outline-offse
       <p>مميزات عملية بتصميم بسيط يساعدك تحافظ على وردك وعبادتك كل يوم.</p>
     </div>
     <div class="feature-detail-grid">
-      <article class="feature-detail"><div class="fd-icon">🕌</div><h3>مواقيت الصلاة</h3><p>اعرف مواعيد الصلوات اليومية وتابع الصلاة القادمة بسهولة.</p></article>
-      <article class="feature-detail"><div class="fd-icon">🔔</div><h3>الأذان والإقامة</h3><p>تنبيهات الأذان ومواعيد الإقامة لتكون دائمًا على استعداد للصلاة.</p></article>
-      <article class="feature-detail"><div class="fd-icon">📅</div><h3>التقويم الهجري والميلادي</h3><p>تابع التاريخين الهجري والميلادي وتعرّف على الأيام والمناسبات.</p></article>
-      <article class="feature-detail"><div class="fd-icon">📖</div><h3>المصحف قراءةً واستماعًا</h3><p>اقرأ القرآن الكريم واستمع إلى التلاوات من داخل التطبيق.</p></article>
-      <article class="feature-detail"><div class="fd-icon">🎙️</div><h3>أكثر من ٢٥ قارئًا</h3><p>مجموعة متنوعة من القراء للاستماع إلى التلاوات القرآنية.</p></article>
-      <article class="feature-detail"><div class="fd-icon">📺</div><h3>عرض القرآن على التلفاز</h3><p>اعرض الآيات على شاشة التلفاز لتجربة قراءة واستماع مناسبة للمكان كله.</p></article>
-      <article class="feature-detail"><div class="fd-icon">📚</div><h3>خمسة كتب للأحاديث</h3><p>مكتبة تضم خمسة كتب من السنة النبوية للقراءة والبحث.</p></article>
-      <article class="feature-detail"><div class="fd-icon">🤲</div><h3>الأذكار</h3><p>أذكار الصباح والمساء والنوم وغيرها من الأذكار اليومية.</p></article>
-      <article class="feature-detail"><div class="fd-icon">📿</div><h3>المسبحة الإلكترونية</h3><p>سبّح وتابع عدد التسبيحات بسهولة من خلال المسبحة داخل التطبيق.</p></article>
-      <article class="feature-detail"><div class="fd-icon">🎤</div><h3>خطبة الجمعة</h3><p>تابع ميزة خطبة الجمعة ومحتواها من داخل التطبيق.</p></article>
-      <article class="feature-detail"><div class="fd-icon">📱</div><h3>الويدجت</h3><p>تابع المعلومات المهمة من شاشة الهاتف الرئيسية باستخدام الويدجت.</p></article>
-      <article class="feature-detail"><div class="fd-icon">🎨</div><h3>تغيير ألوان التطبيق</h3><p>اختار الألوان اللي تناسب ذوقك وغيّر مظهر التطبيق بسهولة.</p></article>
+      <article class="feature-detail"><div class="fd-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 39h32M12 39V24h24v15M18 24v-5a6 6 0 0 1 12 0v5M24 6v5M21 11h6M7 24l17-11 17 11" /><path d="M21 39V29h6v10" /></svg></div><h3>مواقيت الصلاة</h3><p>اعرف مواعيد الصلوات اليومية وتابع الصلاة القادمة بسهولة.</p></article>
+      <article class="feature-detail"><div class="fd-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 32h24l-3-5V19a9 9 0 0 0-18 0v8zM20 37a4 4 0 0 0 8 0" /><path d="M24 5v3M7 17l4 1M41 17l-4 1" /></svg></div><h3>الأذان والإقامة</h3><p>تنبيهات الأذان ومواعيد الإقامة لتكون دائمًا على استعداد للصلاة.</p></article>
+      <article class="feature-detail"><div class="fd-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="8" y="11" width="32" height="29" rx="4"/><path d="M16 7v8M32 7v8M8 19h32M16 26h4M27 26h4M16 33h4M27 33h4"/></svg></div><h3>التقويم الهجري والميلادي</h3><p>تابع التاريخين الهجري والميلادي وتعرّف على الأيام والمناسبات.</p></article>
+      <article class="feature-detail"><div class="fd-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 14c-5-5-12-5-17-3v27c6-2 12-1 17 4 5-5 11-6 17-4V11c-5-2-12-2-17 3zM24 14v28" /><path d="M12 18c3-1 6 0 8 2M36 18c-3-1-6 0-8 2"/></svg></div><h3>المصحف قراءةً واستماعًا</h3><p>اقرأ القرآن الكريم واستمع إلى التلاوات من داخل التطبيق.</p></article>
+      <article class="feature-detail"><div class="fd-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="18" y="6" width="12" height="24" rx="6"/><path d="M12 23a12 12 0 0 0 24 0M24 35v7M17 42h14"/></svg></div><h3>أكثر من ٢٥ قارئًا</h3><p>مجموعة متنوعة من القراء للاستماع إلى التلاوات القرآنية.</p></article>
+      <article class="feature-detail"><div class="fd-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="5" y="10" width="38" height="27" rx="4"/><path d="M18 43h12M24 37v6M19 18l12 5-12 6z"/></svg></div><h3>عرض القرآن على التلفاز</h3><p>اعرض الآيات على شاشة التلفاز لتجربة قراءة واستماع مناسبة للمكان كله.</p></article>
+      <article class="feature-detail"><div class="fd-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 11h9v28H8zM20 8h9v31h-9zM32 13h8v26h-8z"/><path d="M8 17h9M20 15h9M32 20h8"/></svg></div><h3>خمسة كتب للأحاديث</h3><p>مكتبة تضم خمسة كتب من السنة النبوية للقراءة والبحث.</p></article>
+      <article class="feature-detail"><div class="fd-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 27l8-8 6 4 3-3 4 3 5-4 8 8-9 11H16z"/><path d="M17 18l7-9 7 9M24 9V4M14 13l-4-3M34 13l4-3"/></svg></div><h3>الأذكار</h3><p>أذكار الصباح والمساء والنوم وغيرها من الأذكار اليومية.</p></article>
+      <article class="feature-detail"><div class="fd-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 8c10 0 17 7 17 16s-7 16-17 16S7 33 7 24 14 8 24 8z" stroke-dasharray="2 4"/><path d="M24 4v5M21 4h6M24 40v4M21 44h6"/></svg></div><h3>المسبحة الإلكترونية</h3><p>سبّح وتابع عدد التسبيحات بسهولة من خلال المسبحة داخل التطبيق.</p></article>
+      <article class="feature-detail"><div class="fd-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 7v34M17 14h14M17 22h14M17 30h14"/><path d="M9 12l4 4M39 12l-4 4M9 36l4-4M39 36l-4-4"/></svg></div><h3>خطبة الجمعة</h3><p>تابع ميزة خطبة الجمعة ومحتواها من داخل التطبيق.</p></article>
+      <article class="feature-detail"><div class="fd-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="13" y="4" width="22" height="40" rx="4"/><path d="M20 9h8M22 38h4"/><path d="M19 18h10v10H19z"/></svg></div><h3>الويدجت</h3><p>تابع المعلومات المهمة من شاشة الهاتف الرئيسية باستخدام الويدجت.</p></article>
+      <article class="feature-detail"><div class="fd-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 6a18 18 0 1 0 0 36h3a4 4 0 0 0 2-7c-2-3 0-6 4-6h3a6 6 0 0 0 6-6C42 13 34 6 24 6z"/><circle cx="15" cy="22" r="2"/><circle cx="22" cy="14" r="2"/><circle cx="32" cy="16" r="2"/></svg></div><h3>تغيير ألوان التطبيق</h3><p>اختار الألوان اللي تناسب ذوقك وغيّر مظهر التطبيق بسهولة.</p></article>
     </div>
 </section>
 
