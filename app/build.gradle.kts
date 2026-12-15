@@ -3,8 +3,6 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
-    // قاعدة روابط التلاوة — تفعيل إعدادات Firebase من app/google-services.json
-    alias(libs.plugins.google.services)
 }
 
 android {
@@ -474,10 +472,6 @@ dependencies {
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.kotlinx.coroutines.android)
 
-    // قاعدة روابط التلاوة — Firestore يقرأ الروابط الجاهزة لكل آية (v2.1.20)
-    implementation(platform(libs.firebase.bom))
-    implementation(libs.firebase.firestore)
-    implementation(libs.coroutines.play.services)
 
 
     // مكتبة الأحاديث — Room على قاعدة SQLite جاهزة في الـ Assets مع فهرس FTS5

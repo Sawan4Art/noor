@@ -21,7 +21,30 @@ permissions:
   actions: write
 
 jobs:
+  verify-everyayah-links:
+    name: اختبار جميع روابط EveryAyah (187,080 رابط)
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: تحميل الكود
+        uses: actions/checkout@v4
+      - name: تجهيز Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: اختبار كل آية لكل قارئ
+        run: python3 scripts/validate_everyayah_links.py
+      - name: حفظ تقرير الاختبار الكامل
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: everyayah-validation-report
+          path: everyayah-validation-report.json
+          if-no-files-found: warn
+          retention-days: 30
+
   build:
+    needs: verify-everyayah-links
     name: اختبارات وبناء APK موقّع
     runs-on: ubuntu-latest
     timeout-minutes: 45

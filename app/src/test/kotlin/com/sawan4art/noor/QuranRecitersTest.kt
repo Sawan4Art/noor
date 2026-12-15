@@ -14,7 +14,7 @@ class QuranRecitersTest {
         assertEquals(30, QuranReciters.COUNT)
         assertEquals(30, QuranReciters.ALL.size)
         assertEquals(30, QuranReciters.ALL.map { it.id }.toSet().size)
-        assertEquals(30, QuranReciters.ALL.map { it.folder }.toSet().size)
+        assertEquals(30, QuranReciters.ALL.map { it.baseUrl }.toSet().size)
         assertEquals(30, QuranReciters.ALL.map { it.name }.toSet().size)
         assertEquals(10, QuranReciters.ALL.count { it.origin == QuranReciters.Origin.EGYPTIAN })
         assertEquals(20, QuranReciters.ALL.count { it.origin == QuranReciters.Origin.OTHER })
@@ -24,8 +24,8 @@ class QuranRecitersTest {
     fun allChoicesBuildOnlyEveryAyahUrls() {
         QuranReciters.ALL.forEach { reciter ->
             assertEquals(
-                "https://everyayah.com/data/${reciter.folder}/002255.mp3",
-                QuranReciters.ayahUrl(reciter, 2, 255),
+                "${reciter.baseUrl}/002255.mp3",
+                QuranReciters.directAudioFileUrl(reciter, 2, 255),
             )
         }
     }
@@ -38,14 +38,13 @@ class QuranRecitersTest {
         )
         assertTrue(previousIds.all { id -> QuranReciters.ALL.any { it.id == id } })
         val expected = mapOf(
-            "al_banna" to "mahmoud_ali_al_banna_32kbps",
-            "tablaway" to "Mohammad_al_Tablaway_128kbps",
-            "qatami" to "Nasser_Alqatami_128kbps",
-            "dossary" to "Yasser_Ad-Dussary_128kbps",
-            // الأخضر مُصحَّح (v2.1.20) — القديم Ibrahim_Akhdar_64kbps ميت 404
-            "ibrahim_akhdar" to "Ibrahim_Akhdar_32kbps",
+            "al_banna" to "https://everyayah.com/data/mahmoud_ali_al_banna_32kbps",
+            "tablaway" to "https://everyayah.com/data/Mohammad_al_Tablaway_128kbps",
+            "qatami" to "https://everyayah.com/data/Nasser_Alqatami_128kbps",
+            "dossary" to "https://everyayah.com/data/Yasser_Ad-Dussary_128kbps",
+            "ibrahim_akhdar" to "https://everyayah.com/data/Ibrahim_Akhdar_32kbps",
         )
-        expected.forEach { (id, folder) -> assertEquals(folder, QuranReciters.byId(id).folder) }
+        expected.forEach { (id, folder) -> assertEquals(folder, QuranReciters.byId(id).baseUrl) }
     }
 
     @Test
