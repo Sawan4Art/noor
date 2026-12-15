@@ -10,13 +10,16 @@ package com.sawan4art.noor.domain.mushaf
  * يُبنى أي رابطٍ في الكود ولا تُشتق من مجلداتٍ ولا قوالب.
  *
  * المعرفات الثلاثون ثابتةٌ للحفاظ على اختيارات المستخدم المحفوظة
- * ومجلدات صوته المنزَّلة، وكل معرفٍ قديمٍ لم يعد موجودًا (أُزيل نعينع
- * والسديس لعدم وجود ملفَّي قاعدةٍ لهما ضمن الثلاثين) يعود بأمانٍ إلى
- * القارئ الافتراضي العفاسي. والجدد (عبد الباسط المجود، إدريس أبكر)
- * بمعرفاتٍ جديدةٍ من مفتاحي ملفَّي قاعدتيهما.
+ * ومجلدات صوته المنزَّلة. «أحمد نعينع» وحده بلا ملفِّ قاعدةٍ ضمن
+ * الملفات فأُزيل ومعرفه القديم يسير بأمانٍ إلى الافتراضي العفاسي،
+ * ومكانه المصري أخذه عبد الباسط المجود بمعرفٍ جديدٍ من مفتاح ملفه.
+ * «السديس» رجع بمعرفه القديم sudais بعد إنشاء ملف قاعدته sudais.db
+ * بنفس البنية (توجيه المالك 2026-12-15)، و«شهريار برهيزكار» أُزيل
+ * هو وملفُّه بطلب المالك في المقابل.
  *
- * الترتيب: ١٠ اختيارات مصرية (نسختا المنشاوي والحصري المجودتان ونسخة
- * عبد الباسط المجود الجديدة بينها) ثم ٢٠ اختيارًا من بقية البلدان.
+ * **أسماء العرض مطابقةٌ حرفيًّا لحقل name_ar في جدول meta داخل كل
+ * ملف قاعدةٍ** — مطابقةُ أسماء التطبيق بأسماء الملفات (توجيه المالك
+ * 2026-12-15). والترتيب: ١٠ اختيارات مصرية ثم ٢٠ من بقية البلدان.
  */
 object QuranReciters {
 
@@ -40,39 +43,41 @@ object QuranReciters {
     // + عبد الباسط المجود (ملف قاعدةٍ جديدٍ ضمن الثلاثين المعتمدة)
 
     private val EGYPTIAN = listOf(
-        Reciter("abdelbaset", "عبد الباسط عبد الصمد", "abdulbasit_murattal", "مصر", Origin.EGYPTIAN),
+        Reciter("abdelbaset", "عبد الباسط - مرتل", "abdulbasit_murattal", "مصر", Origin.EGYPTIAN),
         Reciter("abdelbaset_mujawwad", "عبد الباسط - مجود", "abdulbasit_mujawwad", "مصر", Origin.EGYPTIAN),
-        Reciter("minshawi", "محمد صديق المنشاوي", "minshawy_murattal", "مصر", Origin.EGYPTIAN),
-        Reciter("minshawi_mujawwad", "المنشاوي المجود", "minshawy_mujawwad", "مصر", Origin.EGYPTIAN),
-        Reciter("husary", "محمود خليل الحصري", "husary_murattal", "مصر", Origin.EGYPTIAN),
-        Reciter("husary_mujawwad", "الحصري المجود", "husary_mujawwad", "مصر", Origin.EGYPTIAN),
+        Reciter("minshawi", "المنشاوي - مرتل", "minshawy_murattal", "مصر", Origin.EGYPTIAN),
+        Reciter("minshawi_mujawwad", "المنشاوي - مجود", "minshawy_mujawwad", "مصر", Origin.EGYPTIAN),
+        Reciter("husary", "الحصري - مرتل", "husary_murattal", "مصر", Origin.EGYPTIAN),
+        Reciter("husary_mujawwad", "الحصري - مجود", "husary_mujawwad", "مصر", Origin.EGYPTIAN),
         Reciter("al_banna", "محمود علي البنا", "mahmoud_albanna", "مصر", Origin.EGYPTIAN),
-        Reciter("tablaway", "محمد محمود الطبلاوي", "mohammad_al_tablaway", "مصر", Origin.EGYPTIAN),
+        Reciter("tablaway", "محمد الطبلاوي", "mohammad_al_tablaway", "مصر", Origin.EGYPTIAN),
         Reciter("jibreel", "محمد جبريل", "muhammad_jibreel", "مصر", Origin.EGYPTIAN),
         Reciter("hajjaj", "علي حجاج السويسي", "ali_hajjaj_alsuesy", "مصر", Origin.EGYPTIAN),
     )
 
     // ===== الاختيارات من غير المصريين العشرين =====
-    // السديس ونعينع أُزيلا: ملفَّ قاعدةٍ لم يَعُد لهما ضمن الثلاثين
+    // نعينع وحدها أُزيلت: ملفُّ قاعدةٍ لم يعد لها ضمن الملفات
 
     private val OTHER = listOf(
         Reciter("muaiqly", "ماهر المعيقلي", "maher_almuaiqly", "السعودية", Origin.OTHER),
         Reciter("qatami", "ناصر القطامي", "nasser_alqatami", "السعودية", Origin.OTHER),
         Reciter("dossary", "ياسر الدوسري", "yasser_aldosari", "السعودية", Origin.OTHER),
-        Reciter("alafasy", "مشاري راشد العفاسي", "mishary_alafasy", "الكويت", Origin.OTHER),
+        Reciter("alafasy", "مشاري العفاسي", "mishary_alafasy", "الكويت", Origin.OTHER),
         // الأخضر بملف قاعدة ibrahim_alakhdar (مجلد 32kbps هو الحيُّ الموثَّق)
         Reciter("ibrahim_akhdar", "إبراهيم الأخضر", "ibrahim_alakhdar", "السعودية", Origin.OTHER),
         Reciter("basfar", "عبد الله بصفر", "abdullah_basfar", "السعودية", Origin.OTHER),
         Reciter("shaatree", "أبو بكر الشاطري", "abu_bakr_alshatri", "السعودية", Origin.OTHER),
-        Reciter("ajamy", "أحمد بن علي العجمي", "ahmed_alajamy", "السعودية", Origin.OTHER),
+        Reciter("ajamy", "أحمد العجمي", "ahmed_alajamy", "السعودية", Origin.OTHER),
         Reciter("ghamdi", "سعد الغامدي", "saad_alghamdi", "السعودية", Origin.OTHER),
         Reciter("hani_rifai", "هاني الرفاعي", "hani_alrefai", "السعودية", Origin.OTHER),
         Reciter("hudhaify", "علي الحذيفي", "ali_alhudhaify", "السعودية", Origin.OTHER),
         Reciter("ayyoub", "محمد أيوب", "muhammad_ayyoub", "السعودية", Origin.OTHER),
         Reciter("shuraym", "سعود الشريم", "saud_alshuraim", "السعودية", Origin.OTHER),
+        // السديس بملف قاعدة sudais.db أُنشئ حديثًا (توجيه المالك
+        // 2026-12-15) — فولدره الحيُّ المُثبَت 192kbps ومعرفه القديم عاد
+        Reciter("sudais", "عبد الرحمن السديس", "sudais", "السعودية", Origin.OTHER),
         Reciter("idrees_abkar", "إدريس أبكر", "idrees_abkar", "السعودية", Origin.OTHER),
-        Reciter("parhizgar", "شهريار برهيزكار", "shahriyar_parhizgar", "إيران", Origin.OTHER),
-        Reciter("bukhatir", "صلاح عبد الرحمن بو خاطر", "salah_bukhatir", "الإمارات", Origin.OTHER),
+        Reciter("bukhatir", "صلاح بو خاطر", "salah_bukhatir", "الإمارات", Origin.OTHER),
         Reciter("muhsin_alqasim", "محسن القاسم", "muhsin_alqasim", "السعودية", Origin.OTHER),
         // الجهني بملف قاعدة abdullah_aljuhani — فولدره المكتوب 3awwaal كان
         // ميتًا 404 فرُقِّع إلى الحيِّ الموثَّق 3awwaad داخل الملف نفسه

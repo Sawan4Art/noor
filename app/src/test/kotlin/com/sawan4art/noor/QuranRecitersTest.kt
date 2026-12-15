@@ -40,6 +40,7 @@ class QuranRecitersTest {
             "juhany" to "abdullah_aljuhani",
             "hajjaj" to "ali_hajjaj_alsuesy",
             "ajamy" to "ahmed_alajamy",
+            "sudais" to "sudais",
             "idrees_abkar" to "idrees_abkar",
         )
         expected.forEach { (id, dbKey) -> assertEquals(dbKey, QuranReciters.byId(id).dbKey) }
@@ -57,22 +58,24 @@ class QuranRecitersTest {
             "al_banna", "tablaway", "muaiqly", "qatami", "dossary", "alafasy",
             "jibreel", "hajjaj", "basfar", "shaatree", "ajamy", "ghamdi",
             "hani_rifai", "hudhaify", "ibrahim_akhdar", "ayyoub", "shuraym",
-            "parhizgar", "bukhatir", "muhsin_alqasim", "juhany", "ali_jaber",
-            "fares_abbad",
+            "bukhatir", "muhsin_alqasim", "juhany", "ali_jaber",
+            "fares_abbad", "sudais",
         )
         assertTrue(kept.all { id -> QuranReciters.ALL.any { it.id == id } })
         // الجدد بمعرفاتهم الجديدة
         assertTrue(QuranReciters.ALL.any { it.id == "abdelbaset_mujawwad" })
         assertTrue(QuranReciters.ALL.any { it.id == "idrees_abkar" })
-        // أُزيلا لعدم وجود ملفَّي قاعدةٍ لهما ضمن الثلاثين المعتمدة
-        assertFalse(QuranReciters.ALL.any { it.id == "sudais" })
+        // السديس عاد بمعرفه القديم بعد إنشاء ملف قاعدته sudais.db
+        assertTrue(QuranReciters.ALL.any { it.id == "sudais" })
         assertFalse(QuranReciters.ALL.any { it.id == "neana" })
+        assertFalse(QuranReciters.ALL.any { it.dbKey == "shahriyar_parhizgar" })
     }
 
     @Test
     fun unknownSavedReciterFallsBackToDefault() {
         assertEquals("alafasy", QuranReciters.DEFAULT_ID)
-        assertEquals("alafasy", QuranReciters.byId("sudais").id)
+        assertEquals("sudais", QuranReciters.byId("sudais").id)
+        assertEquals("alafasy", QuranReciters.byId("neana").id)
         assertEquals("alafasy", QuranReciters.byId("unknown-old-id").id)
     }
 }
