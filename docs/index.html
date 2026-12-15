@@ -36,7 +36,7 @@
   "url": "https://sawan4art.github.io/noor/",
   "downloadUrl": "https://github.com/Sawan4Art/noor/releases/latest",
   "inLanguage": "ar",
-  "description": "مواقيت صلاة دقيقة، مؤذن، مصحف، أذكار، مسبحة، قبلة — تطبيق إسلامي أصلي مجاني بدون إعلانات من تطوير صوان."
+  "description": "مواقيت صلاة دقيقة، مؤذن، مصحف، أذكار، مسبحة، قبلة — تطبيق إسلامي مجاني يضم مواقيت الصلاة والأذان والإقامة والتقويم والمصحف والأذكار والأحاديث والمسبحة وأكثر من ٢٥ قارئًا وعرض القرآن على التلفاز."
 }
 </script>
 <style>
@@ -307,6 +307,71 @@ header { position:sticky; top:0; z-index:50; background:rgba(12,21,18,.86);
 .end-bar { background:#080F0C; border-top:1px solid rgba(226,198,127,.12); padding:22px 16px 26px;
   text-align:center; font-family:'Noto Naskh Arabic',serif; font-size:14.5px; color:rgba(185,206,196,.8); }
 .end-bar b { color:var(--gold-l); font-weight:700; }
+
+/* ===== إعادة تصميم فاتحة لموقع نور المسلم ===== */
+:root {
+  --night:#F7F8F4; --night2:#FFFFFF; --night3:#EEF3ED; --night-line:#DDE6DC;
+  --cream:#FFFFFF; --cream2:#F7FAF6; --ink:#20352D; --ink2:#5D6D63;
+  --emerald:#286B57; --emerald-l:#4C9277; --emerald-c:#DCEFE5;
+  --gold:#B58A36; --gold-l:#D7B96F; --gold-bg:#F8F0DC;
+  --mist:#64766B; --mist2:#7D8B82;
+  --hero1:#E8F2E9; --hero2:#F8F8F2;
+}
+body { background:#F7F8F4 !important; color:#20352D !important; }
+header { background:rgba(255,255,255,.92) !important; border-bottom:1px solid #DDE6DC !important; box-shadow:0 4px 22px rgba(33,64,48,.05); }
+.brand { color:#20352D; }
+.brand b { color:#286B57 !important; }
+.ver-chip { color:#286B57 !important; background:#E8F3EC !important; border-color:#CFE2D4 !important; }
+.btn { background:linear-gradient(135deg,#367D62,#245B49) !important; color:#fff !important; box-shadow:0 8px 22px rgba(40,107,87,.18); }
+.btn:hover { box-shadow:0 12px 28px rgba(40,107,87,.24) !important; }
+.hero { padding-top:70px !important; }
+.hero .verse { color:#286B57 !important; background:#EAF4EC !important; border-color:#CFE2D4 !important; }
+.hero h1 { color:#20352D !important; }
+.hero h1 b { color:#B58A36 !important; }
+.hero p.lead { color:#5D6D63 !important; }
+.hero .meta { color:#718177 !important; }
+#feat { background:#F7F8F4 !important; }
+.feat-grid { grid-template-columns:repeat(3,minmax(0,1fr)) !important; gap:14px !important; }
+.feat { background:#fff !important; border-color:#E1E9E0 !important; box-shadow:0 8px 24px rgba(35,67,49,.045); }
+.feat span:last-child { color:#294238 !important; }
+.feat .ico { background:#EDF5EF !important; border-color:#DCEADF !important; }
+.feat .ico svg { color:#367D62 !important; }
+#screens { background:linear-gradient(180deg,#EEF4EE,#F8F9F5) !important; border-color:#DDE6DC !important; }
+.sec-head h2 { color:#20352D !important; }
+.sec-head p { color:#708076 !important; }
+.rail { scrollbar-color:#B8CDBD transparent; }
+.phone { border-color:#DCE4DA !important; box-shadow:0 22px 48px rgba(38,67,49,.18),0 0 0 1px rgba(181,138,54,.14) !important; }
+.arrows button { background:#fff !important; border-color:#C9DCCB !important; color:#286B57 !important; }
+.arrows button:hover { background:#286B57 !important; color:#fff !important; }
+.dots i { background:#D5E1D6 !important; }
+.dots i.on { background:#B58A36 !important; }
+#faq { background:#F7F8F4 !important; }
+#faq .sec-head h2, #dl h2 { color:#20352D !important; }
+#faq .sec-head p { color:#718177 !important; }
+.faq-item { background:#fff !important; border-color:#E0E8DF !important; box-shadow:0 6px 20px rgba(35,67,49,.04); }
+.faq-item h3 { color:#294238 !important; }
+.faq-item p { color:#637369 !important; }
+.dl-card { background:linear-gradient(145deg,#FFFFFF,#EEF5EE) !important; border:1px solid #DDE8DC !important; box-shadow:0 16px 40px rgba(35,67,49,.08); }
+.dl-card .sub, .dl-meta, .dl-links { color:#637369 !important; }
+.dl-meta b { color:#286B57 !important; }
+.alpha-note { color:#77643B !important; background:#F8F1DF !important; border-color:#E9DDBD !important; }
+.end-bar { background:#E9F2E9 !important; color:#385447 !important; border-color:#D8E6D8 !important; }
+.end-bar b { color:#A47A2D !important; }
+footer { color:#65766B !important; border-color:#DDE6DC !important; }
+a:focus-visible, button:focus-visible { outline:3px solid #B58A36; outline-offset:3px; }
+.feature-detail { background:#fff; border:1px solid #E0E9E0; border-radius:20px; padding:22px; box-shadow:0 8px 24px rgba(35,67,49,.045); }
+.feature-detail .fd-icon { width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:#EDF5EF;color:#286B57;font-size:22px;margin-bottom:10px; }
+.feature-detail h3 { color:#294238;font-size:17px;font-weight:900;margin-bottom:5px; }
+.feature-detail p { color:#65766B;font-size:13.5px;line-height:1.9; }
+.feature-detail-grid { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:24px; }
+.feature-detail-head { text-align:center;margin:0 auto 8px;max-width:680px; }
+.feature-detail-head h2 { color:#20352D;font-size:clamp(23px,4vw,31px);font-weight:900; }
+.feature-detail-head p { color:#718177;font-size:14px;margin-top:7px; }
+.nav-links { display:flex;align-items:center;gap:18px;margin-inline-start:auto;font-size:13px;font-weight:800;color:#607267; }
+.nav-links a:hover { color:#286B57; }
+@media(max-width:720px){.feature-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr));}.nav-links{display:none;}}
+@media(max-width:480px){.feature-detail-grid{grid-template-columns:1fr;}.feat-grid{grid-template-columns:repeat(2,minmax(0,1fr)) !important;}}
+
 </style>
 <style>
 /* أسئلة شائعة — منشورة بالبحث باسم التطبيق */
@@ -394,7 +459,7 @@ header { position:sticky; top:0; z-index:50; background:rgba(12,21,18,.86);
      "name": "ما مميزات تطبيق نور المسلم؟",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "مواقيت الصلاة الدقيقة مع إشعارات الأذان، القرآن الكريم، الأذكار، المسبحة، بوصلة القبلة، مكتبة أحاديث بالبحث الأوفلاين، التقويم الهجري والميلادي بالعطل والأعياد، والتنبيه بالسنن الرواتب."
+      "text": "مواقيت الصلاة، والأذان والإقامة، والتقويم الهجري والميلادي، والمصحف قراءةً واستماعًا، والأذكار، والمسبحة، وخمسة كتب للأحاديث، وأكثر من ٢٥ قارئًا، وعرض القرآن على التلفاز."
      }
     },
     {
@@ -425,6 +490,7 @@ header { position:sticky; top:0; z-index:50; background:rgba(12,21,18,.86);
 <header>
   <div class="wrap nav">
     <a class="brand" href="#"><img src="icon.png" alt="أيقونة نور المسلم"><span>نور <b>المسلم</b></span></a>
+    <div class="nav-links"><a href="#feat">المميزات</a><a href="#screens">صور التطبيق</a><a href="#faq">الأسئلة الشائعة</a></div>
     <div class="nav-side">
       <span class="ver-chip js-ver">v2.1.9</span>
       <a class="btn btn-sm js-dl" href="https://github.com/Sawan4Art/noor/releases/download/v2.1.9/noor-almuslim-v2.1.9.apk"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.1 3.6h1.8V12h-1.8zM6.9 11.2h10.2L12 16.9zM4.2 15.4h1.7v2.9h12.2v-2.9h1.7V20H4.2z"/></svg>تحميل APK</a>
@@ -436,7 +502,7 @@ header { position:sticky; top:0; z-index:50; background:rgba(12,21,18,.86);
 <section class="hero wrap">
   <span class="verse naskh">﴿فَاذْكُرُونِي أَذْكُرْكُمْ﴾ — البقرة ١٥٢</span>
   <h1>نور <b>المسلم</b></h1>
-  <p class="lead">مؤذن بمواقيت دقيقة، وأذكار من السنة الصحيحة، ومكتبة أحاديث بالبحث الأوفلاين، ومسبحة، وبوصلة قبلة — تطبيق أصلي بلغة كوتلن من تطوير صوان، نهارٌ وليل بلمسة واحدة.</p>
+  <p class="lead">كل ما تحتاجه في يومك من عبادات في تطبيق واحد: مواقيت الصلاة والأذان والإقامة، التقويم الهجري والميلادي، المصحف قراءةً واستماعًا، الأذكار والمسبحة، وخمسة كتب للأحاديث، مع أكثر من ٢٥ قارئًا وإمكانية عرض القرآن على التلفاز.</p>
   <div class="cta">
     <a class="btn btn-big js-dl" href="https://github.com/Sawan4Art/noor/releases/download/v2.1.9/noor-almuslim-v2.1.9.apk"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.1 3.6h1.8V12h-1.8zM6.9 11.2h10.2L12 16.9zM4.2 15.4h1.7v2.9h12.2v-2.9h1.7V20H4.2z"/></svg>حمّل أحدث إصدار — APK</a>
   </div>
@@ -455,6 +521,22 @@ header { position:sticky; top:0; z-index:50; background:rgba(12,21,18,.86);
       <div class="feat"><span class="ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.4 13c.04-.33.06-.66.06-1s-.02-.67-.06-1l2.1-1.65a.5.5 0 0 0 .12-.64l-2-3.46a.5.5 0 0 0-.6-.22l-2.49 1a7.3 7.3 0 0 0-1.73-1l-.38-2.65A.5.5 0 0 0 13.93 2h-4a.5.5 0 0 0-.5.42L9.06 5.07c-.63.26-1.2.6-1.73 1l-2.49-1a.5.5 0 0 0-.6.22l-2 3.46a.5.5 0 0 0 .12.64L4.46 11c-.04.33-.06.66-.06 1s.02.67.06 1l-2.1 1.65a.5.5 0 0 0-.12.64l2 3.46c.13.22.39.31.6.22l2.49-1c.53.4 1.1.74 1.73 1l.37 2.65a.5.5 0 0 0 .5.42h4a.5.5 0 0 0 .5-.42l.38-2.65a7.3 7.3 0 0 0 1.73-1l2.49 1c.21.09.47 0 .6-.22l2-3.46a.5.5 0 0 0-.12-.64L19.4 13zM11.93 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg></span><span>الإعدادات</span></div>
     </div>
   </div>
+
+    <div class="feature-detail-head" style="margin-top:34px">
+      <h2>كل عباداتك اليومية في مكان واحد</h2>
+      <p>مميزات عملية بتصميم بسيط يساعدك تحافظ على وردك وعبادتك كل يوم.</p>
+    </div>
+    <div class="feature-detail-grid">
+      <article class="feature-detail"><div class="fd-icon">🕌</div><h3>مواقيت الصلاة</h3><p>اعرف مواعيد الصلوات اليومية وتابع الصلاة القادمة بسهولة.</p></article>
+      <article class="feature-detail"><div class="fd-icon">🔔</div><h3>الأذان والإقامة</h3><p>تنبيهات الأذان ومواعيد الإقامة لتكون دائمًا على استعداد للصلاة.</p></article>
+      <article class="feature-detail"><div class="fd-icon">📅</div><h3>التقويم الهجري والميلادي</h3><p>تابع التاريخين الهجري والميلادي وتعرّف على الأيام والمناسبات.</p></article>
+      <article class="feature-detail"><div class="fd-icon">📖</div><h3>المصحف قراءةً واستماعًا</h3><p>اقرأ القرآن الكريم واستمع إلى التلاوات من داخل التطبيق.</p></article>
+      <article class="feature-detail"><div class="fd-icon">🎙️</div><h3>أكثر من ٢٥ قارئًا</h3><p>مجموعة متنوعة من القراء للاستماع إلى التلاوات القرآنية.</p></article>
+      <article class="feature-detail"><div class="fd-icon">📺</div><h3>عرض القرآن على التلفاز</h3><p>اعرض الآيات على شاشة التلفاز لتجربة قراءة واستماع مناسبة للمكان كله.</p></article>
+      <article class="feature-detail"><div class="fd-icon">📚</div><h3>خمسة كتب للأحاديث</h3><p>مكتبة تضم خمسة كتب من السنة النبوية للقراءة والبحث.</p></article>
+      <article class="feature-detail"><div class="fd-icon">🤲</div><h3>الأذكار</h3><p>أذكار الصباح والمساء والنوم وغيرها من الأذكار اليومية.</p></article>
+      <article class="feature-detail"><div class="fd-icon">📿</div><h3>المسبحة الإلكترونية</h3><p>سبّح وتابع عدد التسبيحات بسهولة من خلال المسبحة داخل التطبيق.</p></article>
+    </div>
 </section>
 
 <!-- ================= الشاشات — مكان واحد وإطار هاتف وسحب ================= -->
@@ -528,7 +610,7 @@ header { position:sticky; top:0; z-index:50; background:rgba(12,21,18,.86);
 </div>
 </div><figcaption>الأذكار</figcaption><div class="cap-sub">ثلاثون قسماً بأذكاره الصحيحة</div></figure><figure class="slide"><div class="phone">
 <div class="p-screen s-day">
-  <div style="text-align:center"><div class="p-status"><span>٤:٢٩</span><span class="sys">▲ ▂ ▮</span></div></div><div style="text-align:center"><span class="p-title">الأحاديث</span></div><div class="p-sub" style="text-align:center">عشرة كتب من السنة الشريفة أوفلاين</div>
+  <div style="text-align:center"><div class="p-status"><span>٤:٢٩</span><span class="sys">▲ ▂ ▮</span></div></div><div style="text-align:center"><span class="p-title">الأحاديث</span></div><div class="p-sub" style="text-align:center">خمسة كتب من السنة الشريفة</div>
   <div class="p-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="6.4"/><path d="M20 20l-4.2-4.2"/></svg><span>ابحث برقم الحديث أو بكلمة من نصّه…</span></div>
   <div class="p-chips"><i class="on">الكل</i><i>البخاري</i><i>مسلم</i><i>النسائي</i><i>★ المفضلة</i></div>
   <div class="p-hint"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-1 5h2v2h-2zm0 4h2v6h-2z"/></svg><span>أرقام الأحاديث لكل كتابٍ على حِدة — اختر الكتاب من الشرائح ثم ابحث بالرقم</span></div>
