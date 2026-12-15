@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** تثبيت عقد EveryAyah: كل قارئ له مجلد منشور، وكل رابط آية يخرج من المصدر نفسه. */
+/** تثبيت أسماء مجلدات EveryAyah للقراء الحاليين. */
 class EveryAyahSourceTest {
 
     @Test
@@ -27,11 +27,11 @@ class EveryAyahSourceTest {
 
         assertEquals(30, QuranReciters.ALL.size)
         assertEquals(30, QuranReciters.ALL.map { it.id }.toSet().size)
-        assertEquals(30, QuranReciters.ALL.map { it.folder }.toSet().size)
+        assertEquals(30, QuranReciters.ALL.map { it.baseUrl }.toSet().size)
         for ((id, folder) in expectedFolders) {
             val reciter = QuranReciters.byId(id)
-            assertEquals("مجلد EveryAyah للقارئ $id", folder, reciter.folder)
-            val url = QuranReciters.ayahUrl(reciter, 2, 255)
+            assertEquals("مجلد EveryAyah للقارئ $id", folder, reciter.baseUrl.substringAfterLast('/'))
+            val url = QuranReciters.directAudioFileUrl(reciter, 2, 255)
             assertEquals(
                 "https://everyayah.com/data/$folder/002255.mp3",
                 url,

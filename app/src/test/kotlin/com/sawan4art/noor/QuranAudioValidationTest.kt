@@ -10,16 +10,16 @@ class QuranAudioValidationTest {
     @Test
     fun allThirtyRecitersResolveToIndependentEveryAyahFolders() {
         assertEquals(30, QuranReciters.ALL.size)
-        assertEquals(30, QuranReciters.ALL.map { it.folder }.toSet().size)
+        assertEquals(30, QuranReciters.ALL.map { it.baseUrl }.toSet().size)
         assertEquals(30, QuranReciters.ALL.map { it.name }.toSet().size)
 
         for (reciter in QuranReciters.ALL) {
-            val url = QuranReciters.ayahUrl(reciter, 1, 1)
+            val url = QuranReciters.directAudioFileUrl(reciter, 1, 1)
             assertEquals(
-                "https://everyayah.com/data/${reciter.folder}/001001.mp3",
+                "${reciter.baseUrl}/001001.mp3",
                 url,
             )
-            assertTrue(url.startsWith(QuranReciters.DATA_BASE_URL))
+            assertTrue(url.startsWith("https://everyayah.com/data/"))
             assertTrue(url.endsWith("/001001.mp3"))
         }
     }
@@ -42,7 +42,7 @@ class QuranAudioValidationTest {
             "dossary" to "Yasser_Ad-Dussary_128kbps",
         )
         expected.forEach { (id, folder) ->
-            assertEquals(folder, QuranReciters.byId(id).folder)
+            assertEquals(folder, QuranReciters.byId(id).baseUrl.substringAfterLast('/'))
         }
     }
 }
