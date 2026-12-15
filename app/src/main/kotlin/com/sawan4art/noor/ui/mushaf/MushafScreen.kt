@@ -21,6 +21,11 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -89,6 +94,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
@@ -117,6 +123,7 @@ import com.sawan4art.noor.domain.mushaf.MushafTransform
 import com.sawan4art.noor.domain.mushaf.MushafZoomMath
 import com.sawan4art.noor.domain.mushaf.QuranReciters
 import com.sawan4art.noor.ui.icons.NoorIcons
+import com.sawan4art.noor.ui.theme.NoorUthmani
 import com.sawan4art.noor.ui.nav.GooeyMath
 import com.sawan4art.noor.ui.nav.addLiquidBlob
 import kotlinx.coroutines.CoroutineScope
@@ -423,7 +430,7 @@ fun MushafScreen(
         if (txt != null) {
             tvAyah = TvAyah(
                 t.sura, t.ayah, MushafSurahs.name(t.sura),
-                MushafSearch.displayAyah(txt),
+                txt,
             )
             // قناة الآية الحية — شاشة التلفاز (النشاط المستقل) تلتقطها
             TvLiveAyah.ayah = tvAyah
@@ -474,6 +481,15 @@ fun MushafScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.surface)
+                // v2.3.0 — إصلاح قصّ أعلى الصفحة (توجيه المالك: «الجزء العلوي
+                // مقصوص حتى الإطار الأخضر المزخرف تحت شريط الحالة») — الجذر:
+                // الصفحة تُرسم بكامل الشاشة وثقب الكاميرا (Cutout) يغطي
+                // هامشَ الإطار العلوي على أجهزة الشاشة الثقبية، فالرسم
+                // ينزل تحت منطقة الشريط والثقب بكاملٍ فتظهر الترويسة
+                // والإطار الأخضر كاملين بلا أي قص — أجهزةٌ بلا ثقب
+                // لا يتغيّر لديها شيء (الإزاحة صفر) والأسفل يبقى بكامل
+                // الشاشة كما في v1.83
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
                 // الغمر (v1.83 بلاغ المالك: «عايز بقا تكون صفحه المصحف
                 // بكامل الشاشه») — صفحة القراءة تصل لحافة الشاشة السفلى
                 // وحين تظهر قائمة السور يعود الشريط فتُحجز مساحته
@@ -549,7 +565,7 @@ fun MushafScreen(
                             if (text0 != null) {
                                 TvLiveAyah.ayah = TvAyah(
                                     selTv.sura, ayahs.first(), MushafSurahs.name(selTv.sura),
-                                    MushafSearch.displayAyah(text0),
+                                    text0,
                                 )
                             }
                             TvLiveAyah.hasRealPlayer = true
@@ -965,13 +981,16 @@ private fun MushafPage(
         // الثيم، ويُحسب هنا في التركيب لا داخل كانفس الرسم
         val playingColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
         if (bmp != null && t != null) {
-            // **v2.1.9 — الجزء السفلي البسيط**: رقم الصفحة واسم السورة
-            // والجزء في آخر الصفحة (بلاغ المالك)
+            // **v2.3.0 — شريط المعلومات في آخر الصفحة** كما وصفه المالك
+            // أصلاً في v2.1.9 («رقم الصفحة واسم السورة والجزء في آخر
+            // الصفحة») — كان يُرسَم فوقًا بالخطأ فيغطّي الإطار العلوي؛
+            // الآن أسفل المنتصف، ويضيف رقم الحزب بتوجيه المالك:
+            // «سورة البقرة | ٤ | جزء ١ ، حزب ١»
             Box(
                 Modifier
                     .fillMaxSize()
-                    .padding(top = 4.dp),
-                contentAlignment = Alignment.TopCenter,
+                    .padding(bottom = 5.dp),
+                contentAlignment = Alignment.BottomCenter,
             ) {
                 Surface(
                     color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
@@ -1473,6 +1492,11 @@ private fun TafsirPanel(
     val context = LocalContext.current
     // الطبعة الحالية تتبع الإعدادات حتى يبدّلها القارئ من هنا فتُحفظ
     var edition by remember(editionId) { mutableStateOf(editionId) }
+    // v2.3.0 — اختيار اللغة: عربي / English / الاثنين (توجيه المالك)
+    // — حالة جلسةٍ داخل اللوحة تفلتر طبعات المبدّل
+    var langView by remember {
+        mutableStateOf(com.sawan4art.noor.domain.tafsir.TafsirEditions.TafsirLang.ARABIC)
+    }
 
     // محتوى المُدى: (الآية، نصها العثماني، تفسيرها) — قراءةٌ خفيفة
     // تُعاد عند تغيّر المُدى **أو الطبعة**
@@ -1504,9 +1528,44 @@ private fun TafsirPanel(
             subtitle = MushafSurahs.caption(selection),
             onClose = onDismiss,
         )
-        // مبدّل الطبعة — صفُّ شرائحٍ للطبعات الجاهزة (المضمّنة والمنزَّلة)
+        // v2.3.0 — مبدّل اللغة: عربي / English / الاثنين
+        LanguageSwitcher(langView) { picked ->
+            langView = picked
+            // إن كانت الطبعة الحالية خارج اللغة المختارة فانتقل لأول
+            // طبعةٍ فيها كي يوافق النصُّ اختيارَ اللغة دائماً
+            val TE = com.sawan4art.noor.domain.tafsir.TafsirEditions
+            val current = TE.byId(edition)
+            val inScope = when (picked) {
+                com.sawan4art.noor.domain.tafsir.TafsirEditions.TafsirLang.ARABIC -> current?.lang == com.sawan4art.noor.domain.tafsir.TafsirEditions.TafsirLang.ARABIC
+                com.sawan4art.noor.domain.tafsir.TafsirEditions.TafsirLang.ENGLISH -> current?.lang == com.sawan4art.noor.domain.tafsir.TafsirEditions.TafsirLang.ENGLISH
+                else -> true
+            }
+            if (!inScope) {
+                val fallback = TE.ofLang(
+                    if (picked == com.sawan4art.noor.domain.tafsir.TafsirEditions.TafsirLang.ENGLISH) {
+                        com.sawan4art.noor.domain.tafsir.TafsirEditions.TafsirLang.ENGLISH
+                    } else {
+                        com.sawan4art.noor.domain.tafsir.TafsirEditions.TafsirLang.ARABIC
+                    },
+                ).first()
+                edition = fallback.id
+                onSetEdition(fallback.id)
+            }
+        }
+        // مبدّل الطبعة — شرائح الطبعات المفلترة بلغة اللوحة
         EditionSwitcher(
             edition = edition,
+            editions = when (langView) {
+                com.sawan4art.noor.domain.tafsir.TafsirEditions.TafsirLang.ARABIC ->
+                    com.sawan4art.noor.domain.tafsir.TafsirEditions.ofLang(
+                        com.sawan4art.noor.domain.tafsir.TafsirEditions.TafsirLang.ARABIC,
+                    )
+                com.sawan4art.noor.domain.tafsir.TafsirEditions.TafsirLang.ENGLISH ->
+                    com.sawan4art.noor.domain.tafsir.TafsirEditions.ofLang(
+                        com.sawan4art.noor.domain.tafsir.TafsirEditions.TafsirLang.ENGLISH,
+                    )
+                else -> com.sawan4art.noor.domain.tafsir.TafsirEditions.ALL
+            },
             onPick = { picked ->
                 edition = picked
                 onSetEdition(picked)
@@ -1566,10 +1625,23 @@ private fun TafsirPanel(
                                 modifier = Modifier.padding(top = 6.dp),
                             )
                         } else {
+                            // v2.3.0 — نصّ التفسير باتجاه لغته وخطّها: العربية
+                            // RTL بخط التطبيق، والإنجليزية LTR بخط النظام
+                            // الواضح (لا العثماني) فلا قصّ ولا تداخل
+                            val isEnglish = com.sawan4art.noor.domain.tafsir.TafsirEditions
+                                .byId(edition)?.lang ==
+                                com.sawan4art.noor.domain.tafsir.TafsirEditions.TafsirLang.ENGLISH
                             Text(
                                 text = tafsir,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.95f),
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontFamily = if (isEnglish) FontFamily.Default else null,
+                                    textDirection = if (isEnglish) {
+                                        androidx.compose.ui.text.style.TextDirection.Ltr
+                                    } else {
+                                        androidx.compose.ui.text.style.TextDirection.Rtl
+                                    },
+                                ),
                                 modifier = Modifier.padding(top = 6.dp),
                             )
                         }
@@ -1588,18 +1660,64 @@ private fun TafsirPanel(
 }
 
 /**
- * مبدّل طبعة التفسير — صفُّ شرائحٍ أفقيٌّ للطبعات الجاهزة (المضمّنة
- * والمنزَّلة فقط)، والشرائح الباهتة طبعاتٌ لم تُنزَّل بعد ففتحها
- * ينقل القارئ إلى قسم «التفاسير» في الإعدادات (v1.81).
+ * v2.3.0 — مبدّل اللغة الثلاثي للوحة التفسير (توجيه المالك:
+ * «أضف اختيار اللغة (عربي / English / الاثنين)») — شرائحٌ ثلاثٌ
+ * تفلتر طبعات المبدّل تحتها.
+ */
+@Composable
+private fun LanguageSwitcher(
+    current: com.sawan4art.noor.domain.tafsir.TafsirEditions.TafsirLang,
+    onPick: (com.sawan4art.noor.domain.tafsir.TafsirEditions.TafsirLang) -> Unit,
+) {
+    val accent = MaterialTheme.colorScheme.primary
+    androidx.compose.foundation.lazy.LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp),
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+    ) {
+        items(com.sawan4art.noor.domain.tafsir.TafsirEditions.TafsirLang.entries) { lang ->
+            val selected = lang == current
+            Text(
+                text = lang.label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = if (selected) MaterialTheme.colorScheme.onPrimary else accent,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (selected) accent else accent.copy(alpha = 0.12f))
+                    .clickable { onPick(lang) }
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+            )
+        }
+    }
+    Spacer(Modifier.height(6.dp))
+}
+
+/**
+ * مبدّل طبعة التفسير — صفُّ شرائحٍ أفقيٌّ للطبعات (القائمة تُمرَّر
+ * إليه مفلترةً بلغة اللوحة، والتوقيع القديم يعرضها كلها — v1.81).
  */
 @Composable
 private fun EditionSwitcher(
     edition: String,
     onPick: (String) -> Unit,
 ) {
+    // التوقيع القديم — يعرض الطبعات كلها
+    EditionSwitcher(
+        edition = edition,
+        editions = com.sawan4art.noor.domain.tafsir.TafsirEditions.ALL,
+        onPick = onPick,
+    )
+}
+
+@Composable
+private fun EditionSwitcher(
+    edition: String,
+    editions: List<com.sawan4art.noor.domain.tafsir.TafsirEditions.Edition>,
+    onPick: (String) -> Unit,
+) {
     val accent = MaterialTheme.colorScheme.primary
-    // الطبعات الست كلها مدمجةٌ في الحزمة (v1.82) — المبدّل يعرضها دائماً
-    val available = com.sawan4art.noor.domain.tafsir.TafsirEditions.ALL
+    val available = editions
     androidx.compose.foundation.lazy.LazyRow(
         modifier = Modifier.fillMaxWidth(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp),
@@ -1894,17 +2012,28 @@ private fun SurahChooserPanel(
         val matched = MushafSearch.matchingSurahs(q, names)
         var jumpResolved: Pair<Int, Int>? = null
         if (jump != null) {
-            val target = matched.firstOrNull()
+            // v2.3.0 — الصيغ الرقمية «٢:٦٠» و«٢ ٦٠» تمرّر رقم السورة مباشرة،
+            // وصيغة الاسم تُحلّ كالسابق — والتحقق من مدى السورة وعدد
+            // آياتها برسالةٍ واضحة في الحالتين
+            val target = jump.suraNumber
+                ?: matched.firstOrNull()
                 ?: MushafSearch.matchingSurahs(jump.suraNameQuery, names).firstOrNull()
             // **v1.102 التحقق من عدد آيات السورة** وطوّره v1.103: رقمٌ
             // أعلى من سقف السورة يعرض رسالة العدد الحقيقي بدل «لا نتائج»
             val maxAyah = surahCounts?.get(target)
-            if (target != null && (maxAyah == null || jump.ayah <= maxAyah)) {
-                jumpResolved = target to jump.ayah
-                jumpError = null
-            } else if (target != null && maxAyah != null) {
-                jumpError = "سورة " + MushafSurahs.name(target) + " تحتوي على " +
-                    MushafSurahs.arabicDigits(maxAyah) + " آية فقط"
+            when {
+                target != null && target !in 1..114 -> {
+                    jumpError = "رقم السورة بين " + MushafSurahs.arabicDigits(1) + " و " +
+                        MushafSurahs.arabicDigits(114)
+                }
+                target != null && (maxAyah == null || jump.ayah <= maxAyah) -> {
+                    jumpResolved = target to jump.ayah
+                    jumpError = null
+                }
+                target != null && maxAyah != null -> {
+                    jumpError = "سورة " + MushafSurahs.name(target) + " تحتوي على " +
+                        MushafSurahs.arabicDigits(maxAyah) + " آية فقط"
+                }
             }
         } else {
             jumpError = null
@@ -1977,7 +2106,7 @@ private fun SurahChooserPanel(
             singleLine = true,
             placeholder = {
                 Text(
-                    text = "ابحث: اسم سورة، أو كلمة من الآية، أو اسم السورة ورقم آيتها",
+                    text = "ابحث: اسم سورة، أو كلمة من الآية، أو «البقرة 60» أو «2:60» لأيةٍ محددة",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -2291,12 +2420,16 @@ private fun SearchHitRow(
             )
         }
         Text(
-            // v2.1.4 — النص المنقّى للعرض: حروفٌ متصلةٌ وتشكيلٌ في مواضعه
-            // (بلاغ المالك: «استخدام خط المصحف الصحيح وضبط محرك عرض
-            // النصوص») — البحث نفسه يبقى على النص العثماني الكامل
-            text = MushafSearch.displayAyah(hit.text),
+            // v2.3.0 — النص العثماني **الخام** بخط المصحف نفسه (توجيه المالك:
+            // «إصلاح تقطيع الحروف وفساد التشكيل في نتائج البحث داخل شاشة
+            // المصحف» + «استخدم خطًا عثمانيًا متوافقًا مع النص مع تفعيل
+            // خصائص OpenType») — kfgqpc_hafs_uthmanic_script يحمل كل
+            // العلامات العثمانية فالحروف متصلة والتشكيل في مواضعه
+            // دون أي تحويل، وارتفاع السطر مُرحبٌ فلا يُقص تشكيلٌ ولا مد،
+            // والبحث نفسه يبقى على النص العثماني الكامل
+            text = hit.text,
             color = MaterialTheme.colorScheme.onSurface,
-            style = MaterialTheme.typography.bodySmall,
+            style = NoorUthmani.style(15f, 2.0f),
             maxLines = 2,
             modifier = Modifier.padding(top = 5.dp),
         )
@@ -2526,7 +2659,12 @@ private fun BottomSheet(
                 .padding(bottom = NAV_BAR_CLEAR)
                 .height(with(LocalDensity.current) { cardH.toDp() })
                 .graphicsLayer { translationY = (1f - slide.value) * cardH }
-                .shadow(18.dp, RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+                // v2.3.0 — إزالة ظل اللوحة (توجيه المالك: «أزل الظل/الهالة
+                // السوداء أو الرمادية المحيطة بالشريط التنقل التي تظهر فقط
+                // عند فتح صفحه المصحف») — حافة اللوحة السفلية تجلس على
+                // منطقة شريط التنقل فكان ظلُّها ١٨dp يهبط حوله هالةً
+                // رماديةً لا تظهر إلا هنا؛ اللوحة بقيت بجسمها الزجاجي
+                // وزواياها العليا المدوّرة بلا أي ظل
                 .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
                 .background(MaterialTheme.colorScheme.surface)
                 .clickable(enabled = false) { },
@@ -3071,13 +3209,16 @@ private val TvScreenIcon: ImageVector by lazy {
 
 
 /**
- * **v2.1.9 — تسمية أسفل الصفحة**: «صفحة ٢ — سورة البقرة — الجزء ١».
+ * تسمية آخر الصفحة — **v2.3.0**: «سورة البقرة | ٤ | جزء ١ ، حزب ١»
+ * (توجيه المالك: اسم السورة ثم رقم الصفحة ثم رقم الجزء ورقم الحزب).
+ * حساب الجزء والحزب بأول بدايةٍ لا تعدي صفحة القارئ — الصيغة القديمة
+ * كانت بـfirstOrNull فترجع الجزء الأول دائماً، والرقم يُصحّ هنا.
  */
 private object MushafFooterCaption {
     fun build(context: android.content.Context, page: Int): String {
         val sura = runCatching { MushafDb.firstSurahOnPage(context, page) }.getOrNull() ?: 1
-        val juz = (1..30).firstOrNull { com.sawan4art.noor.domain.mushaf.MushafJuz.startPage(it) <= page }
-            ?: 1
-        return "صفحة ${MushafSurahs.arabicDigits(page)} — سورة ${MushafSurahs.name(sura)} — الجزء ${MushafSurahs.arabicDigits(juz)}"
+        val juz = (MushafJuz.COUNT downTo 1).firstOrNull { MushafJuz.startPage(it) <= page } ?: 1
+        val hizb = (MushafHizb.COUNT downTo 1).firstOrNull { MushafHizb.startPage(it) <= page } ?: 1
+        return "سورة ${MushafSurahs.name(sura)} | ${MushafSurahs.arabicDigits(page)} | جزء ${MushafSurahs.arabicDigits(juz)} ، حزب ${MushafSurahs.arabicDigits(hizb)}"
     }
 }

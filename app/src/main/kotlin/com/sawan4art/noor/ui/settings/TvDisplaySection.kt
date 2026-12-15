@@ -50,7 +50,6 @@ import androidx.compose.ui.window.DialogProperties
 import com.sawan4art.noor.data.TvDisplayPrefs
 import com.sawan4art.noor.data.TvDisplayStore
 import com.sawan4art.noor.data.mushaf.MushafDb
-import com.sawan4art.noor.domain.mushaf.MushafSearch
 import com.sawan4art.noor.domain.mushaf.MushafSurahs
 import com.sawan4art.noor.ui.mushaf.TvAyah
 import com.sawan4art.noor.ui.mushaf.TvBroadcastScreen
@@ -278,9 +277,12 @@ fun TvDisplaySection() {
         showTv = false
         val text = withContext(Dispatchers.IO) { MushafDb.ayahText(context, 2, 255) }
         if (text != null) {
+            // v2.3.0 — النص العثماني الخام: مسرح التلفاز يعرضه بخط
+            // kfgqpc_hafs_uthmanic_script بخصائص OpenType فالتشكيل
+            // في مكانه والحروف متصلة بلا أي تحويل
             com.sawan4art.noor.ui.mushaf.TvLiveAyah.stagedAyah = com.sawan4art.noor.ui.mushaf.TvAyah(
                 2, 255, MushafSurahs.name(2),
-                MushafSearch.displayAyah(text),
+                text,
             )
         }
         com.sawan4art.noor.ui.mushaf.TvLiveAyah.hasRealPlayer = false

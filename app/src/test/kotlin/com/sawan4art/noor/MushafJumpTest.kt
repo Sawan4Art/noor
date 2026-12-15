@@ -18,7 +18,8 @@ class MushafJumpTest {
 
     private fun jump(q: String): Pair<Int, Int>? {
         val j = MushafSearch.extractSurahJump(q) ?: return null
-        val target = MushafSearch.matchingSurahs(q, names).firstOrNull()
+        val target = j.suraNumber
+            ?: MushafSearch.matchingSurahs(q, names).firstOrNull()
             ?: MushafSearch.matchingSurahs(j.suraNameQuery, names).firstOrNull()
             ?: return null
         return target to j.ayah
@@ -31,6 +32,24 @@ class MushafJumpTest {
         assertEquals(2 to 255, jump("البقرة ٢٥٥"))
         assertEquals(2 to 255, jump("البقرة 255"))
         assertEquals(3 to 200, jump("آل عمران ٢٠٠"))
+    }
+
+    @Test
+    fun `الصيغ الرقمية — سورة آية بنقطتين وبفراغ وبالرقمين الهندي واللاتيني`() {
+        // v2.3.0 — توجيه المالك: «{رقم السورة}:{رقم الآية}» و«{رقم السورة} {رقم الآية}»
+        assertEquals(2 to 60, jump("2:60"))
+        assertEquals(2 to 60, jump("٢:٦٠"))
+        assertEquals(2 to 60, jump("2 60"))
+        assertEquals(2 to 60, jump("٢ ٦٠"))
+        assertEquals(19 to 50, jump("19:50"))
+        assertEquals(114 to 6, jump("١١٤ : ٦"))
+        // أرقام السورة خارج المدى تعود قفزةً (سيرة السورة تفحص في الواجهة برسالة)...
+        val bad = MushafSearch.extractSurahJump("300:5")
+        assertTrue(bad != null && bad.suraNumber == 300)
+        // ...لكن الآية الصفرية أو السالبة ليست قفزة
+        assertTrue(MushafSearch.extractSurahJump("2:0") == null)
+        // رقم واحد وحده ليس قفزة — ببحث الكلمات كما هو
+        assertTrue(MushafSearch.extractSurahJump("60") == null)
     }
 
     @Test

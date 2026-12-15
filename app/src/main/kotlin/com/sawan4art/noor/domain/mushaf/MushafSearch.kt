@@ -96,10 +96,29 @@ object MushafSearch {
     // رقم ٥٠ من سوره مريم و هكذا».
 
     /** نتيجة قفزة آية — سورةً ورقماً بعد استخراج «الاسم + الرقم» */
-    data class SurahJump(val suraNameQuery: String, val ayah: Int)
+    data class SurahJump(
+        val suraNameQuery: String,
+        val ayah: Int,
+        /** v2.3.0 — رقم السورة المباشر للصيغ الرقمية «٢:٦٠» و«٢ ٦٠» */
+        val suraNumber: Int? = null,
+    )
 
     /** رقم عربي هندية أو لاتينية — للقراءة بعد التطبيع */
     private val TRAILING_NUMBER = Regex("([٠-٩0-9]+)\\s*$")
+
+    /** v2.3.0 — «٢:٦٠» رقمان بينهما نقطتان — أول الرقمين السورة وثانيهما الآية */
+    private val NUMERIC_COLON = Regex("^\\s*([٠-٩0-9]{1,3})\\s*:\\s*([٠-٩0-9]{1,3})\\s*$")
+
+    /** v2.3.0 — «٢ ٦٠» رقمان مفصولان بفراغ — أول الرقمين السورة وثانيهما الآية */
+    private val NUMERIC_PAIR = Regex("^\\s*([٠-٩0-9]{1,3})\\s+([٠-٩0-9]{1,3})\\s*$")
+
+    /** v2.3.0 — قراءة رقمٍ هندي أو لاتيني إلى قيمة صحيحة */
+    private fun digitsToInt(s: String): Int? =
+        s.map { c -> when (c) {
+            in '٠'..'٩' -> c - '٠'
+            in '0'..'9' -> c - '0'
+            else -> return null
+        } }.reduceOrNull { acc, d -> acc * 10 + d }
 
     /**
      * استخراج «اسم السورة + رقم الآية» من نصّ البحث — «مريم ٥٠» و«مريم
@@ -111,6 +130,23 @@ object MushafSearch {
     fun extractSurahJump(query: String): SurahJump? {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return null
+        // v2.3.0 — الصيغ الرقمية أولاً: «٢:٦٠» و«٢ ٦٠» و«2:60» و«2 60» —
+        // الرقم الأول سورةٌ والثاني آية، والتحقق من المدى في الواجهة كي
+        // تظهر رسالة العدد الحقيقي لا رفضٌ صامت
+        val colon = NUMERIC_COLON.find(trimmed)
+        if (colon != null) {
+            val s = digitsToInt(colon.groupValues[1]) ?: return null
+            val a = digitsToInt(colon.groupValues[2]) ?: return null
+            if (s >= 1 && a >= 1) return SurahJump("", a, s)
+            return null
+        }
+        val pair = NUMERIC_PAIR.find(trimmed)
+        if (pair != null) {
+            val s = digitsToInt(pair.groupValues[1]) ?: return null
+            val a = digitsToInt(pair.groupValues[2]) ?: return null
+            if (s >= 1 && a >= 1) return SurahJump("", a, s)
+            return null
+        }
         val m = TRAILING_NUMBER.find(trimmed) ?: return null
         val digits = m.groupValues[1]
         // v1.103 — أربعة أرقامٍ سقفُ التحليل (لا سورةً تتجاوز ٢٨٦): الأرقام

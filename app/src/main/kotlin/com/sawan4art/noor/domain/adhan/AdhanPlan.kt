@@ -26,6 +26,18 @@ data class AdhanPlanSettings(
     /** مدة الكتم العادية بعد الإقامة/الأذان (من إعدادات الكتم) */
     val muteMinutes: Int = 10,
     /**
+     * **v2.3.0 — التذكير بسنن الصلاة** (توجيه المالك: «إضافة إشعار السنن
+     * (اختياري): قسم جديد داخل (عام) في الإعدادات لتفعيل/إيقاف التذكير
+     * بسنن الصلاة. السنن القبلية: التنبيه بعد الأذان بدقيقة واحدة.
+     * السنن البعدية: التنبيه بعد الإقامة بمدة يحددها المستخدم
+     * (الافتراضي 10 دقائق)») — مطفأٌ افتراضياً فلا شيء يتغير لمن
+     * لا يفعله، والقبليّة بعد الأذان بدقيقةٍ والبعدية بعد الإقامة
+     * بالمُدة المحددة.
+     */
+    val sunanPreEnabled: Boolean = false,
+    val sunanPostEnabled: Boolean = false,
+    val sunanPostMinutes: Int = 10,
+    /**
      * مدة كتم الجمعة بعد الأذان الأول بالدقائق — v1.82 (بلاغ المالك:
      * «كل كتم الاصوات في يوم الجمعه لصلاه الجمعه يكون مخصص بعد الاذان
      * الاول بمده يحددها المستخدم و افتراضي يكون ساعه ونص و قابله
@@ -48,7 +60,11 @@ data class AdhanPlanSettings(
 /** نوع حدث الأذان */
 enum class AdhanEventKind { ADHAN, IQAMAH, REMINDER,
     /** v1.92 — كتمٌ بلا أذان: حدثٌ صامتٌ عند وقت كل صلاةٍ والأذان مطفأً */
-    MUTE_ONLY }
+    MUTE_ONLY,
+    /** v2.3.0 — تذكيرٌ صامتٌ بالسنن القبلية بعد الأذان بدقيقة */
+    SUNAN_PRE,
+    /** v2.3.0 — تذكيرٌ صامتٌ بالسنن البعدية بعد الإقامة بمُدة المستخدم */
+    SUNAN_POST, }
 
 /**
  * وضع الصوت وعقده النصي — درس alpha60 (بلاغ المالك: «صوت الاقامه لا
@@ -167,7 +183,7 @@ object AdhanPlan {
                     name = prayerName,
                 )
             }
-            return events
+            return withSunan(events, settings)
         }
 
         // المسار العادي: أذان واحد (+ إقامة اختيارية بفاصل الصلاة نفسها)
@@ -202,6 +218,38 @@ object AdhanPlan {
                 muteMinutes = settings.muteMinutes,
             )
         }
-        return events
+        return withSunan(events, settings)
+    }
+
+    /**
+     * v2.3.0 — إلحاق أحداث السنن الصامتة على خطة الصلاة الجاهزة:
+     * القبليّة بعد **الأذان** بدقيقةٍ واحدة، والبعدية بعد **الإقامة**
+     * بالمُدة المحددة — وكلٌّ منها بمفتاحه فلا يُلحَق أحدٌ منهما
+     * مفعلاً آخر غيره، والشروق ليست صلاةً فلا سنن لها (خطة الشروق
+     * فارغةٌ أصلاً).
+     */
+    private fun withSunan(events: List<AdhanEvent>, settings: AdhanPlanSettings): List<AdhanEvent> {
+        val out = events.toMutableList()
+        if (settings.sunanPreEnabled) {
+            out.firstOrNull { it.kind == AdhanEventKind.ADHAN }?.let { adhan ->
+                out += AdhanEvent(
+                    kind = AdhanEventKind.SUNAN_PRE,
+                    at = adhan.at.plusMinutes(1),
+                    prayerKey = adhan.prayerKey,
+                    name = adhan.name,
+                )
+            }
+        }
+        if (settings.sunanPostEnabled) {
+            out.lastOrNull { it.kind == AdhanEventKind.IQAMAH }?.let { iqamah ->
+                out += AdhanEvent(
+                    kind = AdhanEventKind.SUNAN_POST,
+                    at = iqamah.at.plusMinutes(settings.sunanPostMinutes.coerceAtLeast(1).toLong()),
+                    prayerKey = iqamah.prayerKey,
+                    name = iqamah.name,
+                )
+            }
+        }
+        return out
     }
 }

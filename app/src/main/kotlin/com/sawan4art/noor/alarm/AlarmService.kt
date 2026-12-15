@@ -686,5 +686,39 @@ class AlarmService : Service() {
                 nm?.notify(4002, notification)
             }
         }
+
+        /**
+         * v2.3.0 — إشعار التذكير بسنن الصلاة (اختياري، توجيه المالك):
+         * السنن القبلية بعد الأذان بدقيقة والبعدية بعد الإقامة بالمُدة
+         * المحددة — إشعارٌ هادئٌ بمحتوى صريحٍ باسم الصلاة، وعددٌ مستقلٌّ
+         * 4003 كي لا يُلغي إشعار حان وقت الصلاة إن تزامنا.
+         */
+        fun postSunanNotice(context: Context, pre: Boolean, prayerName: String) {
+            ensureChannels(context)
+            runCatching {
+                val openPi = PendingIntent.getActivity(
+                    context,
+                    4,
+                    Intent(context, MainActivity::class.java),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+                val title = if (pre) "السنن القبلية — صلاة $prayerName"
+                else "السنن البعدية — صلاة $prayerName"
+                val body = if (pre)
+                    "حان وقت السنن القبلية — من سنن الصلاة: التكبير في السرّ، وتسمية الفريضة، وانتظار الصفوف"
+                else
+                    "حان وقت السنن البعدية — من سنن الصلاة: الذكر بعد السلام، وركعتا السنة، والاستغفار ثلاثًا"
+                val notification = NotificationCompat.Builder(context, NOTIFY_CHANNEL_ID)
+                    .setSmallIcon(R.drawable.ic_stat_update)
+                    .setContentTitle(title)
+                    .setContentText(body)
+                    .setAutoCancel(true)
+                    .setContentIntent(openPi)
+                    .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                    .build()
+                val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                nm?.notify(4003, notification)
+            }
+        }
     }
 }

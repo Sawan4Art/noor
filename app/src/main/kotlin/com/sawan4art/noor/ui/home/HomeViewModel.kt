@@ -480,6 +480,21 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), c
         viewModelScope.launch { repository.setMuteWithoutAdhan(on) }
     }
 
+    /** v2.3.0 — التذكير بسنن الصلاة: القبليّة بعد الأذان بدقيقة */
+    override fun setSunanPreEnabled(on: Boolean) {
+        viewModelScope.launch { repository.setSunanPreEnabled(on) }
+    }
+
+    /** v2.3.0 — التذكير بسنن الصلاة: البعدية بعد الإقامة بالمُدة المحددة */
+    override fun setSunanPostEnabled(on: Boolean) {
+        viewModelScope.launch { repository.setSunanPostEnabled(on) }
+    }
+
+    /** v2.3.0 — مُدة التنبيه بالسنن البعدية بعد الإقامة بالدقائق */
+    override fun setSunanPostMinutes(minutes: Int) {
+        viewModelScope.launch { repository.setSunanPostMinutes(minutes) }
+    }
+
     /** صوت لكل صلاة على حدة أو للكل (alpha61) */
     override fun setPerPrayerVoices(on: Boolean) {
         viewModelScope.launch { repository.setPerPrayerVoices(on) }

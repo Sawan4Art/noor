@@ -32,6 +32,22 @@ object MuteManager {
     private const val KEY_ACTIVE = "active"
     private const val KEY_PREV_FILTER = "prev_filter"
     private const val KEY_PREV_RINGER = "prev_ringer"
+    // v2.3.0 — مستويات التيارات المكتومة قبل الكتم («ليكتم كل الأصوات
+    // فعليًا وليس بعضها فقط») — سلسلة «فهرس:مستوى،فهرس:مستوى»
+    private const val KEY_PREV_STREAMS = "prev_streams"
+
+    /**
+     * v2.3.0 — تيارات الصوت التي تُصفَّر عند الكتم: الوسائط
+     * (تطبيقات الموسيقى والفيديو) والنظام (أصوات اللمس والغلق)
+     * والإشعارات والرن — **أما تيار المنبه فيبقى كما هو** كي لا
+     * يسكت أذانُ التطبيق نفسه إن دخل موعده داخل نافذة الكتم.
+     */
+    private val MUTED_STREAMS = intArrayOf(
+        AudioManager.STREAM_MUSIC,
+        AudioManager.STREAM_RING,
+        AudioManager.STREAM_NOTIFICATION,
+        AudioManager.STREAM_SYSTEM,
+    )
 
     /** رمز طلب منبه الاستعادة الاحتياطي — خارج نطاق أحداث الأذان */
     private const val RESTORE_REQUEST_CODE = 2950
@@ -71,11 +87,17 @@ object MuteManager {
         }
         if (!applied) return false
 
+        // v2.3.0 — «ليكتم كل الأصوات فعليًا وليس بعضها فقط»: عدم الإزعاج
+        // والوضع الصامت لا يصمتان الوسائط ولا أصوات النظام — فالمستوى
+        // يُصفَّر فعلياً لكل تيارٍ من تيارات [MUTED_STREAMS] مع حفظ
+        // مستوياتها السابقة للاستعادة حرفيًا
         prefs(context).edit()
             .putBoolean(KEY_ACTIVE, true)
             .putInt(KEY_PREV_FILTER, prevFilter)
             .putInt(KEY_PREV_RINGER, prevRinger)
+            .putString(KEY_PREV_STREAMS, saveStreamVolumes(audio))
             .apply()
+        muteStreamVolumes(audio)
         scheduleRestoreAlarm(context, System.currentTimeMillis() + minutes * 60_000L)
         return true
     }
@@ -96,8 +118,45 @@ object MuteManager {
         }
         if (audio != null) {
             runCatching { audio.ringerMode = p.getInt(KEY_PREV_RINGER, AudioManager.RINGER_MODE_NORMAL) }
+            // v2.3.0 — استعادة مستويات التيارات كما كانت حرفيًا
+            runCatching { restoreStreamVolumes(audio, p.getString(KEY_PREV_STREAMS, null)) }
         }
         p.edit().putBoolean(KEY_ACTIVE, false).apply()
+    }
+
+    /** v2.3.0 — حفظ مستويات التيارات قبل الكتم كسلسلة «فهرس:مستوى» */
+    private fun saveStreamVolumes(audio: AudioManager?): String {
+        if (audio == null) return ""
+        return MUTED_STREAMS.joinToString(",") { stream ->
+            val v = runCatching { audio.getStreamVolume(stream) }.getOrElse { 0 }
+            "$stream:$v"
+        }
+    }
+
+    /** v2.3.0 — تصفير مستويات التيارات المكتومة فعليًا */
+    private fun muteStreamVolumes(audio: AudioManager?) {
+        if (audio == null) return
+        for (stream in MUTED_STREAMS) {
+            runCatching {
+                val max = audio.getStreamMaxVolume(stream)
+                if (audio.getStreamVolume(stream) > 0 && max > 0) {
+                    audio.setStreamVolume(stream, 0, 0)
+                }
+            }
+        }
+    }
+
+    /** v2.3.0 — إعادة مستويات التيارات من سلسلة الحفظ */
+    private fun restoreStreamVolumes(audio: AudioManager, saved: String?) {
+        if (saved.isNullOrEmpty()) return
+        for (part in saved.split(',')) {
+            val kv = part.split(':')
+            if (kv.size == 2) {
+                val stream = kv[0].toIntOrNull() ?: continue
+                val vol = kv[1].toIntOrNull() ?: continue
+                runCatching { audio.setStreamVolume(stream, vol, 0) }
+            }
+        }
     }
 
     /** منبه الاستعادة الاحتياطي — يعمل ولو قُتلت العملية كلها */

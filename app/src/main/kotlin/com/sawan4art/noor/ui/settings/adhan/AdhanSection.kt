@@ -90,6 +90,8 @@ enum class AdhanPage {
     REMINDER,
     /** كتم أصوات الهاتف */
     MUTE,
+    /** v2.3.0 — التذكير بسنن الصلاة (اختياري) */
+    SUNAN,
 }
 
 interface AdhanActions {
@@ -120,6 +122,15 @@ interface AdhanActions {
     fun setMuteCancelOnUnlock(on: Boolean)
     /** v1.92 — الكتم بلا أذان: يكتم في وقت كل صلاةٍ ولو الأذان مطفأً */
     fun setMuteWithoutAdhan(on: Boolean)
+
+    /** v2.3.0 — التذكير بسنن الصلاة: القبليّة بعد الأذان بدقيقة */
+    fun setSunanPreEnabled(on: Boolean)
+
+    /** v2.3.0 — التذكير بسنن الصلاة: البعدية بعد الإقامة بالمُدة المحددة */
+    fun setSunanPostEnabled(on: Boolean)
+
+    /** v2.3.0 — مُدة التنبيه بالسنن البعدية بعد الإقامة بالدقائق */
+    fun setSunanPostMinutes(minutes: Int)
 
     /** صوت لكل صلاة على حدة أو للكل (alpha61 — بلاغ المالك) */
     fun setPerPrayerVoices(on: Boolean)
@@ -543,6 +554,50 @@ fun AdhanSection(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+    }
+
+    // v2.3.0 — صفحة التذكير بسنن الصلاة (توجيه المالك: «إضافة إشعار
+    // السنن (اختياري): قسم جديد داخل (عام) في الإعدادات لتفعيل/إيقاف
+    // التذكير بسنن الصلاة. السنن القبلية: التنبيه بعد الأذان بدقيقة
+    // واحدة. السنن البعدية: التنبيه بعد الإقامة بمدة يحددها المستخدم
+    // (الافتراضي 10 دقائق)") — مفتاحان مستقلان وخانةُ المُدة تظهر
+    // مع تفعيل البعدية، والإشعار كله صامتٌ (بلا أذانٍ ولا رنّة)
+    if (page == AdhanPage.SUNAN) SectionBlock(title = "التذكير بسنن الصلاة") {
+        ToggleRow(
+            title = "السنن القبلية",
+            subtitle = if (adhan.sunanPreEnabled) {
+                "مفعّل — بعد أذان كل صلاةٍ بدقيقة واحدة يصلك إشعارٌ صامتٌ بالسنن القبلية"
+            } else {
+                "مطفأ — فعّله ليصلك إشعارٌ صامتٌ بعد أذان كل صلاةٍ بدقيقة واحدة"
+            },
+            checked = adhan.sunanPreEnabled,
+            onToggle = { actions.setSunanPreEnabled(it) },
+        )
+        ToggleRow(
+            title = "السنن البعدية",
+            subtitle = if (adhan.sunanPostEnabled) {
+                "مفعّل — بعد الإقامة بالمُدة المحددة يصلك إشعارٌ صامتٌ بالسنن البعدية"
+            } else {
+                "مطفأ — فعّله ليصلك إشعارٌ صامتٌ بعد الإقامة بالمُدة المحددة (تتطلب تفعيل الإقامة)"
+            },
+            checked = adhan.sunanPostEnabled,
+            onToggle = { actions.setSunanPostEnabled(it) },
+        )
+        if (adhan.sunanPostEnabled) {
+            Spacer(Modifier.height(10.dp))
+            GapInputRow(
+                label = "السنن البعدية بعد الإقامة بكم دقيقة؟ (افتراضي ١٠ دقائق)",
+                minutes = adhan.sunanPostMinutes,
+                onCommit = { actions.setSunanPostMinutes(it) },
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "التذكير إشعارٌ هادئٌ في شريط الحالة فقط — لا صوت أذان ولا رنّة معه.",
+            fontSize = 11.sp,
+            lineHeight = 17.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

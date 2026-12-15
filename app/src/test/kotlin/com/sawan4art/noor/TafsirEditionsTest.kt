@@ -26,15 +26,26 @@ class TafsirEditionsTest {
     @Test
     fun `الطبعات الست كاملة والمعرفات فريدة`() {
         val ids = TafsirEditions.ALL.map { it.id }
-        assertEquals(6, ids.size)
+        // v2.3.0 — سبع طبعات: الست العربي + ابن كثير الإنجليزية
+        assertEquals(7, ids.size)
         assertEquals(
             setOf(
                 "ar.muyassar", "ar.jalalayn", "ar.katheer",
-                "ar.qurtubi", "ar.tabari", "ar.saadi",
+                "ar.qurtubi", "ar.tabari", "ar.saadi", "en.katheer",
             ),
             ids.toSet(),
         )
         assertEquals("المعرّفات تكرارية!", ids.size, ids.toSet().size)
+    }
+
+    @Test
+    fun `طبعات اللغة — عربي سعة وإنجليزية واحدة والفلترة سليمة`() {
+        // v2.3.0 — فلترة «عربي / English / الاثنين» في لوحة التفسير
+        assertEquals(6, TafsirEditions.ofLang(TafsirEditions.TafsirLang.ARABIC).size)
+        assertEquals(1, TafsirEditions.ofLang(TafsirEditions.TafsirLang.ENGLISH).size)
+        val en = TafsirEditions.byId("en.katheer")!!
+        assertEquals(TafsirEditions.TafsirLang.ENGLISH, en.lang)
+        assertEquals("tafsir/en.katheer/002.txt", TafsirEditions.assetPath("en.katheer", 2))
     }
 
     @Test

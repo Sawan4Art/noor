@@ -62,7 +62,6 @@ object QuranReciters {
         Reciter("muaiqly", "ماهر المعيقلي", "maher_almuaiqly", "السعودية", Origin.OTHER),
         Reciter("qatami", "ناصر القطامي", "nasser_alqatami", "السعودية", Origin.OTHER),
         Reciter("dossary", "ياسر الدوسري", "yasser_aldosari", "السعودية", Origin.OTHER),
-        Reciter("alafasy", "مشاري العفاسي", "mishary_alafasy", "الكويت", Origin.OTHER),
         // الأخضر بملف قاعدة ibrahim_alakhdar (مجلد 32kbps هو الحيُّ الموثَّق)
         Reciter("ibrahim_akhdar", "إبراهيم الأخضر", "ibrahim_alakhdar", "السعودية", Origin.OTHER),
         Reciter("basfar", "عبد الله بصفر", "abdullah_basfar", "السعودية", Origin.OTHER),
@@ -77,12 +76,15 @@ object QuranReciters {
         // 2026-12-15) — فولدره الحيُّ المُثبَت 192kbps ومعرفه القديم عاد
         Reciter("sudais", "عبد الرحمن السديس", "sudais", "السعودية", Origin.OTHER),
         Reciter("idrees_abkar", "إدريس أبكر", "idrees_abkar", "السعودية", Origin.OTHER),
-        Reciter("bukhatir", "صلاح بو خاطر", "salah_bukhatir", "الإمارات", Origin.OTHER),
         Reciter("muhsin_alqasim", "محسن القاسم", "muhsin_alqasim", "السعودية", Origin.OTHER),
         // الجهني بملف قاعدة abdullah_aljuhani — فولدره المكتوب 3awwaal كان
         // ميتًا 404 فرُقِّع إلى الحيِّ الموثَّق 3awwaad داخل الملف نفسه
         Reciter("juhany", "عبد الله عواد الجهني", "abdullah_aljuhani", "السعودية", Origin.OTHER),
         Reciter("ali_jaber", "علي جابر", "ali_jaber", "السعودية", Origin.OTHER),
+        // v2.3.0 — الترتيب حسب الدولة: السعودية كلها أولًا ثم الكويت
+        // (العفاسي) ثم الإمارات (بو خاطر) ثم اليمن (فارس عباد)
+        Reciter("alafasy", "مشاري العفاسي", "mishary_alafasy", "الكويت", Origin.OTHER),
+        Reciter("bukhatir", "صلاح بو خاطر", "salah_bukhatir", "الإمارات", Origin.OTHER),
         Reciter("fares_abbad", "فارس عباد", "fares_abbad", "اليمن", Origin.OTHER),
     )
 

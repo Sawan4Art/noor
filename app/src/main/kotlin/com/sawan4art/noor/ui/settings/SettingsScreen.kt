@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -247,6 +248,14 @@ fun SettingsScreen(
                     summary = "",
                     onOpen = { section = "general-prophet" },
                 )
+                // v2.3.0 — قسم جديد داخل (عام) بتوجيه المالك:
+                // «قسم جديد داخل (عام) في الإعدادات لتفعيل/إيقاف التذكير بسنن الصلاة»
+                SectionRow(
+                    icon = NoorIcons.Adhkar,
+                    title = "التذكير بسنن الصلاة",
+                    summary = "",
+                    onOpen = { section = "general-sunan" },
+                )
                 SectionRow(
                     icon = NoorIcons.Moon,
                     title = "كتم أصوات الهاتف",
@@ -290,6 +299,19 @@ fun SettingsScreen(
         ) {
             SectionCard {
                 ProphetSection()
+            }
+        }
+        // v2.3.0 — صفحة عام الفرعية — التذكير بسنن الصلاة (اختياري)
+        "general-sunan" -> SectionPage(
+            title = "التذكير بسنن الصلاة",
+            onBack = { section = "general" },
+        ) {
+            SectionCard {
+                AdhanSection(
+                    adhan = adhanPrefs,
+                    actions = adhanActions,
+                    page = com.sawan4art.noor.ui.settings.adhan.AdhanPage.SUNAN,
+                )
             }
         }
         // alpha34: مذهب العصر داخل صفحة طريقة الحساب بأمر المالك —
@@ -1741,6 +1763,9 @@ private fun UpdatesSection(
     val scheme = MaterialTheme.colorScheme
     val busy = updateState is UpdateUiState.Checking
 
+    // v2.3.0 — Padding علوي مناسب فلا يُقص العنوان ولا الكارت الأول،
+    // والتضييق الرأسي العام يجعل الصفحة ثابتةً بلا سكرولٍ زائد
+    Spacer(Modifier.height(6.dp))
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = "النسخة الحالية",
@@ -1811,6 +1836,8 @@ private fun UpdatesSection(
         onClick = onCheckUpdates,
         enabled = !busy,
         shape = RoundedCornerShape(14.dp),
+        // v2.3.0 — توحيد الأزرار: ارتفاعٌ واحدٌ ومحاذاةٌ متمركزة
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = scheme.primary,
             contentColor = scheme.onPrimary,
@@ -1824,7 +1851,12 @@ private fun UpdatesSection(
             )
             Spacer(Modifier.size(8.dp))
         }
-        Text("تحقق من التحديثات الآن")
+        Text(
+            "تحقق من التحديثات الآن",
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            softWrap = false,
+        )
     }
     // ===== التحديث التلقائي (v1.89 بلاغ المالك: «اضف في قسم التحديثات
     // ميزه التحديث التلقائى واضف امكانيه اختيار تنزيل التحديث التلقائي
@@ -1922,17 +1954,7 @@ private fun UpdatesSection(
                         color = scheme.error,
                     )
                     Spacer(Modifier.height(8.dp))
-                    Button(
-                        onClick = onDownloadUpdate,
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = scheme.secondary,
-                            contentColor = scheme.onSecondary,
-                        ),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("إعادة المحاولة")
-                    }
+                    UpdatesButton(text = "إعادة المحاولة", onClick = onDownloadUpdate)
                 }
                 is DownloadState.NeedsPermission -> {
                     Text(
@@ -1942,59 +1964,19 @@ private fun UpdatesSection(
                         color = scheme.secondary,
                     )
                     Spacer(Modifier.height(8.dp))
-                    Button(
-                        onClick = onDownloadUpdate,
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = scheme.secondary,
-                            contentColor = scheme.onSecondary,
-                        ),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("تحديث الآن (${updateState.info.sizeText})")
-                    }
+                    UpdatesButton(text = "تحديث الآن (${updateState.info.sizeText})", onClick = onDownloadUpdate)
                 }
                 is DownloadState.Done -> {
-                    Button(
-                        onClick = onDownloadUpdate,
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = scheme.secondary,
-                            contentColor = scheme.onSecondary,
-                        ),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("فتح مثبِّت التحديث")
-                    }
+                    UpdatesButton(text = "فتح مثبِّت التحديث", onClick = onDownloadUpdate)
                 }
                 DownloadState.Idle -> {
-                    Button(
-                        onClick = onDownloadUpdate,
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = scheme.secondary,
-                            contentColor = scheme.onSecondary,
-                        ),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("تحديث الآن (${updateState.info.sizeText})")
-                    }
+                    UpdatesButton(text = "تحديث الآن (${updateState.info.sizeText})", onClick = onDownloadUpdate)
                 }
             }
         }
         is UpdateUiState.Failed -> {
             Spacer(Modifier.height(10.dp))
-            Button(
-                onClick = onCheckUpdates,
-                shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = scheme.secondary,
-                    contentColor = scheme.onSecondary,
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text("إعادة المحاولة")
-            }
+            UpdatesButton(text = "إعادة المحاولة", onClick = onCheckUpdates)
         }
         else -> Unit
     }
@@ -2007,6 +1989,8 @@ private fun UpdatesSection(
     }
     // **v2.1.9 — زرا الموقع الدائمان** (بلاغ المالك): فتح الموقع
     // ومشاركة رابطه — دائمان بقسم التحديثات وسهولة الوصول
+    // v2.3.0 — توحيد الأزرار: نفس الارتفاع والشكل والخط، وأيقونةٌ
+    // متمركزةٌ مع النص، والنص لا يُكسر («وايفاي فقط»، «فتح الموقع»)
     Row(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier.fillMaxWidth(),
@@ -2022,11 +2006,21 @@ private fun UpdatesSection(
                     )
                 }
             },
-            modifier = Modifier.weight(1f),
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = scheme.secondaryContainer,
+                contentColor = scheme.onSecondaryContainer,
+            ),
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
         ) {
             Icon(Icons.Filled.ExitToApp, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
-            Text("فتح الموقع")
+            Text(
+                "فتح الموقع",
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                softWrap = false,
+            )
         }
         Button(
             onClick = {
@@ -2042,12 +2036,49 @@ private fun UpdatesSection(
                     )
                 }
             },
-            modifier = Modifier.weight(1f),
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = scheme.secondaryContainer,
+                contentColor = scheme.onSecondaryContainer,
+            ),
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
         ) {
             Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
-            Text("مشاركة الرابط", maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelSmall)
+            Text(
+                "مشاركة الرابط",
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                softWrap = false,
+            )
         }
+    }
+}
+
+/**
+ * v2.3.0 — زر التحديثات الموحّد: عرضٌ كامل وارتفاعٌ ثابت ٤٨dp
+ * وزاوية ١٤dp ونمط خط labelLarge — كل أزرار القسم بعين الوصفة
+ * فلا تفاوت بين الكبيرة والصغيرة، والنص متمركزٌ ولا يُكسر.
+ */
+@Composable
+private fun UpdatesButton(text: String, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        shape = RoundedCornerShape(14.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.secondary,
+            contentColor = MaterialTheme.colorScheme.onSecondary,
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp),
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }
 
@@ -2074,10 +2105,13 @@ private fun NetworkOption(
             text = label,
             style = MaterialTheme.typography.labelLarge,
             color = if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
+            // v2.3.0 — «وايفاي فقط» و«أي شبكة» سطرٌ واحدٌ لا يُكسر
+            maxLines = 1,
+            softWrap = false,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+                .padding(horizontal = 8.dp, vertical = 8.dp),
         )
     }
 }

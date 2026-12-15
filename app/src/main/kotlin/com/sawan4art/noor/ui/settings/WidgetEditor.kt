@@ -574,7 +574,10 @@ private fun WidgetElementPreview(
             snapshot.rows.forEachIndexed { i, row ->
                 Box(
                     modifier = Modifier
-                        .weight(1f),
+                        .weight(1f)
+                        // v2.3.0 — نَفَسٌ صغيرٌ لكل عمودٍ فلا يلصق عمودُ الفجر
+                        // (أقصى اليمين في RTL) نصُّه بالحافة ويُقص
+                        .padding(horizontal = 2.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {

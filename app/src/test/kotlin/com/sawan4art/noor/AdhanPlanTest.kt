@@ -204,4 +204,57 @@ class AdhanPlanTest {
         assertEquals(2, events.size)
         assertEquals(tuesday.plusMinutes(10), events[1].at)
     }
+
+    // ===== v2.3.0 — التذكير بسنن الصلاة (اختياري، توجيه المالك) =====
+
+    @Test
+    fun `السنن القبلية بعد الأذان بدقيقة والبعدية بعد الإقامة بالمدة المحددة`() {
+        val t = nextTuesdayNoon()
+        val settings = defaults.copy(
+            iqamahEnabled = true,
+            sunanPreEnabled = true,
+            sunanPostEnabled = true,
+            sunanPostMinutes = 12,
+        )
+        val events = AdhanPlan.eventsForPrayer(PrayerTimeKey.ASR, "العصر", t, settings)
+
+        assertEquals(4, events.size)
+        assertEquals(AdhanEventKind.ADHAN, events[0].kind)
+        assertEquals(AdhanEventKind.IQAMAH, events[1].kind)
+        // القبليّة: بعد الأذان بدقيقة واحدة
+        assertEquals(AdhanEventKind.SUNAN_PRE, events[2].kind)
+        assertEquals(t.plusMinutes(1), events[2].at)
+        // البعدية: بعد الإقامة بمُدة المستخدم (١٢ دقيقة هنا)
+        assertEquals(AdhanEventKind.SUNAN_POST, events[3].kind)
+        assertEquals(t.plusMinutes(22), events[3].at)
+    }
+
+    @Test
+    fun `السنن مطفاة افتراضيا فلا حدث إضافي أبدا`() {
+        val t = nextTuesdayNoon()
+        val settings = defaults.copy(iqamahEnabled = true)
+        val events = AdhanPlan.eventsForPrayer(PrayerTimeKey.MAGHRIB, "المغرب", t, settings)
+        assertEquals(2, events.size)
+        val settings2 = defaults.copy(sunanPreEnabled = true) // القبليّة بلا إقامة
+        val events2 = AdhanPlan.eventsForPrayer(PrayerTimeKey.MAGHRIB, "المغرب", t, settings2)
+        // القبليّة وحدها: أذان + قبليّة
+        assertEquals(2, events2.size)
+        assertEquals(AdhanEventKind.SUNAN_PRE, events2[1].kind)
+        assertEquals(t.plusMinutes(1), events2[1].at)
+    }
+
+    @Test
+    fun `البعدية لا تظهر بلا إقامة والشروق لا سنن لها`() {
+        val t = nextTuesdayNoon()
+        val settings = defaults.copy(sunanPostEnabled = true, sunanPostMinutes = 10)
+        val events = AdhanPlan.eventsForPrayer(PrayerTimeKey.ISHA, "العشاء", t, settings)
+        // بلا إقامة: أذانٌ وحده — البعدية بعد الإقامة فلا وجود لها هنا
+        assertEquals(1, events.size)
+
+        val sunrise = AdhanPlan.eventsForPrayer(
+            PrayerTimeKey.SUNRISE, "الشروق", t,
+            defaults.copy(sunanPreEnabled = true, sunanPostEnabled = true),
+        )
+        assertTrue("الشروق ليست صلاة فلا أذان ولا سنن لها", sunrise.isEmpty())
+    }
 }

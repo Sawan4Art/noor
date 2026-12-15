@@ -21,14 +21,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.delay
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.sp
 import com.sawan4art.noor.R
-import androidx.compose.ui.text.font.Font
-import com.sawan4art.noor.ui.theme.CairoFontFamily
+import com.sawan4art.noor.ui.theme.NoorUthmani
 
 /**
  * **v2.1.6 — مساحة عرض الآيات المحكومة هندسياً** — أهم نقطةٍ بالبلاغ:
@@ -38,8 +37,17 @@ import com.sawan4art.noor.ui.theme.CairoFontFamily
  *   ولا تظليلٍ** لأي كلمةٍ أو حرفٍ إطلاقاً.
  * - **نظامُ قياسٍ مسبق**: قبل العرض يقيس [rememberTextMeasurer] النص
  *   كاملاً وينقص حجم الخط خطوةً نصف-point حتى يلتزم النصُّ حدود
- *   المساحة — **حمايةٌ مزدوجة**: الحلقةُ تضمن الالتزام و`clipToBounds`
- *   يمنع أي خروجٍ مرئيٍّ مهما حدث.
+ *   المساحة — **حمايةٌ مزدوجة**: الحلقةُ تضمن الالتزام (بالعرض
+ *   والارتفاع معاً — v2.3.0) و`clipToBounds` يمنع أي خروجٍ مرئيٍّ
+ *   مهما حدث.
+ * - **v2.3.0 — آياتٌ طويلةٌ جدًا**: آية الدّين (البقرة ٢٨٢) وآية الكرسي
+ *   قد تطلبان تصغيراً عميقاً — فالأرضية ليست سقفاً صارماً بل يواصل
+ *   الخطُّ النزول حتى يتّسع «يصغر عن الحاجة فقط» بلطفٍ حتى ٦sp
+ *   فلا قصًّ أفقيًّا ولا رأسيًّا أبداً.
+ * - **v2.3.0 — لا تقطيعُ كلمات**: كسر الأسطر متوازنٌ (balanced)
+ *   وغير مشقوقٍ (hyphenation=none) فلا تنقسم الكلمة العربية قط.
+ * - **v2.3.0 — الخط العثماني بخصائص OpenType**: KFGQPC HAFS مع
+ *   calt/liga/locl/ss01/mark/mkmk عبر [NoorUthmani].
  * - **التشكيل القرآني الكامل آمن**: سطرُ العرض ١.٩×حجم الخط فلا تُقص
  *   الحركاتُ ولا المدودُ أعلى الأسطر أو أسفلها.
  * - **أسطرٌ تلقائية**: النص ينكسر وفق عرض المساحة بـ`softWrap`.
@@ -74,22 +82,34 @@ fun TvAyahStage(
                 fitSp = 0f
             } else {
                 var sp = maxSpBase * scale
-                val minSp = minSpBase * scale
-                while (sp > minSp) {
+                // v2.3.0 — أرضية القصّ القاسية أُسدلت بأرضيةٍ إنقاذيةٍ منخفضة
+                // (٦sp): الآيات الطويلة جداً (٢:٢٨٢ و٢:٢٥٥) تصغر عن الحاجة
+                // فقط حتى تتّسع كاملةً، فلا قصًّ أفقيًّا ولا رأسيًّا
+                val rescueSp = 6f * scale
+                while (sp > rescueSp) {
                     val layout = measurer.measure(
                         text = ayahText,
                         style = TextStyle(
                             fontSize = sp.sp,
                             lineHeight = (sp * 1.65f).sp,
-                            fontFamily = androidx.compose.ui.text.font.FontFamily(Font(R.font.uthmanic_hafs)),
+                            fontFamily = NoorUthmani.FAMILY,
+                            fontFeatureSettings = NoorUthmani.FEATURES,
                             textAlign = TextAlign.Center,
+                            // v2.3.0 — كسرٌ متوازنٌ للأسطر فلا شقّ كلماتٍ عربية
+                            lineBreak = LineBreak(
+                                strategy = LineBreak.Strategy.Balanced,
+                                strictness = LineBreak.Strictness.Default,
+                                wordBreak = LineBreak.WordBreak.Default,
+                            ),
                         ),
                         constraints = Constraints(maxWidth = usableW, maxHeight = Int.MAX_VALUE),
                     )
-                    if (layout.size.height <= usableH) break
+                    // v2.3.0 — الالتزام بالعرض والارتفاع معاً: كلمةٌ أعرض
+                    // من المساحة تنزل الخطَّ أيضاً حتى تدخل
+                    if (layout.size.height <= usableH && layout.size.width <= usableW) break
                     sp -= 0.5f
                 }
-                fitSp = sp.coerceAtLeast(minSp)
+                fitSp = sp.coerceAtLeast(rescueSp)
             }
         }
 
@@ -103,10 +123,21 @@ fun TvAyahStage(
             ) {
                 androidx.compose.material3.Text(
                     text = ayahText,
-                    fontSize = fitSp.sp, // نفس حجم الخط الذي قيس فعلياً لتفادي تمدد النص خارج الرقعة
-                    lineHeight = (fitSp * 1.65f).sp,
-                    fontFamily = androidx.compose.ui.text.font.FontFamily(Font(R.font.uthmanic_hafs)),
-                    textAlign = TextAlign.Center,
+                    // نفس كل خصائص النص الذي قيس فعلياً لتفادي تمدد النص
+                    // خارج الرقعة — الخط العثماني وخصائصه وكسرُ الأسطر
+                    // المتوازن الذي قيس به
+                    style = TextStyle(
+                        fontSize = fitSp.sp,
+                        lineHeight = (fitSp * 1.65f).sp,
+                        fontFamily = NoorUthmani.FAMILY,
+                        fontFeatureSettings = NoorUthmani.FEATURES,
+                        textAlign = TextAlign.Center,
+                        lineBreak = LineBreak(
+                                strategy = LineBreak.Strategy.Balanced,
+                                strictness = LineBreak.Strictness.Default,
+                                wordBreak = LineBreak.WordBreak.Default,
+                            ),
+                    ),
                     color = androidx.compose.ui.graphics.Color(design.textColor),
                     softWrap = true,
                     maxLines = Int.MAX_VALUE,

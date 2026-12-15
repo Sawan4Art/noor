@@ -22,9 +22,20 @@ object TafsirEditions {
     /** معرّف الطبعة الافتراضية */
     const val MUYASSAR_ID = "ar.muyassar"
 
+    /**
+     * **v2.3.0 — لغة الطبعة** (توجيه المالك: «أضف دعم التفاسير باللغة
+     * الإنجليزية بجانب العربية») — للعربي عرضٌ RTL بخط النسخ، وللإنجليزية
+     * عرضٌ LTR بخط النظام الواضح (لا العثماني).
+     */
+    enum class TafsirLang(val label: String) {
+        ARABIC("عربي"),
+        ENGLISH("English"),
+    }
+
     data class Edition(
         val id: String,
         val arabicName: String,
+        val lang: TafsirLang = TafsirLang.ARABIC,
     )
 
     val MUYASSAR = Edition(MUYASSAR_ID, "التفسير الميسر")
@@ -34,10 +45,22 @@ object TafsirEditions {
     val TABARI = Edition("ar.tabari", "تفسير الطبري")
     val SAADI = Edition("ar.saadi", "تفسير السعدي")
 
-    /** الترتيب المعروض — الميسر أولًا ثم الكتب بالاعتماد */
-    val ALL: List<Edition> = listOf(MUYASSAR, JALALAYN, KATHEER, QURTUBI, TABARI, SAADI)
+    /**
+     * **v2.3.0 — ابن كثير بالإنجليزية (المختصر)** — مصدره الموثق:
+     * Quran.com API (المعرّف en-tafisr-ibn-kathir — «Ibn Kathir
+     * (Abridged)» بالإنجليزية) نُقل آيةً آيةٍ (٦٢٣٦ آية) إلى
+     * أصول الحزمة بنفس صيغة الطبعات العربية — مدمجٌ بلا إنترنت،
+     * ولا نصاً مكتوباً يدوياً.
+     */
+    val EN_KATHEER = Edition("en.katheer", "Tafsir Ibn Kathir", TafsirLang.ENGLISH)
+
+    /** الترتيب المعروض — العربي أولًا (الميسر ثم الكتب) ثم الإنجليزية */
+    val ALL: List<Edition> = listOf(MUYASSAR, JALALAYN, KATHEER, QURTUBI, TABARI, SAADI, EN_KATHEER)
 
     fun byId(id: String): Edition? = ALL.firstOrNull { it.id == id }
+
+    /** طبعات لغةٍ معينة — لفلترة المبدّل باختيار «عربي / English / الاثنين» */
+    fun ofLang(lang: TafsirLang): List<Edition> = ALL.filter { it.lang == lang }
 
     /**
      * اسم طبعةٍ للعرض مع سقوطٍ آمن — المعرّف المجهول يعود نصًّا خامًا

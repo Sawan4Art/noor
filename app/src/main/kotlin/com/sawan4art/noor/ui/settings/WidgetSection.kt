@@ -12,8 +12,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
@@ -398,10 +400,15 @@ fun WidgetSection(widgetId: Int = -1) {
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
                     // الشريط العلوي — رجوعٌ وعنوانٌ وحفظ
+                    // v2.3.0 — حشوة شريط الحالة كانت مفقودة فكان «رجوع»
+                    // والترويسة يُرسمان تحت السماعة/الكاميرا فيقصّان على
+                    // أجهزة الشاشة الثقبية — والترويسة أصغرُ بسطرٍ واحدٍ
+                    // فلا تتزاحم مع زرّي الرجوع والحفظ
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .statusBarsPadding()
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                     ) {
                         Text(
@@ -416,11 +423,13 @@ fun WidgetSection(widgetId: Int = -1) {
                         )
                         Text(
                             text = "معاينة الويدجت — الحجم الأصلي",
-                            fontSize = 15.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f),
                             textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            softWrap = false,
                         )
                         Text(
                             text = if (savedFlash) "حُفظ ✓" else "حفظ",
@@ -487,7 +496,12 @@ fun WidgetSection(widgetId: Int = -1) {
         ) {
             Surface(
                 color = MaterialTheme.colorScheme.surface,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    // v2.3.0 — حشوة شريط الحالة والتنقل: الترويسة لا تُقص
+                    // والمحتوى لا يلاصق حواف الشاشة
+                    .statusBarsPadding()
+                    .navigationBarsPadding(),
             ) {
                 Column(
                     modifier = Modifier
@@ -508,11 +522,13 @@ fun WidgetSection(widgetId: Int = -1) {
                         )
                         Text(
                             text = "لوحة ألوان الويدجت — مستقلة",
-                            fontSize = 15.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f),
                             textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            softWrap = false,
                         )
                     }
                     Spacer(Modifier.height(8.dp))
@@ -673,25 +689,37 @@ internal fun ThemeChip(text: String, selected: Boolean, onClick: () -> Unit) {
 @Composable
 private fun AccentGrid(selectedId: String, onSelect: (String) -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        AccentPalette.All.chunked(10).forEach { rowColors ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                rowColors.forEach { accent ->
-                    val color = accent.day.primary
-                    val selected = accent.id == selectedId
-                    Box(
-                        modifier = Modifier
-                            .size(30.dp)
-                            .clip(CircleShape)
-                            .background(color)
-                            .border(
-                                width = if (selected) 2.5.dp else 1.dp,
-                                color = if (selected) scheme.onSurface
-                                else scheme.outline.copy(alpha = 0.35f),
-                                shape = CircleShape,
-                            )
-                            .clickable { onSelect(accent.id) },
-                    )
+    // v2.3.0 — عدد الدوائر في الصف **محسوبٌ من العرض الفعلي** (توجيه
+    // المالك: «منع قصّ أول دائرة على اليمين وضبط الأعمدة/Padding لتظهر
+    // كاملة»): كان الصف ثابتاً بعشر دوائرٍ (٣٧٢dp) أعرض من المتاح على
+    // شاشة ٣٦٠dp فتُقص أول دائرة على اليمين في RTL — الآن الصفوف
+    // تتكيّف فتظهر الدوائر كلها كاملةً مهما كان مقاس الشاشة
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val circle = 30.dp
+        val gap = 8.dp
+        val perRow = ((maxWidth + gap) / (circle + gap))
+            .toInt()
+            .coerceIn(4, AccentPalette.All.size)
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            AccentPalette.All.chunked(perRow).forEach { rowColors ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    rowColors.forEach { accent ->
+                        val color = accent.day.primary
+                        val selected = accent.id == selectedId
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(color)
+                                .border(
+                                    width = if (selected) 2.5.dp else 1.dp,
+                                    color = if (selected) scheme.onSurface
+                                    else scheme.outline.copy(alpha = 0.35f),
+                                    shape = CircleShape,
+                                )
+                                .clickable { onSelect(accent.id) },
+                        )
+                    }
                 }
             }
         }

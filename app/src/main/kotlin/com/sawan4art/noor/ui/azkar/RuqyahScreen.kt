@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -35,11 +36,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sawan4art.noor.data.mushaf.MushafDb
+import com.sawan4art.noor.ui.theme.NoorUthmani
 import com.sawan4art.noor.domain.azkar.Ruqyah
 import com.sawan4art.noor.domain.mushaf.MushafSurahs
 import com.sawan4art.noor.ui.theme.NoorPageTitle
@@ -61,13 +66,18 @@ fun RuqyahScreen(onBack: () -> Unit) {
     val context = LocalContext.current
 
     // نصوص الآيات من قاعدة المصحف — قراءةٌ واحدة خلفيةً ثم ثابتة
-    var verseTexts by remember { mutableStateOf<Map<Ruqyah.VerseRef, String>>(emptyMap()) }
+    // **v2.3.0 — النص العثماني الخام يُعرض كما هو** (توجيه المالك:
+    // «إصلاح تقطيع الحروف وفساد التشكيل في الآيات داخل قسم الأذكار»)
+    // — الخط المرفق kfgqpc_hafs_uthmanic_script يحمل كل العلامات
+    // العثمانية فالحروف متصلة والتشكيل في مكانه **بدون أي تحويل**،
+    // ورقم الآية ﴿٢﴾ وحده بخط النسخ العادي لأن HAFS بلا زخرفة ﴿﴾
+    var verseTexts by remember { mutableStateOf<Map<Ruqyah.VerseRef, List<Pair<String, Int>>>>(emptyMap()) }
     LaunchedEffect(Unit) {
         verseTexts = withContext(Dispatchers.IO) {
             Ruqyah.VERSES.associateWith { ref ->
-                (ref.from..ref.to).joinToString("\n") { ayah ->
+                (ref.from..ref.to).map { ayah ->
                     val text = MushafDb.ayahText(context, ref.sura, ayah).orEmpty()
-                    "$text ﴿${MushafSurahs.arabicDigits(ayah)}﴾"
+                    text to ayah
                 }
             }
         }
@@ -153,11 +163,29 @@ fun RuqyahScreen(onBack: () -> Unit) {
                                         color = scheme.primary,
                                     )
                                     Spacer(Modifier.height(6.dp))
+                                    // v2.3.0 — الآية بخط HAFS العثماني بخصائص
+                                    // OpenType ورقمُها بالخط العادي — ارتفاع
+                                    // سطرٍ ٢×حجم الخط فلا يُقص تشكيلٌ ولا مد
                                     Text(
-                                        text = verseTexts[ref] ?: "…",
-                                        fontSize = 17.sp,
-                                        lineHeight = 30.sp,
-                                        color = scheme.onSurface,
+                                        text = buildAnnotatedString {
+                                            (verseTexts[ref] ?: emptyList()).forEachIndexed { i, (text, ayah) ->
+                                                if (i > 0) append('\n')
+                                                withStyle(SpanStyle(
+                                                    fontFamily = NoorUthmani.FAMILY,
+                                                    fontFeatureSettings = NoorUthmani.FEATURES,
+                                                    fontSize = 18.sp,
+                                                )) { append(text) }
+                                                append(" ﴿")
+                                                withStyle(SpanStyle(fontSize = 14.sp)) {
+                                                    append(MushafSurahs.arabicDigits(ayah))
+                                                }
+                                                append("﴾")
+                                            }
+                                        },
+                                        style = LocalTextStyle.current.copy(
+                                            color = scheme.onSurface,
+                                            lineHeight = 36.sp,
+                                        ),
                                         textAlign = TextAlign.Right,
                                         modifier = Modifier.fillMaxWidth(),
                                     )

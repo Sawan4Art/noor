@@ -88,6 +88,10 @@ object AlarmScheduler {
             muteEnabled = prefs.muteEnabled,
             muteMinutes = prefs.muteMinutes,
             fridayMuteMinutes = prefs.fridayMuteMinutes,
+            // v2.3.0 — إعدادات التذكير بسنن الصلاة (اختياري)
+            sunanPreEnabled = prefs.sunanPreEnabled,
+            sunanPostEnabled = prefs.sunanPostEnabled,
+            sunanPostMinutes = prefs.sunanPostMinutes,
         )
 
         // مواقيت اليوم + الغد + بعده — ثلاثة أيام تكفي حتى لو لم يُفتح التطبيق
@@ -111,6 +115,14 @@ object AlarmScheduler {
                     isHanafi = settings.isHanafi,
                 )
                 for (key in PrayerTimeKey.entries) {
+                    // v2.3.0 — «وقت الشروق ليس صلاة: لا أذان، ولا إقامة،
+                    // ولا إشعار حان وقت الصلاة، ولا تفعيل لكتم الصوت
+                    // التلقائي بناءً عليه» (توجيه المالك) — كان مسار
+                    // الكتم بلا أذان وتذكيرات الصلوات يمرّان على الشروق
+                    // فتُجدول لها أحداثٌ صامتة؛ الآن تُسقط من الجدولة
+                    // كلها هنا وبقية المسارات (الخطّة والإشعارات والقادم)
+                    // تسقطها أصلاً
+                    if (key == PrayerTimeKey.SUNRISE) continue
                     val t = times[key]
                     if (t.isBefore(now)) continue
                     if (muteOnly) {

@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -227,19 +228,26 @@ fun HomeScreen(
         // متغيره الجمله التاليه هي هذا العمل صدقة جارية لي و لأبي و أمي
         // نسألكم صالح الدعاء» — بلا دوران ولا تبديل مع قلب الثيم،
         // تظهر هذه الجملة وحدها دائماً
+        // v2.3.0 — توجيه المالك: «صغّر حجم الخط لأقصى حجم قابل للقراءة
+        // بحيث يظهر في سطر واحد فقط مع تقليل المساحة الرأسية» — تقليصٌ
+        // تلقائيٌّ يبدأ من ١١sp وينحدر نصفَ نقطةٍ حتى يتّسع السطر كله
+        // بلا لفّ ولا كسر، بارتفاع سطرٍ محكمٍ فتوفّر المساحةَ الرأسية
+        // للهيدر المربع الذي يربحها بـweight(1f) فيمتدّ رأسيًّا
+        var sadaqahSp by remember { mutableFloatStateOf(11f) }
         Text(
             text = SADAQAH_LINE,
-            // v1.99 — بلاغ المالك: «تغصر جمله هذا العمل صدقه بحيث تكون
-            // بخط اصغر غير مؤذي للشكل العام و في نفس الوقت سهل القراءه»
-            // — ١٣←١١sp (نحو ١٥٫٤ الفعلية بمقياس التطبيق المثبت) مع
-            // خفض ارتفاع السطر: أصغرَ وأهدأ ولا يزال قارئاً مريحاً
             style = MaterialTheme.typography.labelSmall.copy(
-                fontSize = 11.sp,
-                lineHeight = 16.sp,
+                fontSize = sadaqahSp.sp,
+                lineHeight = (sadaqahSp + 4f).sp,
             ),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
-            maxLines = 2,
+            maxLines = 1,
+            softWrap = false,
+            onTextLayout = { result ->
+                // أكبرُ خطٍّ يتّسع في سطرٍ واحد — ينزل نصف نقطةٍ حتى يقيسر
+                if (result.hasVisualOverflow && sadaqahSp > 8f) sadaqahSp -= 0.5f
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .alpha(0.75f),

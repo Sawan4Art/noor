@@ -99,6 +99,25 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
             return
         }
 
+        if (kind == "SUNAN_PRE" || kind == "SUNAN_POST") {
+            // v2.3.0 — إشعار السنن (اختياري، توجيه المالك): تذكيرٌ صامتٌ
+            // بالسنن القبلية بعد الأذان بدقيقة، أو البعدية بعد الإقامة
+            // بالمُدة المحددة — والمفتاح يُفحص لحظة الدقّ فإذا أُطفئ
+            // قبل الموعد سقط الإشعار فوراً بلا تأخير
+            val p = runCatching {
+                kotlinx.coroutines.runBlocking { SettingsRepository(context).adhanPrefsOnce() }
+            }.getOrNull() ?: return
+            val pre = kind == "SUNAN_PRE"
+            if (pre && !p.sunanPreEnabled) return
+            if (!pre && !p.sunanPostEnabled) return
+            AlarmService.postSunanNotice(
+                context,
+                pre = pre,
+                prayerName = intent.getStringExtra(EXTRA_NAME) ?: "",
+            )
+            return
+        }
+
         if (kind == "MUTE_ONLY") {
             // v1.92 — الكتم بلا أذان (بلاغ المالك): كتمٌ صامتٌ عند وقت
             // كل صلاةٍ ولو الأذان مطفأً — المدة من إعدادات الكتم لحظة

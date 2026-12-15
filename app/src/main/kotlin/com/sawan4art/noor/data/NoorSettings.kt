@@ -71,6 +71,15 @@ data class AdhanPrefs(
      * مطفآن، وإيقافُه يعكس الوضع فوراً.
      */
     val muteWithoutAdhan: Boolean = false,
+    /**
+     * **v2.3.0 — التذكير بسنن الصلاة** (اختياري، توجيه المالك) —
+     * القبليّة: تنبيهٌ صامتٌ بعد الأذان بدقيقة واحدة؛ البعدية: تنبيهٌ
+     * صامتٌ بعد الإقامة بالمُدة المحددة (افتراضي ١٠ دقائق) — ومفاتيحهما
+     * تُفحص لحظة الدقّ فلا إشعارٍ لمن أطفأه قبل الموعد.
+     */
+    val sunanPreEnabled: Boolean = false,
+    val sunanPostEnabled: Boolean = false,
+    val sunanPostMinutes: Int = 10,
     val customAdhanPath: String = "",
     val customAdhanName: String = "",
     val customIqamahPath: String = "",
@@ -375,6 +384,10 @@ class SettingsRepository(private val context: Context) {
         val FRIDAY_IQAMAH_GAP = intPreferencesKey("friday_iqamah_gap_minutes")
         val MUTE_ENABLED = booleanPreferencesKey("adhan_mute_enabled")
         val MUTE_WITHOUT_ADHAN = booleanPreferencesKey("adhan_mute_without_adhan")
+        // v2.3.0 — مفاتيح التذكير بسنن الصلاة (اختياري)
+        val SUNAN_PRE_ENABLED = booleanPreferencesKey("sunan_pre_enabled")
+        val SUNAN_POST_ENABLED = booleanPreferencesKey("sunan_post_enabled")
+        val SUNAN_POST_MINUTES = intPreferencesKey("sunan_post_minutes")
         val MUTE_MINUTES = intPreferencesKey("adhan_mute_minutes")
         val MUTE_CANCEL_ON_UNLOCK = booleanPreferencesKey("adhan_mute_cancel_on_unlock")
         // مدة كتم الجمعة بعد الأذان الأول (v1.82 — افتراضي ٩٠ د حتى ٣ ساعات)
@@ -480,6 +493,9 @@ class SettingsRepository(private val context: Context) {
             ),
             muteEnabled = p[Keys.MUTE_ENABLED] ?: false,
             muteWithoutAdhan = p[Keys.MUTE_WITHOUT_ADHAN] ?: false,
+            sunanPreEnabled = p[Keys.SUNAN_PRE_ENABLED] ?: false,
+            sunanPostEnabled = p[Keys.SUNAN_POST_ENABLED] ?: false,
+            sunanPostMinutes = AdhanGaps.clampGap(p[Keys.SUNAN_POST_MINUTES] ?: 10),
             muteMinutes = AdhanGaps.clampGap(p[Keys.MUTE_MINUTES] ?: 10),
             fridayMuteMinutes = AdhanGaps.clampFridayMute(p[Keys.FRIDAY_MUTE_MINUTES] ?: AdhanGaps.DEFAULT_FRIDAY_MUTE_MINUTES),
             muteCancelOnUnlock = p[Keys.MUTE_CANCEL_ON_UNLOCK] ?: true,
@@ -676,6 +692,21 @@ class SettingsRepository(private val context: Context) {
      */
     suspend fun setMuteWithoutAdhan(on: Boolean) {
         context.noorDataStore.edit { it[Keys.MUTE_WITHOUT_ADHAN] = on }
+    }
+
+    /** v2.3.0 — مفاتيح التذكير بسنن الصلاة — والمراقب يعيد الجدولة تلقائياً */
+    suspend fun setSunanPreEnabled(on: Boolean) {
+        context.noorDataStore.edit { it[Keys.SUNAN_PRE_ENABLED] = on }
+    }
+
+    suspend fun setSunanPostEnabled(on: Boolean) {
+        context.noorDataStore.edit { it[Keys.SUNAN_POST_ENABLED] = on }
+    }
+
+    suspend fun setSunanPostMinutes(minutes: Int) {
+        context.noorDataStore.edit {
+            it[Keys.SUNAN_POST_MINUTES] = minutes.coerceIn(1, 120)
+        }
     }
 
     /** ساعات النوم للتذكير (v1.92) — تفعيلٌ وأوقات البدء والانتهاء بالدقائق */
