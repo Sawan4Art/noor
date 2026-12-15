@@ -1,15 +1,22 @@
 package com.sawan4art.noor.domain.mushaf
 
 /**
- * قائمة تضم 30 اختياراً صوتياً من قراء القرآن، وروابطها كلها مباشرة من
- * EveryAyah. تمت مطابقة أسماء المجلدات مع فهرس التلاوات المنشور للمصدر؛
- * لا توجد مصادر بديلة أو مسارات احتياطية خارج EveryAyah.
+ * قائمة تضم ٣٠ اختيارًا صوتيًّا من قراء القرآن — **مصدر الروابط قاعدة
+ * القارئ المحلية وحدها** (توجيه المالك 2026-12-15: «إزالة مولد الروابط
+ * نهائيًا… الاعتماد الكامل على ٣٠ ملف SQLite محليًّا ملفٌّ لكل قارئ»).
+ * كل قارئٍ هنا يقابله ملفٌّ بنفس مفتاح [Reciter.dbKey] في
+ * `assets/reciters_db/` وروابط آياته كلها في عمود `url` بداخله، تُقرأ
+ * عبر [com.sawan4art.noor.data.mushaf.ReciterDatabaseManager] — لا
+ * يُبنى أي رابطٍ في الكود ولا تُشتق من مجلداتٍ ولا قوالب.
  *
- * المعرفات ثابتة للحفاظ على اختيارات المستخدم المحفوظة، وأي معرف قديم
- * لم يعد موجوداً يعود بأمان إلى القارئ الافتراضي العفاسي.
+ * المعرفات الثلاثون ثابتةٌ للحفاظ على اختيارات المستخدم المحفوظة
+ * ومجلدات صوته المنزَّلة، وكل معرفٍ قديمٍ لم يعد موجودًا (أُزيل نعينع
+ * والسديس لعدم وجود ملفَّي قاعدةٍ لهما ضمن الثلاثين) يعود بأمانٍ إلى
+ * القارئ الافتراضي العفاسي. والجدد (عبد الباسط المجود، إدريس أبكر)
+ * بمعرفاتٍ جديدةٍ من مفتاحي ملفَّي قاعدتيهما.
  *
- * الترتيب: 10 اختيارات مصرية (مع الحفاظ على نسختي المنشاوي والحصري المجودتين) ثم 20 اختياراً من بقية البلدان.
- * جميع الملفات تستخدم نمط SSSAAA.mp3 (ثلاث خانات للسورة وثلاث للآية).
+ * الترتيب: ١٠ اختيارات مصرية (نسختا المنشاوي والحصري المجودتان ونسخة
+ * عبد الباسط المجود الجديدة بينها) ثم ٢٠ اختيارًا من بقية البلدان.
  */
 object QuranReciters {
 
@@ -18,63 +25,63 @@ object QuranReciters {
 
     /** الشيخ الواحد — معرّف ثابت يُخزَّن ويُقرأ من الإعدادات */
     data class Reciter(
-        /** معرّف ثابت لاتيني — مفتاح الملفات والإعدادات */
+        /** معرّف ثابت لاتيني — مفتاح الملفات المنزَّلة والإعدادات */
         val id: String,
         /** اسمه كما يُعرف بين الناس */
         val name: String,
-        /** مجلد صوته في مصدر التلاوات (everyayah/data/…) */
-        val folder: String,
+        /** مفتاح ملف قاعدته المحلية — اسم الملف في assets/reciters_db/ */
+        val dbKey: String,
         /** بلد النسب — مصر أو غيرها */
         val country: String,
         val origin: Origin,
     )
 
-    /** مجلد التلاوات المفتوح — مصدر الروابط والتنزيل معاً */
-    const val DATA_BASE_URL = "https://everyayah.com/data"
-
-    // ===== الاختيارات المصرية العشرة: كل الاختيارات المصرية السابقة محفوظة =====
+    // ===== الاختيارات المصرية العشرة: كل الاختيارات المصرية المحفوظة =====
+    // + عبد الباسط المجود (ملف قاعدةٍ جديدٍ ضمن الثلاثين المعتمدة)
 
     private val EGYPTIAN = listOf(
-        Reciter("abdelbaset", "عبد الباسط عبد الصمد", "Abdul_Basit_Murattal_192kbps", "مصر", Origin.EGYPTIAN),
-        Reciter("minshawi", "محمد صديق المنشاوي", "Minshawy_Murattal_128kbps", "مصر", Origin.EGYPTIAN),
-        Reciter("minshawi_mujawwad", "المنشاوي المجود", "Minshawy_Mujawwad_192kbps", "مصر", Origin.EGYPTIAN),
-        Reciter("husary", "محمود خليل الحصري", "Husary_128kbps", "مصر", Origin.EGYPTIAN),
-        Reciter("husary_mujawwad", "الحصري المجود", "Husary_128kbps_Mujawwad", "مصر", Origin.EGYPTIAN),
-        Reciter("al_banna", "محمود علي البنا", "mahmoud_ali_al_banna_32kbps", "مصر", Origin.EGYPTIAN),
-        Reciter("tablaway", "محمد محمود الطبلاوي", "Mohammad_al_Tablaway_128kbps", "مصر", Origin.EGYPTIAN),
-        Reciter("jibreel", "محمد جبريل", "Muhammad_Jibreel_128kbps", "مصر", Origin.EGYPTIAN),
-        Reciter("neana", "أحمد نعينع", "Ahmed_Neana_128kbps", "مصر", Origin.EGYPTIAN),
-        Reciter("hajjaj", "علي حجاج السويسي", "Ali_Hajjaj_AlSuesy_128kbps", "مصر", Origin.EGYPTIAN),
+        Reciter("abdelbaset", "عبد الباسط عبد الصمد", "abdulbasit_murattal", "مصر", Origin.EGYPTIAN),
+        Reciter("abdelbaset_mujawwad", "عبد الباسط - مجود", "abdulbasit_mujawwad", "مصر", Origin.EGYPTIAN),
+        Reciter("minshawi", "محمد صديق المنشاوي", "minshawy_murattal", "مصر", Origin.EGYPTIAN),
+        Reciter("minshawi_mujawwad", "المنشاوي المجود", "minshawy_mujawwad", "مصر", Origin.EGYPTIAN),
+        Reciter("husary", "محمود خليل الحصري", "husary_murattal", "مصر", Origin.EGYPTIAN),
+        Reciter("husary_mujawwad", "الحصري المجود", "husary_mujawwad", "مصر", Origin.EGYPTIAN),
+        Reciter("al_banna", "محمود علي البنا", "mahmoud_albanna", "مصر", Origin.EGYPTIAN),
+        Reciter("tablaway", "محمد محمود الطبلاوي", "mohammad_al_tablaway", "مصر", Origin.EGYPTIAN),
+        Reciter("jibreel", "محمد جبريل", "muhammad_jibreel", "مصر", Origin.EGYPTIAN),
+        Reciter("hajjaj", "علي حجاج السويسي", "ali_hajjaj_alsuesy", "مصر", Origin.EGYPTIAN),
     )
 
-    // ===== الاختيارات من غير المصريين الثمانية عشر =====
+    // ===== الاختيارات من غير المصريين العشرين =====
+    // السديس ونعينع أُزيلا: ملفَّ قاعدةٍ لم يَعُد لهما ضمن الثلاثين
 
     private val OTHER = listOf(
-        Reciter("sudais", "عبد الرحمن السديس", "Abdurrahmaan_As-Sudais_192kbps", "السعودية", Origin.OTHER),
-        Reciter("muaiqly", "ماهر المعيقلي", "MaherAlMuaiqly128kbps", "السعودية", Origin.OTHER),
-        Reciter("qatami", "ناصر القطامي", "Nasser_Alqatami_128kbps", "السعودية", Origin.OTHER),
-        Reciter("dossary", "ياسر الدوسري", "Yasser_Ad-Dussary_128kbps", "السعودية", Origin.OTHER),
-        Reciter("alafasy", "مشاري راشد العفاسي", "Alafasy_128kbps", "الكويت", Origin.OTHER),
-        Reciter("basfar", "عبد الله بصفر", "Abdullah_Basfar_192kbps", "السعودية", Origin.OTHER),
-        Reciter("shaatree", "أبو بكر الشاطري", "Abu_Bakr_Ash-Shaatree_128kbps", "السعودية", Origin.OTHER),
-        Reciter("ajamy", "أحمد بن علي العجمي", "ahmed_ibn_ali_al_ajamy_128kbps", "السعودية", Origin.OTHER),
-        Reciter("ghamdi", "سعد الغامدي", "Ghamadi_40kbps", "السعودية", Origin.OTHER),
-        Reciter("hani_rifai", "هاني الرفاعي", "Hani_Rifai_192kbps", "السعودية", Origin.OTHER),
-        Reciter("hudhaify", "علي الحذيفي", "Hudhaify_128kbps", "السعودية", Origin.OTHER),
-        // مجلد الأخضر مُصحَّح (2026-12-14): القديم Ibrahim_Akhdar_64kbps
-        // ميت 404 على EveryAyah — المجلد الصحيح المُتحقَّق منه 32kbps
-        Reciter("ibrahim_akhdar", "إبراهيم الأخضر", "Ibrahim_Akhdar_32kbps", "السعودية", Origin.OTHER),
-        Reciter("ayyoub", "محمد أيوب", "Muhammad_Ayyoub_128kbps", "السعودية", Origin.OTHER),
-        Reciter("shuraym", "سعود الشريم", "Saood_ash-Shuraym_128kbps", "السعودية", Origin.OTHER),
-        Reciter("parhizgar", "شهريار برهيزكار", "Parhizgar_48kbps", "إيران", Origin.OTHER),
-        Reciter("bukhatir", "صلاح عبد الرحمن بو خاطر", "Salaah_AbdulRahman_Bukhatir_128kbps", "الإمارات", Origin.OTHER),
-        Reciter("muhsin_alqasim", "محسن القاسم", "Muhsin_Al_Qasim_192kbps", "السعودية", Origin.OTHER),
-        Reciter("juhany", "عبد الله عواد الجهني", "Abdullaah_3awwaad_Al-Juhaynee_128kbps", "السعودية", Origin.OTHER),
-        Reciter("ali_jaber", "علي جابر", "Ali_Jaber_64kbps", "السعودية", Origin.OTHER),
-        Reciter("fares_abbad", "فارس عباد", "Fares_Abbad_64kbps", "اليمن", Origin.OTHER),
+        Reciter("muaiqly", "ماهر المعيقلي", "maher_almuaiqly", "السعودية", Origin.OTHER),
+        Reciter("qatami", "ناصر القطامي", "nasser_alqatami", "السعودية", Origin.OTHER),
+        Reciter("dossary", "ياسر الدوسري", "yasser_aldosari", "السعودية", Origin.OTHER),
+        Reciter("alafasy", "مشاري راشد العفاسي", "mishary_alafasy", "الكويت", Origin.OTHER),
+        // الأخضر بملف قاعدة ibrahim_alakhdar (مجلد 32kbps هو الحيُّ الموثَّق)
+        Reciter("ibrahim_akhdar", "إبراهيم الأخضر", "ibrahim_alakhdar", "السعودية", Origin.OTHER),
+        Reciter("basfar", "عبد الله بصفر", "abdullah_basfar", "السعودية", Origin.OTHER),
+        Reciter("shaatree", "أبو بكر الشاطري", "abu_bakr_alshatri", "السعودية", Origin.OTHER),
+        Reciter("ajamy", "أحمد بن علي العجمي", "ahmed_alajamy", "السعودية", Origin.OTHER),
+        Reciter("ghamdi", "سعد الغامدي", "saad_alghamdi", "السعودية", Origin.OTHER),
+        Reciter("hani_rifai", "هاني الرفاعي", "hani_alrefai", "السعودية", Origin.OTHER),
+        Reciter("hudhaify", "علي الحذيفي", "ali_alhudhaify", "السعودية", Origin.OTHER),
+        Reciter("ayyoub", "محمد أيوب", "muhammad_ayyoub", "السعودية", Origin.OTHER),
+        Reciter("shuraym", "سعود الشريم", "saud_alshuraim", "السعودية", Origin.OTHER),
+        Reciter("idrees_abkar", "إدريس أبكر", "idrees_abkar", "السعودية", Origin.OTHER),
+        Reciter("parhizgar", "شهريار برهيزكار", "shahriyar_parhizgar", "إيران", Origin.OTHER),
+        Reciter("bukhatir", "صلاح عبد الرحمن بو خاطر", "salah_bukhatir", "الإمارات", Origin.OTHER),
+        Reciter("muhsin_alqasim", "محسن القاسم", "muhsin_alqasim", "السعودية", Origin.OTHER),
+        // الجهني بملف قاعدة abdullah_aljuhani — فولدره المكتوب 3awwaal كان
+        // ميتًا 404 فرُقِّع إلى الحيِّ الموثَّق 3awwaad داخل الملف نفسه
+        Reciter("juhany", "عبد الله عواد الجهني", "abdullah_aljuhani", "السعودية", Origin.OTHER),
+        Reciter("ali_jaber", "علي جابر", "ali_jaber", "السعودية", Origin.OTHER),
+        Reciter("fares_abbad", "فارس عباد", "fares_abbad", "اليمن", Origin.OTHER),
     )
 
-    /** الثلاثون اختياراً — المصريون أولاً ثم بقية القراء */
+    /** الثلاثون اختيارًا — المصريون أولًا ثم بقية القراء */
     val ALL: List<Reciter> = EGYPTIAN + OTHER
 
     /** مقرئ التلاوة الافتراضي — العفاسي (كان هو المصدر الوحيد قبلهما) */
@@ -82,10 +89,6 @@ object QuranReciters {
 
     /** الشيخ بالمعرّف — ومعرّف غريب يسير بأمان إلى الافتراضي */
     fun byId(id: String): Reciter = ALL.firstOrNull { it.id == id } ?: ALL.first { it.id == DEFAULT_ID }
-
-    /** الرابط الوحيد المعتمد لتنزيل آية للقارئ المحدد. */
-    fun ayahUrl(reciter: Reciter, sura: Int, ayah: Int): String =
-        "$DATA_BASE_URL/${reciter.folder}/${QuranAudioMath.ayahFileName(sura, ayah)}"
 
     /** عدد عناصر القراء المصريين */
     const val EGYPTIAN_COUNT = 10
@@ -98,13 +101,16 @@ object QuranReciters {
 }
 
 /**
- * رياضيات ملفات صوت الآيات — اسم الملف الموحّد «٣ أرقام للسورة + ٣
- * أرقام للآية» (البقرة ٢٥٥ = 002255.mp3) وأسماء المسارات وعدّ الملفات
- * المتوقع لكل تنزيل — وحدات نقية تُختبر آلياً بلا أندرويد.
+ * رياضيات ملفات صوت الآيات — أسماء **الملفات المحلية** المنزَّلة على
+ * الجهاز (اسم الملف الموحّد «٣ أرقام للسورة + ٣ أرقام للآية» — البقرة
+ * ٢٥٥ = 002255.mp3) ومساراتها وعدّ الملفات المتوقع لكل تنزيل — وحدات
+ * نقية تُختبر آليًّا بلا أندرويد. هذا التسميةُ المحليةُ للملفات المنزَّلة
+ * فقط وليست توليد روابطٍ: روابط التلاوة تأتي من عمود `url` في قاعدة
+ * القارئ عبر ReciterDatabaseManager ولا تُبنى هنا إطلاقًا.
  */
 object QuranAudioMath {
 
-    /** اسم ملف آية — السورة ثلاث خانات والآية ثلاث خانات */
+    /** اسم ملف آية منزَّلة — السورة ثلاث خانات والآية ثلاث خانات */
     fun ayahFileName(sura: Int, ayah: Int): String {
         val s = sura.coerceIn(1, 114)
         val a = ayah.coerceAtLeast(1)

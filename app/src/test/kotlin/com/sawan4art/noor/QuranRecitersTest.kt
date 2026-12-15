@@ -10,47 +10,69 @@ import org.junit.Test
 
 class QuranRecitersTest {
     @Test
-    fun catalogContainsThirtyUniqueEveryAyahChoices() {
+    fun catalogContainsThirtyUniqueReciterDatabases() {
         assertEquals(30, QuranReciters.COUNT)
         assertEquals(30, QuranReciters.ALL.size)
         assertEquals(30, QuranReciters.ALL.map { it.id }.toSet().size)
-        assertEquals(30, QuranReciters.ALL.map { it.folder }.toSet().size)
+        assertEquals(30, QuranReciters.ALL.map { it.dbKey }.toSet().size)
         assertEquals(30, QuranReciters.ALL.map { it.name }.toSet().size)
         assertEquals(10, QuranReciters.ALL.count { it.origin == QuranReciters.Origin.EGYPTIAN })
         assertEquals(20, QuranReciters.ALL.count { it.origin == QuranReciters.Origin.OTHER })
     }
 
     @Test
-    fun allChoicesBuildOnlyEveryAyahUrls() {
-        QuranReciters.ALL.forEach { reciter ->
-            assertEquals(
-                "https://everyayah.com/data/${reciter.folder}/002255.mp3",
-                QuranReciters.ayahUrl(reciter, 2, 255),
-            )
+    fun everyReciterMapsToItsLocalDatabaseFile() {
+        // مفاتيح ملفات القواعد في assets/reciters_db/ — توجيه المالك:
+        // «لا تغيّر أسماء reciter_key لأنها مرتبطة بأسماء الملفات»
+        val expected = mapOf(
+            "alafasy" to "mishary_alafasy",
+            "abdelbaset" to "abdulbasit_murattal",
+            "abdelbaset_mujawwad" to "abdulbasit_mujawwad",
+            "minshawi" to "minshawy_murattal",
+            "minshawi_mujawwad" to "minshawy_mujawwad",
+            "husary" to "husary_murattal",
+            "husary_mujawwad" to "husary_mujawwad",
+            "al_banna" to "mahmoud_albanna",
+            "tablaway" to "mohammad_al_tablaway",
+            "qatami" to "nasser_alqatami",
+            "dossary" to "yasser_aldosari",
+            "ibrahim_akhdar" to "ibrahim_alakhdar",
+            "juhany" to "abdullah_aljuhani",
+            "hajjaj" to "ali_hajjaj_alsuesy",
+            "ajamy" to "ahmed_alajamy",
+            "idrees_abkar" to "idrees_abkar",
+        )
+        expected.forEach { (id, dbKey) -> assertEquals(dbKey, QuranReciters.byId(id).dbKey) }
+        // كل مفتاح بصيغة اسم ملفٍ آمنة: حروف لاتينية وأرقام وشرطات سفلية
+        QuranReciters.ALL.forEach {
+            assertTrue("${it.dbKey} ليس اسم ملفٍ آمناً", it.dbKey.matches(Regex("[a-z0-9_]+")))
         }
     }
 
     @Test
-    fun allPreviousChoicesAndFourRestoredRecitersRemainAvailable() {
-        val previousIds = listOf(
+    fun stableChoicesRemainAndRemovedOnesAreTheDatabaselessTwo() {
+        // المحفوظ من القائمة السابقة كلُّه باقٍ بمعرفاته نفسها
+        val kept = listOf(
             "abdelbaset", "minshawi", "minshawi_mujawwad", "husary", "husary_mujawwad",
-            "al_banna", "tablaway", "sudais", "muaiqly", "qatami", "dossary", "alafasy",
+            "al_banna", "tablaway", "muaiqly", "qatami", "dossary", "alafasy",
+            "jibreel", "hajjaj", "basfar", "shaatree", "ajamy", "ghamdi",
+            "hani_rifai", "hudhaify", "ibrahim_akhdar", "ayyoub", "shuraym",
+            "parhizgar", "bukhatir", "muhsin_alqasim", "juhany", "ali_jaber",
+            "fares_abbad",
         )
-        assertTrue(previousIds.all { id -> QuranReciters.ALL.any { it.id == id } })
-        val expected = mapOf(
-            "al_banna" to "mahmoud_ali_al_banna_32kbps",
-            "tablaway" to "Mohammad_al_Tablaway_128kbps",
-            "qatami" to "Nasser_Alqatami_128kbps",
-            "dossary" to "Yasser_Ad-Dussary_128kbps",
-            // الأخضر مُصحَّح (v2.1.20) — القديم Ibrahim_Akhdar_64kbps ميت 404
-            "ibrahim_akhdar" to "Ibrahim_Akhdar_32kbps",
-        )
-        expected.forEach { (id, folder) -> assertEquals(folder, QuranReciters.byId(id).folder) }
+        assertTrue(kept.all { id -> QuranReciters.ALL.any { it.id == id } })
+        // الجدد بمعرفاتهم الجديدة
+        assertTrue(QuranReciters.ALL.any { it.id == "abdelbaset_mujawwad" })
+        assertTrue(QuranReciters.ALL.any { it.id == "idrees_abkar" })
+        // أُزيلا لعدم وجود ملفَّي قاعدةٍ لهما ضمن الثلاثين المعتمدة
+        assertFalse(QuranReciters.ALL.any { it.id == "sudais" })
+        assertFalse(QuranReciters.ALL.any { it.id == "neana" })
     }
 
     @Test
     fun unknownSavedReciterFallsBackToDefault() {
         assertEquals("alafasy", QuranReciters.DEFAULT_ID)
+        assertEquals("alafasy", QuranReciters.byId("sudais").id)
         assertEquals("alafasy", QuranReciters.byId("unknown-old-id").id)
     }
 }

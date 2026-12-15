@@ -2559,8 +2559,8 @@ private fun BottomSheet(
  *   بينها دون ربط مشغّلات MediaPlayer يدوياً.
  * • **الضغطة تُشغّل فوراً** — لا حوارَ تنزيلٍ ولا انتظارَ سورةٍ
  *   كاملة: الآية المطلوبة وحدها تُنزَّل إن غابت ([AyahAudioCache.ensureAyah]
- *   بمسارها الثلاثي: everyayah ← مرآتنا ← islamic.network) وتُحفَظ
- *   بالجهاز، وطلبُها التالي يعود **لحظياً من الذاكرة بلا إنترنت**.
+ *   برابطها من قاعدة القارئ المحلية) وتُحفَظ بالجهاز، وطلبُها التالي
+ *   يعود **لحظياً من الذاكرة بلا إنترنت**.
  * • **التحميل المسبق** — أثناء سماع الآية تُجلَب تاليتها للذاكرة
  *   (نافذة [AyahAudioCache.PRELOAD_AHEAD]) وتُحضَّر مسبقاً وتُضاف
  *   إلى قائمة ExoPlayer لتبدأ تلقائياً عند نهاية سابقتها، وإن تأخر تحضيرُ
@@ -2675,6 +2675,12 @@ object MushafPlayer {
                     // Media3 يستدعي onPlayerError قبل انتقال حالة المشغل إلى IDLE؛
                     // فحص STATE_IDLE هنا كان يُسقط الخطأ الحقيقي أحياناً ويترك الجلسة معلّقة.
                     if (exo !== engine || !isCurrentMediaGeneration(exo)) return
+                    // طباعة الخطأ في Logcat كما يوجه المالك — بلا كتمٍ
+                    android.util.Log.w(
+                        "MushafPlayer",
+                        "Media3 onPlayerError code=${error.errorCode} name=${error.errorCodeName}",
+                        error,
+                    )
                     com.sawan4art.noor.util.CrashLog.breadcrumb(
                         "Media3 playback error code=${error.errorCode} name=${error.errorCodeName} " +
                             "cause=${error.cause?.javaClass?.simpleName} message=${error.message}",
@@ -2755,6 +2761,9 @@ object MushafPlayer {
         // محرك Media3 واحد طوال عمر عملية التطبيق. نوقفه ونفرغ عنصره الحالي
         // دون release؛ التشغيل التالي يضع MediaItem جديداً ثم prepare() من جديد.
         // هذا يمنع تراكم/تداخل جلسات المشغل عند التكرار أو تبديل القارئ.
+        // عقد المالك 2026-12-15: لا release بعد انتهاء الآية أو السورة
+        // ولا عند تبديل القارئ أو تكرار التشغيل إطلاقاً — المثيل الواحد
+        // يُعاد استعماله ولا يُنشأ الجديد إلا حين يغيب المحرك أصلًا.
         runCatching {
             engine?.pause()
             engine?.clearMediaItems()
@@ -2800,11 +2809,37 @@ object MushafPlayer {
             return
         }
         val exo = player(ctx)
+        // عقد المالك (إصلاح توقف الصوت بعد أول تشغيل): حين تكون كل آيات
+        // المُدى حاضرةً على الجهاز — تكرارُ جلسةٍ سابقة أو تشغيلٌ بعد
+        // اكتمال التحضير المسبق — تُبنى قائمة التشغيل كاملةً بـsetMediaItems
+        // بترتيب الآيات ثم prepare() ثم playWhenReady=true، فيدير Media3
+        // الانتقال بين الملفات بنفسه بلا تحميلٍ بين الآية وأختها.
+        val allPaths = if (gen == generation) {
+            withContext(Dispatchers.IO) {
+                queue.map { QuranAudioLibrary.localAyahPath(ctx, reciterId, it.sura, it.ayah) }
+            }
+        } else null
+        if (gen == generation && allPaths != null && allPaths.all { it != null }) {
+            queuedIndices.clear()
+            queuedIndices += queue.indices
+            exo.setMediaItems(
+                queue.mapIndexed { i, _ -> item(i, allPaths[i]!!, gen) },
+                index,
+                0L,
+            )
+            exo.prepare()
+            if (!paused) exo.playWhenReady = true
+            refreshProtection()
+            return
+        }
+        // أول تشغيلٍ للمُدى: الآية الجارية الآن وحدها بمسار setMediaItem
+        // ثم prepare() ثم playWhenReady=true (تبديل القارئ أو السورة يمر
+        // من هنا ذاته)، والبقية تُحضَّر مسبقًا وتتوالى عند انتهائها
         queuedIndices.clear()
         queuedIndices += index
         exo.setMediaItem(item(index, path, gen))
         exo.prepare()
-        if (!paused) exo.play()
+        if (!paused) exo.playWhenReady = true
         refreshProtection()
     }
 
@@ -2829,10 +2864,36 @@ object MushafPlayer {
         retryCounts.remove(playingIndex)
         val next = nextIndexOf(playingIndex)
         if (next == null) {
-            stop()
+            parkEngineAfterRange()
             return
         }
         scope.launch { loadAndPlay(next, gen) }
+    }
+
+    /**
+     * نهاية المُدى — عقد المالك (إصلاح توقف الصوت بعد أول تشغيل): لا
+     * إفناءً ولا release للمحرك عند انتهاء الآيات أو تبديل القارئ؛
+     * المحرك يُركَن إلى بداية مساره (seekTo(0) وplayWhenReady=false
+     * فقط) باقيًا جاهزًا للطلبات التالية، وتُنظَّف حالةُ الجلسة
+     * والإشعار وحدهما. المحرك الواحد يعاد استعماله كل الجلسات، ولا
+     * يُنشأ مثيلٌ جديدٌ إلا في player() حين يغيب المحرك أصلًا.
+     */
+    private fun parkEngineAfterRange() {
+        runCatching {
+            engine?.seekTo(0L)
+            engine?.playWhenReady = false
+        }
+        _playing.value = false
+        _state.value = State()
+        queue = emptyList()
+        playingIndex = 0
+        loop = false
+        paused = false
+        queuedIndices.clear()
+        retryCounts.clear()
+        _activeAyah.value = null
+        AyahAudioCache.protectedPaths = emptySet()
+        appContext?.let { com.sawan4art.noor.audio.QuranAudioService.stop(it) }
     }
 
     /** الملف الذي فشل فكّه يُحذف ويُعاد جلبه من المصادر؛ لا نعتبر وجوده دليلاً على سلامته. */

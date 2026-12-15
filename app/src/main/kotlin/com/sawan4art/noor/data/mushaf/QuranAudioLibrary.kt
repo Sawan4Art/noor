@@ -23,9 +23,10 @@ import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
 /**
  * مكتبة تنزيل أصوات القرآن.
- * EveryAyah هو المصدر الوحيد لكل القراء. تنزيل الآية والسورة يستخدمان
- * رابط EveryAyah نفسه، مع التحقق من MP3 والكتابة المؤقتة قبل الاعتماد.
- * التشغيل محلي من الملفات المكتملة فقط؛ لا توجد مرايا أو مصادر بديلة.
+ * الروابط تأتي من قواعد القرّاء المحلية (ReciterDatabaseManager — عمود
+ * url لكل آية) والملفات تنزل من EveryAyah الذي تشير إليها، مع التحقق
+ * من MP3 والكتابة المؤقتة قبل الاعتماد. التشغيل محلي من الملفات
+ * المكتملة فقط؛ لا مرايا ولا مصادر بديلة ولا توليد روابط.
  */
 object QuranAudioLibrary {
 
@@ -459,12 +460,18 @@ object QuranAudioLibrary {
         target: File,
     ): Boolean {
         if (isAudioFile(target)) return true
-        // الرابط الجاهز من قاعدة Firestore أولاً (بلاغ المالك 2026-12-14:
-        // «التطبيق ياخد من القاعده الرابط المراد بدون ما ينشئ هو الرابط»)
-        // — والبناء المحلي احتياطٌ عند تعذر الوصول كي لا تتوقف التلاوة،
-        // والقراءة خارج القفل فلا تعلَّق آيةٌ أخرى بانتظار الشبكة
-        val url = AyahUrlCatalog.ayahUrl(reciter.id, sura, ayah)
-            ?: QuranReciters.ayahUrl(reciter, sura, ayah)
+        // الرابط من قاعدة القارئ المحلية وحدها (توجيه المالك 2026-12-15:
+        // «إزالة مولد الروابط نهائيًا — كل الروابط في عمود url داخل الـDB»)
+        // — لا بناءً ولا قوالب: ما في القاعدة هو ما يُنزَّل، وغيابُ الصف
+        // فشلٌ صريحٌ ببصمةٍ لا رابطٌ مُختلَق. القراءة خارج القفل فلا
+        // تعلَّق آيةٌ أخرى بانتظار فتح القاعدة.
+        val url = ReciterDatabaseManager.getAyahUrl(context, reciter.dbKey, sura, ayah)
+        if (url == null) {
+            com.sawan4art.noor.util.CrashLog.breadcrumb(
+                "رابط الآية غائب في قاعدة القارئ ${reciter.dbKey} ($sura:$ayah)",
+            )
+            return false
+        }
         val lock = ayahFileLocks.computeIfAbsent(target.absolutePath) { Any() }
         return synchronized(lock) {
             if (isAudioFile(target)) {
@@ -527,9 +534,9 @@ object QuranAudioLibrary {
         sura: Int,
         ayah: Int,
     ): List<Pair<String, Boolean>> {
-        // الرابط الجاهز من القاعدة أولاً — والبناء المحلي احتياطاً (v2.1.20)
-        val url = AyahUrlCatalog.ayahUrl(reciter.id, sura, ayah)
-            ?: QuranReciters.ayahUrl(reciter, sura, ayah)
+        // الرابط من قاعدة القارئ المحلية وحدها — غيابه فحصٌ فاشلٌ صريح
+        val url = ReciterDatabaseManager.getAyahUrl(context, reciter.dbKey, sura, ayah)
+            ?: return listOf("قاعدة القارئ (${reciter.dbKey})" to false)
         return listOf(
             "EveryAyah (اتصال التطبيق)" to probeSource(url),
             "EveryAyah (مدير التنزيل)" to DownloadStack.probe(context, url).contains("النظام: ✓"),

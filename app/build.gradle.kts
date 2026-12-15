@@ -3,8 +3,6 @@ plugins {
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
-    // قاعدة روابط التلاوة — تفعيل إعدادات Firebase من app/google-services.json
-    alias(libs.plugins.google.services)
 }
 
 android {
@@ -74,8 +72,8 @@ android {
         // القاعده الرابط المراد بدون ما ينشئ هو الرابط منعا لاختلاف او
         // الخطاء عند انشاء الروابط» — قاعدة Firestore بروابطٍ جاهزةٍ
         // مُتحقَّق منها لكل آيةٍ لكل قارئٍ وتصحيح مجلد الأخضر الميت 404
-        versionCode = 50122
-        versionName = "2.1.20"
+        versionCode = 50123
+        versionName = "2.2.0"
         // اسم التطبيق الافتراضي لكل المتغيرات (v2.1.20 — إصلاح عيب 2.1.18:
         // الـdebug انكسر إذ الرمز في الـmanifest بلا resValue في هذا النمط،
         // وrelease وalpha يعرّفان الاسم الخاص بهما فوق هذا الافتراضي)
@@ -443,6 +441,12 @@ android {
         compose = true
         buildConfig = true
     }
+    // قواعد القرّاء الثلاثين في الأصول تُشحن غير مضغوطةٍ — فتح حجم الأصل
+    // بopenFd أثناء النسخ الذكي يحتاج ملفاً غير مضغوطٍ (توجيه المالك
+    // 2026-12-15: ٣٠ ملف .db ملفٌّ لكل قارئ)
+    androidResources {
+        noCompress.add("db")
+    }
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -460,8 +464,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.activity.compose)
-    // fragment حديث صريح — يطيح بـ1.1.0 الانتقالية من Firestore ويُسكِت
-    // خطأ lint الفيتال InvalidFragmentVersionForActivityResult (v2.1.20)
+    // fragment حديث صريح — يطيح بالنسخ الانتقالية القديمة 1.1.0 ويُسكِت
+    // خطأ lint الفيتال InvalidFragmentVersionForActivityResult
     implementation(libs.androidx.fragment.ktx)
 
     implementation(platform(libs.androidx.compose.bom))
@@ -474,10 +478,8 @@ dependencies {
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.kotlinx.coroutines.android)
 
-    // قاعدة روابط التلاوة — Firestore يقرأ الروابط الجاهزة لكل آية (v2.1.20)
-    implementation(platform(libs.firebase.bom))
-    implementation(libs.firebase.firestore)
-    implementation(libs.coroutines.play.services)
+    // روابط التلاوة من قواعد القرّاء المحلية (ReciterDatabaseManager)
+    // — لا اعتماديات Firebase إطلاقاً منذ 2026-12-15
 
 
     // مكتبة الأحاديث — Room على قاعدة SQLite جاهزة في الـ Assets مع فهرس FTS5
