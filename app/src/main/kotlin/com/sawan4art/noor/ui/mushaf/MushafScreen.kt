@@ -796,7 +796,7 @@ fun MushafScreen(
 
         // **v2.4.0 — شريط البث العلوي** (حزمة البث): اتصالٌ بأجهزة
         // كرومكاست وتحكّمٌ من الهاتف (تشغيل/إيقاف/التالي/السابق/إنهاء)
-        // بينما التلفزيون يشغّل التلاوة بنفسه — «الهاتف حرّ والتلفزيون شغال»
+        // والصوت من الهاتف نفسه (v2.4.1) — «الهاتف حرّ والتلفزيون شغال»
         if (castConnecting || casting || castChooserOpen) {
             Surface(
                 shape = RoundedCornerShape(14.dp),
@@ -812,7 +812,7 @@ fun MushafScreen(
                     if (casting) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = "يُبث إلى $castDeviceName — التلاوة على الشاشة الكبيرة",
+                                text = "يُبث إلى $castDeviceName — الصوت من هاتفك على الشاشة الكبيرة",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -1584,13 +1584,14 @@ private fun PlayOptionsCard(
                 subtitle = "الآيات ١–${MushafSurahs.arabicDigits(surahCount)} بغض النظر عن التحديد",
             ) { onPlay(MushafPlaylist.surahFull(surahCount)) }
             if (onCast != null) {
-                // **v2.4.0 — بث التلاوة إلى التلفزيون**: كرومكاست يشغّل
-                // الملفات من روابطها الأصلية بنفسه والهاتف حرّ للاستخدام
+                // **v2.4.1 — بث التلاوة إلى التلفزيون من الهاتف نفسه**:
+                // سيرفر داخل الهاتف يخدم الصوت على شبكة البيت والتلفزيون
+                // لا يحتاج إنترنت إطلاقًا والهاتف حرّ للاستخدام
                 PlayOptionRow(
                     icon = TvScreenIcon,
                     accent = accent,
                     title = "بث إلى شاشة كرومكاست",
-                    subtitle = span + " — على الشاشة الكبيرة والهاتف يبقى حرًا",
+                    subtitle = span + " — صوتك من هاتفك على الشاشة الكبيرة والهاتف يبقى حرًا",
                 ) { onCast(MushafPlaylist.selected(selection)) }
             }
         }

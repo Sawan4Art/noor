@@ -247,7 +247,7 @@ fun TvDisplaySection() {
             text = if (castAvailable == false)
                 "هذا الجهاز بلا خدمات جوجل (Play Services) فلا يعمل البث إلى كرومكاست — استخدم الخيار السلكي بالأسفل"
             else
-                "البث إلى Chromecast / Android TV: افتح المصحف ← ضغطة مطوّلة على الآية ← «تلاوة» ← «بث إلى شاشة كرومكاست» — التلفزيون يشغّل التلاوة بنفسه وهاتفك يبقى حرًّا للاستخدام العادي",
+                "البث إلى Chromecast / Android TV: افتح المصحف ← ضغطة مطوّلة على الآية ← «تلاوة» ← «بث إلى شاشة كرومكاست» — الصوت يبث من هاتفك نفسه عبر شبكة البيت (التلفزيون لا يحتاج إنترنت) وهاتفك يبقى حرًّا للاستخدام العادي",
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
             color = if (castAvailable == false) MaterialTheme.colorScheme.error

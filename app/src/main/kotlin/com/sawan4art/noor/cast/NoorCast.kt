@@ -18,6 +18,8 @@ import com.google.android.gms.cast.framework.SessionManagerListener
 import com.google.android.gms.cast.framework.media.RemoteMediaClient
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
+import com.sawan4art.noor.audio.QuranAudioService
+import com.sawan4art.noor.data.mushaf.AyahAudioCache
 import com.sawan4art.noor.domain.mushaf.MushafSurahs
 import com.sawan4art.noor.domain.mushaf.QuranReciters
 import com.sawan4art.noor.ui.mushaf.MushafPlayer
@@ -48,12 +50,14 @@ import kotlinx.coroutines.launch
  * نفسها (كأنها مرآة) فتبقى شاشة المصحف وعرض التلفاز السلكي وإشعار
  * التلاوة الثابت تعمل كلها من غير سطرٍ واحدٍ يتغير فيها.
  *
- * ## روابط الآيات
- * كل آيةٍ لها رابطها الأصلي في قاعدة القارئ
- * (`ReciterDatabaseManager.getAyahUrl`) — الرابط ذاته الذي ينزّله
- * التطبيق محلياً؛ يُرسَل للمستقبِل بعنوانه الشبكي فلا يُخلق رابطٌ
- * ولا تُنزَّل نسخةٌ إلى التلفزيون من ملفات الهاتف (كرومكاست لا
- * يشغّل ملفات الجهاز أصلًا).
+ * ## الصوت من الهاتف نفسه (v2.4.1 — توجيه المالك)
+ * بعد v2.4.0 بلاغ المالك: «غير مقبول تمامًا إن التلفزيون يحمل الآية
+ * من الرابط — أريد الصوت يبث من الهاتف هو» — فكل روابط القائمة تشير
+ * إلى **سيرفرٍ صغيرٍ داخل الهاتف** ([NoorStreamServer]) يخدم ملفات
+ * الآيات من ذاكرة التطبيق نفسها عبر شبكة البيت: الهاتف ينزّل الصوت
+ * مرةً واحدةً كعادته والشاشة تشرب من الهاتف — **التلفزيون لا يلمس
+ * الإنترنت إطلاقًا**، والروابط كلها محليةٌ بعنوان هاتفِك على
+ * الواي فاي.
  *
  * ## الهاتف حرّ
  * الجلسة تعيش في خدمة جوجل بلا شاشةٍ مجسّرة: المستخدم يقفل الهاتف
@@ -251,7 +255,7 @@ object NoorCast {
             _connecting.value = false
             _casting.value = true
             _deviceName.value = deviceName
-            showMessage("متصل بـ $deviceName — التلاوة تعمل على الشاشة الكبيرة والهاتف حرّ")
+            showMessage("متصل بـ $deviceName — الصوت يبث من هاتفك إلى الشاشة والهاتف حرّ")
             onSessionReady(session)
         }
 
@@ -371,10 +375,13 @@ object NoorCast {
     }
 
     /**
-     * تحميل قائمة الآيات على المستقبِل — كل آيةٍ MediaInfo برابطها
-     * الشبكي من قاعدة القارئ (Content ID) ونوع audio/mpeg وMetadata
-     * باسم السورة والقارئ (المطلوب حرفيًا في حزمة البث)، ثم مرآة
-     * الحالة في المحرك وإيقاف الصوت المحلي كي لا يزدوج.
+     * تحميل قائمة الآيات على المستقبِل — **الروابط كلها لسيرفر
+     * الهاتف نفسه** (v2.4.1: الصوت يبث من الهاتف والتلفزيون لا يلمس
+     * إنترنت): السيرفر يفتح بمنفذٍ عابرٍ، والآيات الغائبة تُنزَّل
+     * بالخلفية بنظام التطبيق الذكي نفسه والسيرفر ينتظرها إن طلبها
+     * المستقبِل قبل جاهزيتها، وكل آيةٍ MediaInfo برابطها المحلي
+     * (Content ID) ونوع audio/mpeg وMetadata باسم السورة والقارئ،
+     * ثم مرآة الحالة في المحرك وإيقاف الصوت المحلي كي لا يزدوج.
      */
     private fun loadQueue(reciterId: String, sura: Int, ayahs: List<Int>, loop: Boolean) {
         val ctx = appContext
@@ -387,32 +394,47 @@ object NoorCast {
         val tracks = ayahs.filter { it >= 1 }.distinct().map { MushafPlayer.Track(sura, it) }
         if (tracks.isEmpty()) return
 
-        // بناء بنود القائمة — الرابط من قاعدة القارئ وحدها؛ غيابُ رابط
-        // أي آيةٍ يُسقطها من القائمة مع تسجيلٍ صريح (لا روابط مُختلَقة)
+        // **سيرفر الهاتف أولًا** — بلا سيرفرٍ ولا عنوانٍ محليٍّ فلا
+        // بثًّا (هاتفٌ على بياناتٍ أو شبكةٍ بلا واي فاي): رسالةٌ واضحة
+        val port = NoorStreamServer.start(ctx)
+        if (port == null || NoorStreamServer.phoneLanIp() == null) {
+            Log.w(TAG, "لا شبكةٍ محليةٍ للبث (سيرفر=$port IP=${NoorStreamServer.phoneLanIp()})")
+            showMessage("البث يحتاج شبكة واي فاي مشتركة — تأكد أن الهاتف والتلفزيون على نفس شبكة البيت ثم أعد المحاولة")
+            return
+        }
+
+        val reciter = QuranReciters.byId(reciterId)
+        // **التنزيل يبدأ فورًا** بنظام التطبيق الذكي نفسه (العقد
+        // الواحد لا ينزّل مرتين) — والسيرفر ينتظر أي طلبٍ سابق
+        // جاهزيته فيتحمّل المستقبِل بدل أن يقفز فصلًا صامتًا
+        scope.launch {
+            for (track in tracks) {
+                runCatching { AyahAudioCache.ensureAyah(ctx, reciterId, sura, track.ayah) }
+                    .onFailure { t -> Log.w(TAG, "تنزيل آيةٍ للبث فشل ${sura}:${track.ayah}", t) }
+            }
+        }
+
+        // بناء بنود القائمة — الرابط المحلي لسيرفر الهاتف وحده؛
+        // فشلُ بناء أي رابطٍ يُسقط آيته مع تسجيلٍ صريح (لا روابط مُختلَقة)
         val items = mutableListOf<MediaQueueItem>()
         for (track in tracks) {
             val url = runCatching {
-                com.sawan4art.noor.data.mushaf.ReciterDatabaseManager.getAyahUrl(
-                    ctx,
-                    QuranReciters.byId(reciterId).dbKey,
-                    sura,
-                    track.ayah,
-                )
+                NoorStreamServer.ayahUrl(ctx, reciterId, sura, track.ayah)
             }.getOrElse { t ->
-                Log.w(TAG, "قراءة رابط الآية ${sura}:${track.ayah} فشلت", t)
+                Log.w(TAG, "بناء رابط الآية ${sura}:${track.ayah} فشل", t)
                 null
             }
             if (url.isNullOrBlank()) {
-                Log.w(TAG, "رابط الآية ${sura}:${track.ayah} غائب في قاعدة القارئ $reciterId — أُسقطت من قائمة البث")
-                CrashLog.breadcrumb("NoorCast: رابط ${sura}:${track.ayah} غائب للقارئ $reciterId")
+                Log.w(TAG, "رابط الآية ${sura}:${track.ayah} لم يُبنى — أُسقطت من قائمة البث")
+                CrashLog.breadcrumb("NoorCast: رابط محلي ${sura}:${track.ayah} فشل")
                 continue
             }
             // بناء Metadata بترقيم النسخة ٢١: putString يرجع void —
             // بياناتٌ على أسطر مستقلة (اسم السورة والقارئ للمستقبِل)
             val metadata = MediaMetadata(MediaMetadata.MEDIA_TYPE_MUSIC_TRACK)
             metadata.putString(MediaMetadata.KEY_TITLE, "سورة ${MushafSurahs.name(sura)} — آية ${MushafSurahs.arabicDigits(track.ayah)}")
-            metadata.putString(MediaMetadata.KEY_ARTIST, QuranReciters.byId(reciterId).name)
-            metadata.putString(MediaMetadata.KEY_SUBTITLE, "نور المسلم — بث التلاوة")
+            metadata.putString(MediaMetadata.KEY_ARTIST, reciter.name)
+            metadata.putString(MediaMetadata.KEY_SUBTITLE, "نور المسلم — بث من الهاتف عبر شبكة البيت")
             val info = MediaInfo.Builder(url)
                 .setStreamType(MediaInfo.STREAM_TYPE_BUFFERED)
                 .setContentType("audio/mpeg")
@@ -421,7 +443,7 @@ object NoorCast {
             items.add(MediaQueueItem.Builder(info).build())
         }
         if (items.isEmpty()) {
-            showMessage("روابط تلاوة هذا القارئ غير متاحة للبث — جرّب تشغيلها محليًا أولًا ثم أعد البث")
+            showMessage("لم تُبنَ قائمة البث — أعد المحاولة من زر البث")
             return
         }
 
@@ -437,17 +459,53 @@ object NoorCast {
         val request = MediaLoadRequestData.Builder()
             .setQueueData(queueData)
             .build()
-        Log.i(TAG, "تحميل قائمة البث: ${items.size} آية — سورة ${MushafSurahs.name(sura)} — قارئ $reciterId")
+        Log.i(TAG, "تحميل قائمة البث: ${items.size} آية — سورة ${MushafSurahs.name(sura)} — قارئ $reciterId — روابط سيرفر الهاتف")
         runCatching {
             client.load(request)
             // **إيقاف المحرك المحلي أثناء البث** (المطلوب: «أوقف/اكتم صوت
-            // ExoPlayer المحلي … لمنع الصوت المزدوج») — والمرآة تعمل من هنا
+            // ExoPlayer المحلي … لمنع الصوت المزدوج») — والمرآة تعمل من
+            // هنا، وخدمة التلاوة الأمامية تُشغَّل كي يعيش العمليةُ
+            // والسيرفرُ مع قفل الشاشة والخروج من التطبيق
             MushafPlayer.beginCastMirror(reciterId, sura, tracks, loop)
+            QuranAudioService.start(ctx)
             startMirrorTicker()
+            startNoResponseWatch()
         }.onFailure { t ->
             Log.w(TAG, "تحميل القائمة على المستقبِل فشل", t)
             CrashLog.breadcrumb("NoorCast: تحميل القائمة فشل: ${t.javaClass.simpleName}")
             showMessage("تعذّر إرسال التلاوة للشاشة — أعد المحاولة من زر البث")
+        }
+    }
+
+    /**
+     * **مراقبة «عزل الأجهزة» (AP isolation)** — إن لم يبدأ المستقبِل
+     * التحميل أو التشغيل خلال مهلةٍ فأغلب الظن الراوترُ يمنع تواصل
+     * الهاتف مع التلفزيون (خاصيةٌ شائعةٌ في راوترات الفنادق وبعض
+     * المنازل) أو التلفزيون على شبكةٍ أخرى — رسالةٌ تشرح ذلك بدل
+     * صمتٍ محيّر.
+     */
+    private var noResponseWatch: Job? = null
+
+    private fun startNoResponseWatch() {
+        noResponseWatch?.cancel()
+        noResponseWatch = scope.launch {
+            val deadline = System.currentTimeMillis() + 12_000
+            while (isActive && System.currentTimeMillis() < deadline) {
+                val st = session?.remoteMediaClient?.mediaStatus
+                val alive = st != null && (
+                    st.playerState == MediaStatus.PLAYER_STATE_PLAYING ||
+                        st.playerState == MediaStatus.PLAYER_STATE_BUFFERING ||
+                        st.playerState == MediaStatus.PLAYER_STATE_LOADING ||
+                        (st.playerState == MediaStatus.PLAYER_STATE_IDLE && st.currentItemId != null)
+                    )
+                if (alive) return@launch
+                delay(600)
+            }
+            if (_casting.value) {
+                Log.w(TAG, "المستقبِل لم يبدأ التشغيل خلال المهلة — اشتباه عزل AP أو شبكةٍ مختلفة")
+                CrashLog.breadcrumb("NoorCast: لا استجابة من المستقبِل — اشتباه AP isolation")
+                showMessage("الشاشة وصلت لكن التشغيل لم يبدأ — غالبًا الراوتر يمنع تواصل الهاتف بالتلفزيون (عزل AP) أو التلفزيون على شبكةٍ مختلفة: اجعلهما على نفس شبكة الواي فاي وأعد البث")
+            }
         }
     }
 
@@ -582,12 +640,17 @@ object NoorCast {
 
     /** تفكيك المرآة وحالتها — والصوت المحلي يستأنف عند النهاية الخارجية */
     private fun teardownMirror(resumeLocal: Boolean) {
+        noResponseWatch?.cancel()
+        noResponseWatch = null
         mirrorTicker?.cancel()
         mirrorTicker = null
         session = null
         _casting.value = false
         _connecting.value = false
         castTracks = emptyList()
+        // **سيرفر الهاتف يُغلق** مع نهاية الجلسة — لا منفذًا مفتوحًا
+        // بعد البث (v2.4.1)
+        NoorStreamServer.stop()
         MushafPlayer.endCastMirror(resumeLocal = resumeLocal)
     }
 }
