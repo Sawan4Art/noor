@@ -3,7 +3,7 @@
   "code": 50125,
   "apk": "noor-almuslim-2.4.0.apk",
   "size": 224485527,
-  "sha256": "ab698d97c64d2a8d3732b7f7ceb9308545d89de12786f9258a4ffe5946661ed8",
+  "sha256": "37571a66f472be9bf8f5a12f2d1877be79690eb870c9916f10d8f9c3a484ed73",
   "parts": [
     {
       "url": "https://sawan4art.github.io/noor/parts/noor-almuslim-2.4.0.part-00",
@@ -31,5 +31,5 @@
       "bytes": 23158935
     }
   ],
-  "updated": "2026-12-16T22:06:50Z"
+  "updated": "2026-12-16T22:08:31Z"
 }
