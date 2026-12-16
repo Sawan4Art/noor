@@ -72,8 +72,8 @@ android {
         // القاعده الرابط المراد بدون ما ينشئ هو الرابط منعا لاختلاف او
         // الخطاء عند انشاء الروابط» — قاعدة Firestore بروابطٍ جاهزةٍ
         // مُتحقَّق منها لكل آيةٍ لكل قارئٍ وتصحيح مجلد الأخضر الميت 404
-        versionCode = 50124
-        versionName = "2.3.0"
+        versionCode = 50125
+        versionName = "2.4.0"
         // اسم التطبيق الافتراضي لكل المتغيرات (v2.1.20 — إصلاح عيب 2.1.18:
         // الـdebug انكسر إذ الرمز في الـmanifest بلا resValue في هذا النمط،
         // وrelease وalpha يعرّفان الاسم الخاص بهما فوق هذا الافتراضي)
@@ -403,6 +403,12 @@ android {
                 storePassword = System.getenv("NOOR_KS_PASS")
                 keyAlias = System.getenv("NOOR_KEY_ALIAS")
                 keyPassword = System.getenv("NOOR_KEY_PASS")?.takeIf { it.isNotEmpty() } ?: System.getenv("NOOR_KS_PASS")
+                // **v2.4.0 — تفعيل التوقيع الثلاثي صراحةً** (حزمة التثبيت
+                // المطلوب: «تفعيل v1 + v2 + v3») — v1 للجهاز القديم جدًا،
+                // v2/v3 لأندرويد الحديث، وثلاثتها تعمل معًا بلا تعارض
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
             }
         }
     }
@@ -476,6 +482,9 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.media3.exoplayer)
+    // **v2.4.0 — Google Cast** (حزمة البث): كرومكاست يشغّل التلاوة على
+    // التلفزيون بنفسه — المحتوى يُبث لا الشاشة، والهاتف يبقى حرًّا
+    implementation(libs.play.services.cast.framework)
     implementation(libs.kotlinx.coroutines.android)
 
     // روابط التلاوة من قواعد القرّاء المحلية (ReciterDatabaseManager)

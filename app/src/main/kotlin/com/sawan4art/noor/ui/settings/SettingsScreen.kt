@@ -1939,8 +1939,12 @@ private fun UpdatesSection(
         )
     }
     // alpha48: زر «تحديث الآن» في الصفحة نفسها — التنزيل من داخل التطبيق
-    // بشريط تقدم ثم فتح مثبّت النظام، من هنا دائماً حتى بعد استبعاد
+    // بشريط تقدم ثم جلسة تثبيتٍ نظامية، من هنا دائماً حتى بعد استبعاد
     // حوار «ما الجديد» بـ«لاحقاً»
+    // **v2.4.0 — حالات جلسة التثبيت** (حزمة التثبيت): جارٍ التثبيت /
+    // فشل برسالة STATUS_* وخطوات جهازك / نجاح — وحوار التشخيص الذكي
+    var installDiagOpen by remember { mutableStateOf(false) }
+    val installDiag = (downloadState as? DownloadState.InstallFailed)?.diag
     when (updateState) {
         is UpdateUiState.Available -> {
             Spacer(Modifier.height(10.dp))
@@ -1959,7 +1963,7 @@ private fun UpdatesSection(
                 is DownloadState.NeedsPermission -> {
                     Text(
                         text = "سمح بنور من «التثبيت من مصادر غير معروفة» " +
-                            "ثم اضغط تحديث تاني — خطوة مرة واحدة بس",
+                            "ثم اضغط تحديث تاني — خطوة مرة واحدة بس (وبعد الرجوع بيتكمل لوحده)",
                         style = MaterialTheme.typography.bodySmall,
                         color = scheme.secondary,
                     )
@@ -1967,7 +1971,59 @@ private fun UpdatesSection(
                     UpdatesButton(text = "تحديث الآن (${updateState.info.sizeText})", onClick = onDownloadUpdate)
                 }
                 is DownloadState.Done -> {
-                    UpdatesButton(text = "فتح مثبِّت التحديث", onClick = onDownloadUpdate)
+                    // v2.4.0 — الملف جاهز وابتدأ تثبيته بجلسة النظام
+                    UpdatesButton(text = "تثبيت النسخة الآن", onClick = onDownloadUpdate)
+                }
+                // **v2.4.0 — الجلسة سُلّمت للنظام**: بانتظار تأكيد المستخدم
+                is DownloadState.Installing -> {
+                    Text(
+                        text = "جارٍ تثبيت النسخة… لو ظهرت نافذة النظام اضغط «تثبيت» بيده",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.secondary,
+                    )
+                }
+                // **v2.4.0 — فشل التثبيت**: رسالة STATUS_* بالعربي + خطوات
+                // جهازك باسم الشركة + زر إزالة النسخة عند التعارض
+                is DownloadState.InstallFailed -> {
+                    Text(
+                        text = downloadState.message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.error,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    if (downloadState.conflict) {
+                        UpdatesButton(
+                            text = "إلغاء تثبيت النسخة الحالية (حل التعارض)",
+                            onClick = {
+                                com.sawan4art.noor.data.update.UpdateManager.openDiagSettings(
+                                    com.sawan4art.noor.data.update.UpdateInstallDiagnostics.SettingsTarget.UNINSTALL_SELF,
+                                )
+                            },
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    if (installDiag != null) {
+                        UpdatesButton(text = "خطوات حل جهازك", onClick = { installDiagOpen = true })
+                        if (installDiag.target != com.sawan4art.noor.data.update.UpdateInstallDiagnostics.SettingsTarget.NONE) {
+                            Spacer(Modifier.height(8.dp))
+                            UpdatesButton(
+                                text = installDiag.targetLabel.ifBlank { "فتح الإعدادات" },
+                                onClick = {
+                                    com.sawan4art.noor.data.update.UpdateManager.openDiagSettings(installDiag.target)
+                                },
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    UpdatesButton(text = "إعادة المحاولة", onClick = onDownloadUpdate)
+                }
+                // **v2.4.0 — النجاح**
+                is DownloadState.Installed -> {
+                    Text(
+                        text = "تم تثبيت النسخة الجديدة بنجاح — لو طلب الجهاز إعادة فتح، افتح نور المسلم من جديد",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.secondary,
+                    )
                 }
                 DownloadState.Idle -> {
                     UpdatesButton(text = "تحديث الآن (${updateState.info.sizeText})", onClick = onDownloadUpdate)
@@ -1979,6 +2035,37 @@ private fun UpdatesSection(
             UpdatesButton(text = "إعادة المحاولة", onClick = onCheckUpdates)
         }
         else -> Unit
+    }
+    // **v2.4.0 — حوار خطوات التشخيص**: خطوات عربية بترقيم حسب عائلة
+    // الجهاز (شاومي/ريدمي/بوكو، أوبو/ريلمي، هواوي/هونر) وزر الإعدادات
+    if (installDiagOpen && installDiag != null) {
+        AlertDialog(
+            onDismissRequest = { installDiagOpen = false },
+            title = {
+                Text(
+                    text = installDiag.title,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            },
+            text = {
+                Column {
+                    installDiag.steps.forEach { step ->
+                        Text(
+                            text = step,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(vertical = 3.dp),
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = { installDiagOpen = false }) {
+                    Text("فهمت")
+                }
+            },
+            dismissButton = {},
+        )
     }
     // alpha37: احتياط المالك «اديني رابط للنسخ» — نسخ رابط الـ APK المباشر
     // إلى الحافظة ليُحمّل من أي متصفح

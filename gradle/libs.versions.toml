@@ -16,6 +16,9 @@ fragmentKtx = "1.8.6"
 work = "2.10.0"
 coil = "2.7.0"
 media3 = "1.11.1"
+# **v2.4.0 — إطار Google Cast** (حزمة البث: استبدال بث الشاشة بكرومكاست
+# حقيقي للمحتوى — RemoteMediaClient يشغّل التلاوة على التلفزيون)
+playServicesCastFramework = "21.5.0"
 junit = "4.13.2"
 desugar = "2.1.5"
 
@@ -40,6 +43,7 @@ androidx-room-compiler = { group = "androidx.room", name = "room-compiler", vers
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
 coil-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coil" }
 androidx-media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", version.ref = "media3" }
+play-services-cast-framework = { group = "com.google.android.gms", name = "play-services-cast-framework", version.ref = "playServicesCastFramework" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 desugar-jdk-libs = { group = "com.android.tools", name = "desugar_jdk_libs", version.ref = "desugar" }
 

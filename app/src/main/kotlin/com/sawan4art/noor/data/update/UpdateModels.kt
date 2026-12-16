@@ -94,8 +94,26 @@ sealed interface DownloadState {
     /** جارٍ التنزيل من جوّه التطبيق مباشرةً — بالنسبة المئوية (alpha53) */
     data class Running(val percent: Int) : DownloadState
 
-    /** اكتمل التنزيل — مثبّت النظام فُتح على الملف (ويُعاد فتحه بضغطة أخرى) */
+    /** اكتمل التنزيل — الملف جاهزٌ في ملفات التطبيق ويُفتح التثبيت به */
     data object Done : DownloadState
+
+    // **v2.4.0 — حالات جلسة التثبيت (PackageInstaller)** — حزمة
+    // التثبيت: كل STATUS_* له حالته ورسالته العربية واضحةً
+
+    /** الجلسة سُلّمت للنظام — بانتظار تأكيد المستخدم من نافذة النظام */
+    data object Installing : DownloadState
+
+    /** فشل التثبيت — برسالة عربيةٍ وتشخيص الشركة المصنّعة إن وُجد */
+    data class InstallFailed(
+        val message: String,
+        /** خطوات جهازك بالاسم الحقيقي للشركة (شاومي/أوبو/هواوي…) */
+        val diag: UpdateInstallDiagnostics.Diag? = null,
+        /** تعارض حزمة — تعرض الواجهة زر إلغاء التثبيت مرةً واحدة */
+        val conflict: Boolean = false,
+    ) : DownloadState
+
+    /** ثُبّت بنجاح — حتى إعادة الفتح التالية تختفي الحالة */
+    data object Installed : DownloadState
 
     /** فشل التنزيل (شبكة/مساحة) — بإعادة المحاولة من الزر نفسه */
     data class Failed(val message: String) : DownloadState

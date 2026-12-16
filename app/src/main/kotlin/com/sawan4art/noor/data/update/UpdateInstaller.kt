@@ -1,11 +1,17 @@
 package com.sawan4art.noor.data.update
 
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageInstaller
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import androidx.core.content.FileProvider
+import android.util.Log
+import androidx.core.content.ContextCompat
+import com.sawan4art.noor.util.CrashLog
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.File
@@ -49,6 +55,7 @@ import java.util.concurrent.atomic.AtomicLong
  */
 object UpdateInstaller {
 
+    private const val TAG = "UpdateInstaller"
     private const val APK_DIR = "updates"
     private const val APK_FILE = "noor-update.apk"
     private const val PART_FILE = "noor-update.apk.part"
@@ -631,27 +638,224 @@ object UpdateInstaller {
         return header.substring(slash + 1).trim().toLongOrNull() ?: -1L
     }
 
-    /** فتح ملف النسخة عند مثبّت أندرويد الرسمي — حوار التثبيت المألوف */
-    fun openApk(context: Context): Boolean {
+    // ================================================================
+    // **v2.4.0 — التثبيت بـ PackageInstaller.Session API** (حزمة
+    // التثبيت بلاغ المالك: «استبدل Intent التثبيت القديم») — بدل فتح
+    // ACTION_VIEW على الملف تُبنى جلسةُ تثبيتٍ نظامية: MODE_FULL_INSTALL
+    // بحجم الملف، كتابةٌ بتيارٍ واحدٍ ثم fsync ثم commit بمستقبِل
+    // نتيجةٍ PendingIntent — والنتيجة تُقرأ من بثّ النظام بدقة
+    // STATUS_* (نجاح/بانتظار تأكيد المستخدم/منع/تعارض/عدم توافق/
+    // ملف تالف/مساحة) بلا أي تثبيتٍ صامت: نافذة تأكيد النظام تظهر
+    // للمستخدم ويضغط «تثبيت» بيده.
+    // ================================================================
+
+    /** ملف النسخة الجاهز للتثبيت — أو null إن لم يوجد كاملًا */
+    fun readyApk(context: Context): File? {
         val file = targetFile(context)
-        if (!file.exists() || file.length() == 0L) return false
-        val uri = FileProvider.getUriForFile(
-            context,
-            context.packageName + ".fileprovider",
-            file,
-        )
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, APK_MIME)
-            addFlags(
-                Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                    Intent.FLAG_ACTIVITY_NEW_TASK,
-            )
-        }
-        return runCatching {
-            context.startActivity(intent)
-            true
-        }.getOrDefault(false)
+        return if (file.exists() && file.length() > 0L) file else null
     }
+
+    /** نتيجة جلسة التثبيت — تصل من بثّ النظام عبر المستقبِل */
+    sealed interface InstallResult {
+        /** ثبّت بنجاح */
+        data object Success : InstallResult
+        /** النظام يعرض نافذة تأكيد المستخدم — الحالة تبقى «جارٍ التثبيت» */
+        data object PendingUserAction : InstallResult
+        /** فشلٌ بكود STATUS_* — مع رسالة عربيةٍ وتشخيصٍ للشركة إن وُجد */
+        data class Failure(
+            val statusCode: Int,
+            val message: String,
+            val rawMessage: String,
+            val diag: UpdateInstallDiagnostics.Diag?,
+        ) : InstallResult
+    }
+
+    /**
+     * تثبيت ملف النسخة الجاهز بجلسة PackageInstaller — تُسجَّل نتيجته
+     * عبر [onResult] على خيط الواجهة (البث يصل على خيط النظام). يعيد
+     * true إن سُلّم الملف للجلسة فعلاً. **لا تثبيت صامت** — جلسة
+     * MODE_FULL_INSTALL تُظهر تأكيد النظام للمستخدم حتمًا.
+     */
+    fun installApk(context: Context, onResult: (InstallResult) -> Unit): Boolean {
+        val ctx = context.applicationContext
+        val file = readyApk(ctx)
+        if (file == null) {
+            Log.w(TAG, "التثبيت طُلب بلا ملفٍ جاهز")
+            onResult(
+                InstallResult.Failure(
+                    PackageInstaller.STATUS_FAILURE_INVALID,
+                    "ملف النسخة غير موجود على الجهاز — اضغط «تحديث الآن» لتنزيله من جديد",
+                    "missing file",
+                    null,
+                ),
+            )
+            return false
+        }
+        val installer = ctx.packageManager.packageInstaller
+
+        // مستقبِل النتيجة — بثٌّ موجَّهٌ باسم حزمة التطبيق فقط، مسجَّل
+        // أثناء العملية ويُلغى تسجيله بعد أول نتيجةٍ أو عند الفشل
+        val statusAction = ctx.packageName + ".action.INSTALL_STATUS"
+        val receiver = object : BroadcastReceiver() {
+            private var handled = false
+            override fun onReceive(receiveCtx: Context, intent: Intent) {
+                if (handled) return
+                handled = true
+                runCatching { ctx.unregisterReceiver(this) }
+                    .onFailure { t -> Log.w(TAG, "إلغاء تسجيل مستقبِل التثبيت فشل", t) }
+                val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+                val statusMessage = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: ""
+                val otherPackage = intent.getStringExtra(PackageInstaller.EXTRA_OTHER_PACKAGE_NAME) ?: ""
+                Log.i(TAG, "نتيجة التثبيت: status=$status (${statusName(status)}) raw=$statusMessage other=$otherPackage")
+                CrashLog.breadcrumb("UpdateInstall: status=$status raw=$statusMessage")
+                when (status) {
+                    PackageInstaller.STATUS_SUCCESS -> {
+                        // النسخة تثبّتت — ملف التنزيل لم يعد لزومه
+                        runCatching { file.delete() }
+                        onResult(InstallResult.Success)
+                    }
+                    PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                        // **نافذة تأكيد النظام** — تفتح هنا والمستخدم
+                        // يضغط «تثبيت» بيده (لا تثبيتًا صامتًا) — مفتاح
+                        // النية القياسي Intent.EXTRA_INTENT (حزمة التثبيت)
+                        val confirm: Intent? = if (Build.VERSION.SDK_INT >= 33) {
+                            intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+                        } else {
+                            @Suppress("DEPRECATION")
+                            intent.getParcelableExtra(Intent.EXTRA_INTENT)
+                        }
+                        if (confirm == null) {
+                            Log.w(TAG, "STATUS_PENDING_USER_ACTION بلا نية تأكيد")
+                            onResult(installFailure(status, statusMessage, otherPackage))
+                            return
+                        }
+                        runCatching {
+                            confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            ctx.startActivity(confirm)
+                            Log.i(TAG, "نافذة تأكيد النظام فُتحت للمستخدم")
+                        }.onFailure { t ->
+                            Log.w(TAG, "فتح نافذة تأكيد النظام فشلت", t)
+                            CrashLog.breadcrumb("UpdateInstall: فتح التأكيد فشل: ${t.javaClass.simpleName}")
+                        }
+                        onResult(InstallResult.PendingUserAction)
+                    }
+                    else -> onResult(installFailure(status, statusMessage, otherPackage))
+                }
+            }
+        }
+        try {
+            ContextCompat.registerReceiver(
+                ctx,
+                receiver,
+                IntentFilter(statusAction),
+                ContextCompat.RECEIVER_EXPORTED,
+            )
+        } catch (e: Exception) {
+            Log.w(TAG, "تسجيل مستقبِل نتيجة التثبيت فشل", e)
+            CrashLog.breadcrumb("UpdateInstall: تسجيل المستقبِل فشل: ${e.javaClass.simpleName}")
+            onResult(
+                InstallResult.Failure(
+                    PackageInstaller.STATUS_FAILURE,
+                    "تعذّر تجهيز نظام التثبيت — أعد المحاولة من جديد",
+                    e.message ?: "",
+                    null,
+                ),
+            )
+            return false
+        }
+
+        // مستقبِل الإرسال — **FLAG_MUTABLE إلزاميٌّ على أندرويد 12+**
+        // (النظام يملأ الإكسترات بنفسه) وعلى الأقدم يكفي UPDATE_CURRENT
+        // (حزمة التثبيت: «عالج فحص SDK_INT»)
+        val pendingFlags =
+            PendingIntent.FLAG_UPDATE_CURRENT or
+                (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0)
+        val statusIntent = Intent(statusAction).setPackage(ctx.packageName)
+        var sessionId = -1
+        var session: PackageInstaller.Session? = null
+        try {
+            val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+            params.setSize(file.length())
+            sessionId = installer.createSession(params)
+            val opened = installer.openSession(sessionId)
+            session = opened
+            Log.i(TAG, "جلسة تثبيت #$sessionId فُتحت — الحجم=${file.length()}")
+            // الكتابة ثم **fsync عبر الجلسة** (الطريق القياسي: openWrite ←
+            // نسخ ← flush ← Session.fsync(out) ← commit — حزمة التثبيت)
+            val out = opened.openWrite("noor-update", 0L, file.length())
+            try {
+                FileInputStream(file).use { input ->
+                    input.copyTo(out, 512 * 1024)
+                }
+                out.flush()
+                opened.fsync(out)
+            } finally {
+                runCatching { out.close() }
+            }
+            val pi = PendingIntent.getBroadcast(ctx, sessionId, statusIntent, pendingFlags)
+            opened.commit(pi.intentSender)
+            opened.close()
+            Log.i(TAG, "الجلسة سُلّمت للنظام — بانتظار النتيجة")
+            return true
+        } catch (e: Exception) {
+            Log.w(TAG, "جلسة التثبيت فشلت (جلسة #$sessionId)", e)
+            CrashLog.breadcrumb("UpdateInstall: جلسة فشلت: ${e.javaClass.simpleName}: ${e.message}")
+            runCatching { session?.abandon() }
+            runCatching { ctx.unregisterReceiver(receiver) }
+            onResult(
+                InstallResult.Failure(
+                    PackageInstaller.STATUS_FAILURE_INVALID,
+                    "تعذّر تجهيز ملف النسخة للتثبيت — أعد «تحديث الآن» لتنزيلٍ سليم",
+                    e.message ?: "",
+                    null,
+                ),
+            )
+            return false
+        }
+    }
+
+    /** رسالة عربية مفهومة لكل كود STATUS_* من نظام التثبيت (المطلوب:
+     *  STATUS_SUCCESS/PENDING_USER_ACTION/BLOCKED/CONFLICT/INCOMPATIBLE/
+     *  INVALID/STORAGE — كل الأكود مسجَّلةٌ ومعروضة) */
+    private fun installFailure(status: Int, raw: String, otherPackage: String): InstallResult.Failure {
+        val (message, _) = when (status) {
+            PackageInstaller.STATUS_FAILURE_BLOCKED ->
+                "النظام أو Play Protect منع التثبيت — تابع خطوات جهازك بالأسفل ثم أعد المحاولة" to "BLOCKED"
+            PackageInstaller.STATUS_FAILURE_CONFLICT ->
+                "تعارض مع نسخةٍ مثبّتة (رقمٌ أقل/أعلى أو توقيعٌ مختلف أو بقايا نسخةٍ قديمة مثل ١٫١٠١) — أسهل حل: أزل النسخة الحالية مرةً واحدة ثم ثبّت من جديد" to "CONFLICT"
+            PackageInstaller.STATUS_FAILURE_INCOMPATIBLE ->
+                "النسخة غير متوافقة مع هذا الجهاز (نسخة أندرويد أو نوع المعالج)" to "INCOMPATIBLE"
+            PackageInstaller.STATUS_FAILURE_INVALID ->
+                "ملف النسخة تالف أو ناقص — أعد التنزيل من جديد وسيمحى القديم" to "INVALID"
+            PackageInstaller.STATUS_FAILURE_STORAGE ->
+                "لا مساحة كافية للتثبيت — حرّر مساحةً ثم أعد المحاولة" to "STORAGE"
+            PackageInstaller.STATUS_FAILURE_ABORTED ->
+                "أُلغي التثبيت من نافذة النظام — أعد «تحديث الآن» متى شئت" to "ABORTED"
+            else -> "فشل التثبيت (كود $status)${if (raw.isNotBlank()) " — $raw" else ""} — أعد المحاولة" to "OTHER"
+        }
+        Log.w(TAG, "فشل تثبيت: $status/$raw other=$otherPackage")
+        return InstallResult.Failure(status, message, raw, UpdateInstallDiagnostics.diagFor(status, otherPackage))
+    }
+
+    /** اسم وصفي للكود في السجلات */
+    private fun statusName(status: Int): String = when (status) {
+        PackageInstaller.STATUS_SUCCESS -> "SUCCESS"
+        PackageInstaller.STATUS_FAILURE -> "FAILURE"
+        PackageInstaller.STATUS_FAILURE_ABORTED -> "ABORTED"
+        PackageInstaller.STATUS_FAILURE_BLOCKED -> "BLOCKED"
+        PackageInstaller.STATUS_FAILURE_CONFLICT -> "CONFLICT"
+        PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> "INCOMPATIBLE"
+        PackageInstaller.STATUS_FAILURE_INVALID -> "INVALID"
+        PackageInstaller.STATUS_FAILURE_STORAGE -> "STORAGE"
+        PackageInstaller.STATUS_PENDING_USER_ACTION -> "PENDING_USER_ACTION"
+        else -> "UNKNOWN_$status"
+    }
+
+    /**
+     * **مسار القديم أُزيل** (v2.4.0): كان الفتح بمثبّت النظام عبر
+     * FileProvider/ACTION_VIEW — أُستبدل بالجلسة القياسية أعلاه،
+     * والنتيجة أدق: رسائل STATUS_* واضحة وحوارُ تأكيدٍ نظاميّ حتميّ.
+     */
 }
 
 /**

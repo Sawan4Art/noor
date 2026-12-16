@@ -1,6 +1,7 @@
 package com.sawan4art.noor.data.update
 
 import android.content.Context
+import android.util.Log
 import com.sawan4art.noor.BuildConfig
 import com.sawan4art.noor.data.SettingsRepository
 import kotlinx.coroutines.CoroutineScope
@@ -32,6 +33,8 @@ import kotlinx.coroutines.launch
  * وتغيير المظهر — والفحص اليدوي من الإعدادات بلا أرضية كما هو.
  */
 object UpdateManager {
+
+    private const val TAG = "UpdateManager"
 
     /** Extra نية فتح التحديث — يأتي من ضغط إشعار التحديث */
     const val EXTRA_OPEN_UPDATE = "noor_extra_open_update"
@@ -210,28 +213,35 @@ object UpdateManager {
             caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
     }.getOrDefault(false)
 
+    /** آخر نسخةٍ عرضت حاجتها لإذن التثبيت — تُستكمل عند الرجوع (v2.4.0) */
+    @Volatile
+    private var pendingPermissionInfo: UpdateInfo? = null
+
     /**
-     * تنزيل النسخة من داخل التطبيق ثم فتح مثبّت النظام — بلا متصفح
-     * وبلا مدير تنزيل النظام (alpha53 بتوجيه المالك: «عالج مشكله فحص
-     * جوجل بان التطبيق قد يكون ضار بدون ما نعمل حركه تحميل التحديث
-     * من المتصفح»): اتصال HTTPS مباشر داخل مسار التطبيق الخاص فلا
-     * يظهر ملف النسخة في قوائم عامة يجتاحها فاحص جوجل، وعند الاكتمال
-     * يُفتح حوار التثبيت المألوف فوراً. خطوة إذن «التثبيت من هذا
-     * المصدر» تُطلب مرة واحدة قبل أول تنزيل.
+     * تنزيل النسخة من داخل التطبيق ثم **التثبيت بجلسة PackageInstaller**
+     * (v2.4.0 — حزمة التثبيت: «استبدل Intent التثبيت القديم»): اتصال
+     * HTTPS مباشر داخل مسار التطبيق الخاص، تحقق SHA-256 إجباري، ثم
+     * جلسة تثبيتٍ نظامية MODE_FULL_INSTALL بحوار تأكيد النظام — بلا
+     * متصفحٍ وبلا تثبيتٍ صامت. ضغطةٌ أخرى على الزر أثناء جاهزية الملف
+     * أو بعد فشل جلسةٍ سابقة تعيد التثبيت مباشرةً بلا تنزيلٍ ثانٍ.
      */
     fun downloadAndInstall(info: UpdateInfo) {
         if (!initialized) return
         when (val current = _download.value) {
             is DownloadState.Running -> return
-            is DownloadState.Done -> {
-                // الملف جاهز — ضغطة أخرى تعيد فتح مثبّت النظام بلا تنزيل ثاني
-                UpdateInstaller.openApk(appContext)
-                return
+            is DownloadState.Installing -> return
+            // الملف جاهز (أو فشل تثبيتٌ سابق والملف باقٍ) — ثبّت مباشرة
+            is DownloadState.Done, is DownloadState.InstallFailed -> {
+                if (UpdateInstaller.readyApk(appContext) != null) {
+                    startInstall(info)
+                    return
+                }
             }
             else -> Unit
         }
         if (!UpdateInstaller.canInstall(appContext)) {
             _download.value = DownloadState.NeedsPermission
+            pendingPermissionInfo = info
             UpdateInstaller.openInstallPermissionSettings(appContext)
             return
         }
@@ -249,7 +259,9 @@ object UpdateManager {
                 when (result) {
                     is DownloadState.Done -> {
                         _download.value = DownloadState.Done
-                        UpdateInstaller.openApk(appContext)
+                        UpdateNotifier.notifyReadyToInstall(appContext, info.versionName)
+                        // **v2.4.0 — التثبيت فور الجاهزية** بجلسة PackageInstaller
+                        startInstall(info)
                     }
                     is DownloadState.Failed -> _download.value = result
                     else -> Unit
@@ -258,9 +270,67 @@ object UpdateManager {
         }
     }
 
-    /** إعادة الزر للوضع العادي بعد حالة إذن أو فشل — لا يُبقى على الإنذار */
+    /**
+     * **v2.4.0 — جلسة التثبيت** — يكتب الملف في Session بfsync ثم
+     * commit بمستقبِل نتيجةٍ (FLAG_MUTABLE على ١٢+)، والنتيجة STATUS_*
+     * تحدّث الحالة للواجهة برسالتها العربية وتشخيص الشركة — والنافذة
+     * النظامية للمستخدم حتمية فلا تثبيتًا صامتًا.
+     */
+    private fun startInstall(info: UpdateInfo) {
+        Log.i(TAG, "بدء جلسة تثبيت النسخة ${info.versionName}")
+        _download.value = DownloadState.Installing
+        UpdateInstaller.installApk(appContext) { result ->
+            scope.launch {
+                when (result) {
+                    is UpdateInstaller.InstallResult.Success -> {
+                        Log.i(TAG, "التثبيت نجح — النسخة ${info.versionName} على الجهاز")
+                        _download.value = DownloadState.Installed
+                    }
+                    is UpdateInstaller.InstallResult.PendingUserAction -> {
+                        // نافذة تأكيد النظام مفتوحة — الحالة تبقى «جارٍ التثبيت»
+                        _download.value = DownloadState.Installing
+                    }
+                    is UpdateInstaller.InstallResult.Failure -> {
+                        Log.w(TAG, "التثبيت فشل (كود=${result.statusCode}): ${result.message}")
+                        _download.value = DownloadState.InstallFailed(
+                            message = result.message,
+                            diag = result.diag,
+                            conflict = result.statusCode ==
+                                android.content.pm.PackageInstaller.STATUS_FAILURE_CONFLICT,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * **v2.4.0 — إعادة التحقق بعد الرجوع من صفحة الإذن** (حزمة
+     * التثبيت: «بعد رجوع المستخدم أعد التحقق») — يُنادى من onResume
+     * في MainActivity: كان الزر واقفاً على الإذن والحق مُنحاً الآن؟
+     * تُكمل سلسلة التنزيل والتثبيت تلقائياً بلا ضغطةٍ إضافية.
+     */
+    fun onAppResumed() {
+        if (!initialized) return
+        val state = _download.value
+        if (state !is DownloadState.NeedsPermission) return
+        val info = pendingPermissionInfo ?: return
+        if (!UpdateInstaller.canInstall(appContext)) return
+        Log.i(TAG, "إذن التثبيت مُنح بعد الرجوع — متابعة السلسلة تلقائياً")
+        _download.value = DownloadState.Idle
+        downloadAndInstall(info)
+    }
+
+    /** فتح صفحة إعدادات التشخيص من زر البطاقة (أمان/مطوّر/تفاصيل/إزالة) */
+    fun openDiagSettings(target: UpdateInstallDiagnostics.SettingsTarget) {
+        if (!initialized) return
+        UpdateInstallDiagnostics.openSettings(appContext, target)
+    }
+
+    /** إعادة الزر للوضع العادي بعد حالة إذن أو فشل — لا يُبقى على الإنذار
+     *  (v2.4.0 — حالة «جارٍ التثبيت» لا تُصفَّر كي لا يفقد المستخدم اللحظة) */
     fun resetDownloadState() {
-        if (_download.value !is DownloadState.Running) {
+        if (_download.value !is DownloadState.Running && _download.value !is DownloadState.Installing) {
             _download.value = DownloadState.Idle
         }
     }

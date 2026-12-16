@@ -248,6 +248,18 @@
             android:name=".ui.mushaf.TvCastService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <!--
+          **v2.4.0 — Google Cast** (حزمة البث بلاغ المالك: «استبدله
+          بالكامل بـ Google Cast SDK … لبث المحتوى الصوتي/الآيات إلى
+          Chromecast/Android TV»): تسجيل مزوّد خيارات الكست — المستقبِل
+          الافتراضي يشغّل التلاوة على التلفزيون بنفسه والهاتف يبقى حرًّا،
+          وفحص Play Services داخل الكود يعرض رسالةً واضحةً بلا انهيار
+          على الأجهزة البلا خدمات جوجل (هواوي وغيرها).
+        -->
+        <meta-data
+            android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
+            android:value="com.sawan4art.noor.cast.CastOptionsProvider" />
     </application>
 
     <!--
@@ -270,6 +282,9 @@
     -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- **v2.4.0 — حالة الواي فاي للبث** (حزمة البث): كشف أجهزة
+         كرومكاست على الشبكة يحتاج قراءة حالة الاتصال -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <!--
@@ -306,6 +321,13 @@
       يُطلب من المستخدم مرة واحدة قبل أول تنزيل في صفحة النظام نفسها.
     -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!--
+      **v2.4.0 — إذن حذف التحديثات** (حزمة التثبيت): عند STATUS_FAILURE_
+      CONFLICT (تعارض حزمة — نسخة قديمة مثل ١٫١٠١ بتوقيعٍ مختلف) تعرض
+      الواجهة زرّ «إلغاء تثبيت النسخة الحالية» بقرار المستخدم بيده
+      عبر حوار النظام — بلا أي حذفٍ تلقائيٍّ أو صامتٍ أبداً.
+    -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <!--
       استثناء من قتل البطارية — كفاءة المواقيت والأذان: كثير من هواتف
       الشركات تقتل المنبهات الدقيقة والخدمة الأمامية في وضع التوفير الشديد

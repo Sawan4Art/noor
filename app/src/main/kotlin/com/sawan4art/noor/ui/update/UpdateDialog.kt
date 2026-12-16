@@ -217,6 +217,35 @@ fun UpdateDialog(
             },
                                 )
                             }
+                            // **v2.4.0 — حالات جلسة التثبيت** (حزمة
+                            // التثبيت): جارٍ التثبيت/فشلٌ برسالة عربية/
+                            // نجاح — كل STATUS_* له ظهورٌ واضح
+                            is DownloadState.Installing -> {
+                                Text(
+                                    text = "جارٍ تثبيت النسخة… لو ظهرت نافذة النظام اضغط «تثبيت» بيده",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.secondary,
+                                )
+                            }
+                            is DownloadState.InstallFailed -> {
+                                Text(
+                                    text = download.message,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                                Spacer(Modifier.padding(top = 10.dp))
+                                PrimaryButton(
+                                    text = "إعادة المحاولة",
+                                    onClick = { onUpdate(info.apkUrl) },
+                                )
+                            }
+                            is DownloadState.Installed -> {
+                                Text(
+                                    text = "تم تثبيت النسخة الجديدة بنجاح",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.secondary,
+                                )
+                            }
                             DownloadState.Idle -> {
                                 PrimaryButton(
                                     text = "فتح صفحة التحميل",

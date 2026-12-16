@@ -10,6 +10,8 @@ import android.content.Intent
 import android.hardware.display.DisplayManager
 import android.os.IBinder
 import android.view.Display
+import android.util.Log
+import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.Lifecycle
@@ -20,6 +22,7 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.sawan4art.noor.MainActivity
+import com.sawan4art.noor.util.CrashLog
 
 /**
  * **v2.1.8 — بث عرض التلفاز إلى شاشةٍ خارجية** — بلاغ المالك: «عند بث
@@ -80,14 +83,27 @@ class TvCastService : Service() {
         val display = dm.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)
             .firstOrNull() ?: dm.getDisplays().firstOrNull { it.displayId != Display.DEFAULT_DISPLAY }
         detach()
-        if (display == null || display.isValid.not()) return
+        if (display == null || display.isValid.not()) {
+            Log.i("TvCastService", "لا شاشة ثانوية متاحة الآن — في انتظار onDisplayAdded")
+            return
+        }
         val owner = CastLifecycle().also { lifecycle = it }
         owner.start()
         val p = TvCastPresentation(this, display, owner)
         try {
             p.show()
             presentation = p
-        } catch (_: Exception) {
+            Log.i("TvCastService", "نافذة العرض رُبطت بالشاشة الثانوية ${display.displayId}")
+        } catch (e: Exception) {
+            // v2.4.0 — كانت catch فارغةً تُخفي سبب الجلتش؛ الآن يُسجَّل
+            // والرسالة تُعرَض والخدمة تعيش (قاعدة المالك: بلا كتمٍ للخطأ)
+            Log.w("TvCastService", "فشل عرض النافذة على الشاشة الثانوية", e)
+            CrashLog.breadcrumb("TvCastService: فشل Presentation: ${e.javaClass.simpleName}: ${e.message}")
+            Toast.makeText(
+                this,
+                "تعذّر إظهار العرض على الشاشة الخارجية — تأكد من اتصال الشاشة وحاول من جديد",
+                Toast.LENGTH_LONG,
+            ).show()
         }
     }
 
@@ -100,17 +116,28 @@ class TvCastService : Service() {
 
     private fun buildNotice(): Notification {
         val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-        nm.createNotificationChannel(
-            NotificationChannel(CHANNEL, "بث العرض", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "بث عرض التلفاز على الشاشة الخارجية"
-            },
-        )
+        // v2.4.0 — قنوات الإشعار على ٢٦+ فقط؛ أندرويد 7 (٢٤-٢٥) كان
+        // ينهار هنا بوصولٍ غير مُفحَص لNotificationChannel (سببٌ حقيقيّ
+        // للخروج عند تفعيل البث على API 24/25)
+        if (android.os.Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL) == null) {
+            nm.createNotificationChannel(
+                NotificationChannel(CHANNEL, "بث العرض", NotificationManager.IMPORTANCE_LOW).apply {
+                    description = "بث عرض التلفاز على الشاشة الخارجية"
+                },
+            )
+        }
         val stop = PendingIntent.getService(
             this, 1,
             Intent(this, TvCastService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        return Notification.Builder(this, CHANNEL)
+        val builder = if (android.os.Build.VERSION.SDK_INT >= 26) {
+            Notification.Builder(this, CHANNEL)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(this)
+        }
+        return builder
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setContentTitle("بث عرض التلفاز يعمل")
             .setContentText("العرض يبث على الشاشة الخارجية — ضغط لفتح التطبيق")

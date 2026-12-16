@@ -7,7 +7,9 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.graphics.BitmapFactory
+import android.util.Log
 import android.widget.Toast
+import com.sawan4art.noor.cast.NoorCast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
@@ -94,6 +96,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -422,6 +425,41 @@ fun MushafScreen(
     // 5 ثيمات») — الآية الجارية تُجلب منقّاةً وتتحدث حيّاً مع التلاوة
     var tvOpen by remember { mutableStateOf(false) }
     var tvAyah by remember { mutableStateOf<TvAyah?>(null) }
+
+    // **v2.4.0 — حالة البث إلى كرومكاست** (حزمة البث): شريط علوي
+    // للاتصال والتحكم وقائمة الأجهزة، والرسائل العربية من [NoorCast]
+    val casting by NoorCast.casting.collectAsState()
+    val castConnecting by NoorCast.connecting.collectAsState()
+    val castDevices by NoorCast.devices.collectAsState()
+    val castDeviceName by NoorCast.deviceName.collectAsState()
+    var castChooserOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { NoorCast.init(context) }
+    LaunchedEffect(casting) { if (casting) castChooserOpen = false }
+    val castMessage = NoorCast.message.collectAsState()
+    LaunchedEffect(castMessage.value) {
+        val text = NoorCast.consumeMessage() ?: return@LaunchedEffect
+        Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+    }
+
+    // **v2.4.0 — إبقاء الشاشة مضاءة في صفحات المصحف** (حزمة الشاشة):
+    // مفتاحٌ افتراضيُّ التفعيل + منطقٌ موحّد: الإبقاء ما دامت القراءة
+    // مفتوحةً والمستخدم راغبًا أو التلاوة عاملة — وعند توقف الصوت أو
+    // مغادرة الشاشة تُزال الإبقاء فورًا (بلا WakeLock نهائيًا)
+    var mushafKeepOn by rememberSaveable { mutableStateOf(true) }
+    val keepOnView = LocalView.current
+    DisposableEffect(mushafKeepOn, playing) {
+        keepOnView.keepScreenOn = mushafKeepOn || playing
+        onDispose { keepOnView.keepScreenOn = false }
+    }
+    fun toggleMushafKeepOn() {
+        mushafKeepOn = !mushafKeepOn
+        Toast.makeText(
+            context,
+            if (mushafKeepOn) "إبقاء الشاشة مضاءة: مفعّل — يتوقف تلقائيًا عند توقف التلاوة"
+            else "إبقاء الشاشة مضاءة: متوقف — الشاشة تنطفئ بالخمول العادي",
+            Toast.LENGTH_SHORT,
+        ).show()
+    }
     LaunchedEffect(playingTrack) {
         val t = playingTrack ?: return@LaunchedEffect
         val txt = withContext(Dispatchers.IO) {
@@ -556,6 +594,11 @@ fun MushafScreen(
                     selection = selTv,
                     surahCount = surahCount,
                     reciterName = QuranReciters.byId(reciterId).name,
+                    onCast = { ayahs ->
+                        tvOptionsOpen = false
+                        NoorCast.requestCast(context, reciterId, selTv.sura, ayahs, false)
+                        castChooserOpen = true
+                    },
                     onPlay = { ayahs ->
                         tvOptionsOpen = false
                         tvScope.launch {
@@ -593,6 +636,11 @@ fun MushafScreen(
                         selection = sel,
                         surahCount = surahCount,
                         reciterName = QuranReciters.byId(reciterId).name,
+                        onCast = { ayahs ->
+                            playMenuOpen = false
+                            NoorCast.requestCast(context, reciterId, sel.sura, ayahs, false)
+                            castChooserOpen = true
+                        },
                         onPlay = { ayahs -> startPlaylist(sel.sura, ayahs) },
                         onClose = { playMenuOpen = false },
                     )
@@ -723,6 +771,108 @@ fun MushafScreen(
                 .align(Alignment.BottomCenter)
                 .padding(bottom = 16.dp),
         )
+
+        // **v2.4.0 — رقاقة «إبقاء الشاشة مضاءة»** (حزمة الشاشة): زرّ
+        // هذه الصفحة وحدها — الافتراضي مفعّل، والضغطة تقلب، والإبقاء
+        // يُرفع تلقائيًا عند توقف التلاوة أو مغادرة الشاشة (فوق)
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = if (mushafKeepOn) MaterialTheme.colorScheme.primaryContainer
+            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f),
+            onClick = { toggleMushafKeepOn() },
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 12.dp, bottom = 12.dp),
+        ) {
+            Text(
+                text = if (mushafKeepOn) "الشاشة مضاءة" else "الشاشة عادية",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (mushafKeepOn) MaterialTheme.colorScheme.onPrimaryContainer
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            )
+        }
+
+        // **v2.4.0 — شريط البث العلوي** (حزمة البث): اتصالٌ بأجهزة
+        // كرومكاست وتحكّمٌ من الهاتف (تشغيل/إيقاف/التالي/السابق/إنهاء)
+        // بينما التلفزيون يشغّل التلاوة بنفسه — «الهاتف حرّ والتلفزيون شغال»
+        if (castConnecting || casting || castChooserOpen) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.97f),
+                shadowElevation = 6.dp,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 40.dp)
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp),
+            ) {
+                Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    if (casting) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "يُبث إلى $castDeviceName — التلاوة على الشاشة الكبيرة",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.TextButton(onClick = { MushafPlayer.previous() }) {
+                                Text("السابق", style = MaterialTheme.typography.labelMedium)
+                            }
+                            androidx.compose.material3.TextButton(
+                                onClick = { if (playing) MushafPlayer.pause() else MushafPlayer.resume() },
+                            ) {
+                                Text(if (playing) "إيقاف مؤقت" else "تشغيل", style = MaterialTheme.typography.labelMedium)
+                            }
+                            androidx.compose.material3.TextButton(onClick = { MushafPlayer.next() }) {
+                                Text("التالي", style = MaterialTheme.typography.labelMedium)
+                            }
+                            Spacer(Modifier.weight(1f))
+                            androidx.compose.material3.TextButton(onClick = { NoorCast.stopCasting() }) {
+                                Text("إنهاء البث", style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                        if (playState.loading) {
+                            Text(
+                                text = "جارٍ تجهيز الآية على الشاشة…",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = if (castConnecting) "جارٍ الاتصال بالشاشة…"
+                            else "اختر شاشة الكرومكاست للبث",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                        if (castChooserOpen && !castConnecting) {
+                            castDevices.forEach { device ->
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    onClick = { NoorCast.selectDevice(device.routeId) },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 6.dp),
+                                ) {
+                                    Text(
+                                        text = device.name,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
 
         // **v2.1.9 — أُزيل زر «عرض التلفاز» العلوي** (بلاغ المالك):
         // «ازل زر عرض التلفاز الموجود فوق يمين صفحة المصحف واكتفي
@@ -1351,6 +1501,9 @@ private fun PlayOptionsCard(
     reciterName: String,
     onPlay: (List<Int>) -> Unit,
     onClose: () -> Unit,
+    /** **v2.4.0 — بث المُدى إلى شاشة كرومكاست** (حزمة البث) — بلا
+     *  زرٍّ إذ لم يُمرَّر */
+    onCast: ((List<Int>) -> Unit)? = null,
 ) {
     // **v2.1.8 بلاغ المالك**: قوائم القائمة المنبثقة تظهر دائماً في
     // منتصف الشاشة بغض النظر عن موضع التحديد — القائمة الفرعية بDialog
@@ -1430,6 +1583,16 @@ private fun PlayOptionsCard(
                 title = "تشغيل السورة كاملة من بدايتها",
                 subtitle = "الآيات ١–${MushafSurahs.arabicDigits(surahCount)} بغض النظر عن التحديد",
             ) { onPlay(MushafPlaylist.surahFull(surahCount)) }
+            if (onCast != null) {
+                // **v2.4.0 — بث التلاوة إلى التلفزيون**: كرومكاست يشغّل
+                // الملفات من روابطها الأصلية بنفسه والهاتف حرّ للاستخدام
+                PlayOptionRow(
+                    icon = TvScreenIcon,
+                    accent = accent,
+                    title = "بث إلى شاشة كرومكاست",
+                    subtitle = span + " — على الشاشة الكبيرة والهاتف يبقى حرًا",
+                ) { onCast(MushafPlaylist.selected(selection)) }
+            }
         }
     }
 }
@@ -2725,6 +2888,8 @@ object MushafPlayer {
         val loading: Boolean = false,
         val track: Track? = null,
         val error: String = "",
+        // v2.4.0 — هل الصوت يُبثّ الآن إلى شاشة كرومكاست؟ (حزمة البث)
+        val casting: Boolean = false,
     )
 
     private val _state = MutableStateFlow(State())
@@ -2833,6 +2998,13 @@ object MushafPlayer {
     fun play(context: Context, reciterId: String, sura: Int, ayahs: List<Int>, loop: Boolean = false) {
         val tracks = ayahs.filter { it >= 1 }.distinct().map { Track(sura, it) }
         if (tracks.isEmpty()) return
+        // **v2.4.0 — الهاتف مرتبطٌ بشاشة كرومكاست** (حزمة البث): أي
+        // تلاوةٍ جديدةٍ تذهب للشاشة الكبيرة لا للمحرك المحلي — «الهاتف
+        // حرّ والتلفزيون شغال»، والمرآة تحدّث الإشعار وشاشة المصحف
+        if (casting) {
+            NoorCast.replaceQueue(reciterId, sura, tracks.map { it.ayah }, loop)
+            return
+        }
         val ctx = context.applicationContext
         val gen: Long
         synchronized(lock) {
@@ -2860,7 +3032,13 @@ object MushafPlayer {
 
     fun stop() {
         val ctx = appContext
-        synchronized(lock) { stopInternal() }
+        synchronized(lock) {
+            // **v2.4.0 — الإيقاف أثناء البث** ينهي جلسة التلفزيون نفسها
+            // (المستقبِل يصمت) ويُنظّف الحالة المحلية معها — بلا صوتٍ
+            // مزدوجٍ وبلا جلسةٍ يتيمة
+            if (casting) NoorCast.stopCasting()
+            stopInternal()
+        }
         ctx?.let { com.sawan4art.noor.audio.QuranAudioService.stop(it) }
     }
 
@@ -2869,12 +3047,139 @@ object MushafPlayer {
      * للخدمة، لتجنّب حلقة استدعاء stop() بين المحرك والخدمة.
      */
     fun stopFromService() {
-        synchronized(lock) { stopInternal() }
+        synchronized(lock) {
+            if (casting) NoorCast.stopCasting()
+            stopInternal()
+        }
+    }
+
+    /**
+     * **v2.4.0 — الآية التالية/السابقة** — على شاشة التلفزيون إن كان
+     * البث جاريًا (المطلوب: «تحكم بسيط من الهاتف: تشغيل/إيقاف/التالي/
+     * السابق») وإلا على المحرك المحلي. تُستدعى من شريط البث بالمصحف
+     * ومن إشعار التلاوة.
+     */
+    fun next(): Boolean {
+        synchronized(lock) {
+            if (casting) return NoorCast.next()
+            if (queue.isEmpty()) return false
+            val next = nextIndexOf(playingIndex) ?: return false
+            val gen = generation
+            scope.launch { loadAndPlay(next, gen) }
+            return true
+        }
+    }
+
+    fun previous(): Boolean {
+        synchronized(lock) {
+            if (casting) return NoorCast.previous()
+            if (queue.isEmpty()) return false
+            val prev = (playingIndex - 1).coerceAtLeast(0)
+            if (prev == playingIndex) return false
+            val gen = generation
+            scope.launch { loadAndPlay(prev, gen) }
+            return true
+        }
+    }
+
+    // ============ v2.4.0 — مرآة بث كرومكاست ([NoorCast]) ============
+    // أثناء البث يبقى هذا المحرك مالكَ القائمة والحالة كما يقول مبدأ
+    // «المرآة لا المالك»، و[NoorCast] يُلقي حالة المستقبِل في التدفقات
+    // نفسها فتستمر شاشة المصحف وعرض التلفاز السلكي وإشعار التلاوة
+    // تعمل من غير سطرٍ واحدٍ يتغير فيها.
+
+    /** بيانات تلاوةٍ محليةٍ جاريةٍ يمكن نقلُها للتلفزيون لحظة الربط */
+    data class CastTakeover(
+        val reciterId: String,
+        val sura: Int,
+        val ayahs: List<Int>,
+        val loop: Boolean,
+    )
+
+    /** هل جلسة بثٍ قائمةٌ الآن؟ — يملكه [NoorCast] وحده التغيير */
+    @Volatile internal var casting: Boolean = false
+
+    /** تلاوةٌ محليةٌ تعمل الآن — تُنقل للتلفزيون تلقائيًا عند الربط */
+    fun castTakeoverCandidate(): CastTakeover? {
+        synchronized(lock) {
+            if (casting || queue.isEmpty() || !_playing.value) return null
+            val sura = queue.first().sura
+            return CastTakeover(reciterId, sura, queue.map { it.ayah }.distinct(), loop)
+        }
+    }
+
+    /** بداية البث — **إيقاف المحرك المحلي** (المطلوب: «أوقف/اكتم صوت
+     *  ExoPlayer المحلي أثناء البث لمنع الصوت المزدوج») مع حفظ القائمة
+     *  مرنومةً لاستئنافها عند انتهاء الجلسة، ووضع الحالة في وضع المرآة */
+    fun beginCastMirror(reciterId: String, sura: Int, tracks: List<Track>, loop: Boolean) {
+        synchronized(lock) {
+            casting = true
+            this.reciterId = reciterId
+            queue = tracks
+            playingIndex = 0
+            this.loop = loop
+            paused = false
+            runCatching { engine?.pause() }
+            _playing.value = false
+            _activeAyah.value = tracks.firstOrNull()
+            _state.value = State(loading = true, track = tracks.firstOrNull(), casting = true)
+        }
+        Log.i("MushafPlayer", "بدأ وضع البث: ${tracks.size} آية — سورة $sura")
+    }
+
+    /** تحديث المرآة من حالة المستقبِل — آيةٌ حيّةٌ وتشغيلٌ وتحميل */
+    fun updateCastMirror(playing: Boolean, loading: Boolean, track: Track?, activeAyah: Track?) {
+        if (!casting) return
+        if (track != null) _activeAyah.value = activeAyah ?: track
+        _playing.value = playing
+        _state.value = _state.value.copy(
+            playing = playing,
+            loading = loading,
+            track = track ?: _state.value.track,
+            casting = true,
+            error = "",
+        )
+    }
+
+    /**
+     * نهاية البث — إن كانت النهاية بطلب المستخدم (زر إنهاء) يبقى
+     * الصوت ساكتًا، وإن كانت انقطاعًا خارجيًا يستأنف المحرك المحلي
+     * من مكانه (المطلوب: «استئنفه عند انتهاء/قطع جلسة البث»).
+     */
+    fun endCastMirror(resumeLocal: Boolean) {
+        synchronized(lock) {
+            if (!casting) return
+            casting = false
+            if (resumeLocal && queue.isNotEmpty()) {
+                paused = false
+                runCatching { engine?.play() }
+                val exo = engine
+                _playing.value = exo?.isPlaying == true
+                _state.value = State(
+                    playing = _playing.value,
+                    loading = exo?.playbackState == androidx.media3.common.Player.STATE_BUFFERING,
+                    track = _activeAyah.value,
+                )
+                Log.i("MushafPlayer", "انتهى البث — استئناف التلاوة المحلية")
+            } else {
+                paused = false
+                _playing.value = false
+                _state.value = State()
+                Log.i("MushafPlayer", "انتهى البث — بلا استئناف محلي")
+            }
+        }
     }
 
     fun pause() {
         synchronized(lock) {
             paused = true
+            if (casting) {
+                // بثٌ جارٍ — الأمر للتلفزيون لا للمحرك المحلي (v2.4.0)
+                NoorCast.remotePause()
+                _playing.value = false
+                _state.value = _state.value.copy(playing = false)
+                return
+            }
             engine?.pause()
             _playing.value = false
             _state.value = _state.value.copy(playing = false)
@@ -2884,6 +3189,12 @@ object MushafPlayer {
     fun resume() {
         synchronized(lock) {
             paused = false
+            if (casting) {
+                NoorCast.remotePlay()
+                _state.value = _state.value.copy(playing = true, loading = false)
+                _playing.value = true
+                return
+            }
             engine?.play()
             _playing.value = engine?.isPlaying == true
             _state.value = _state.value.copy(

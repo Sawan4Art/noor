@@ -22,9 +22,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -41,6 +43,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -82,6 +85,10 @@ fun TvBroadcastScreen(
     val context = LocalContext.current
     // **v2.1.9 — حالة زر البث** بعرض التلفاز
     var castOn by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    // **v2.4.0 — تحذير الخيار السلكي قبل التفعيل** (حزمة البث: «إن
+    // أردت الإبقاء على بث الشاشة فليكن خيارًا منفصلًا ثانويًا مع
+    // تحذير واضح»)
+    var wireWarning by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val tvScope = rememberCoroutineScope()
     BackHandler(onBack = onClose)
 
@@ -98,6 +105,16 @@ fun TvBroadcastScreen(
     val liveAyah = if (TvLiveAyah.hasRealPlayer) TvLiveAyah.ayah else initialAyah
     val livePlaying = if (TvLiveAyah.hasRealPlayer) TvLiveAyah.playing else playing
     val liveHasPlayer = TvLiveAyah.hasRealPlayer || hasRealPlayer
+
+    // **v2.4.0 — إبقاء الشاشة مضاءة تلقائيًا** (حزمة الشاشة): شاشة
+    // التلفاز KeepOn = التلاوة عاملةٌ × الشاشة نشطة — بلا زرٍّ يدوي،
+    // وعند توقف الصوت (انتهاء/إيقاف/خطأ) تُزال الإبقاء فورًا، وعند
+    // مغادرة الشاشة (onDispose) كذلك — بلا WakeLock نهائيًا
+    val keepOnView = LocalView.current
+    DisposableEffect(livePlaying) {
+        keepOnView.keepScreenOn = livePlaying
+        onDispose { keepOnView.keepScreenOn = false }
+    }
 
     // تفضيلات التلفاز — التصميم النشط وهوية القناة ومفاتيح الشريط
     val prefs by TvDisplayStore.prefs(context).collectAsState(initial = TvDisplayPrefs())
@@ -152,13 +169,19 @@ fun TvBroadcastScreen(
                                 channelLogoUri = prefs.channelLogoUri,
                             )
                         }
-                        // **v2.1.9 — زر بث الشاشة** بالزاوية الأخرى
+                        // **v2.4.0 — الخيار السلكي الثانوي** بإعادة تسمية
+                        // وتحذير: هذا ليس كرومكاست — عرضٌ سلكيٌّ للشاشة
+                        // الثانوية (HDMI/محوّل) يشبه المرآة
                         Surface(
                             shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
                             color = Color.Black.copy(alpha = 0.45f),
                             onClick = {
-                                castOn = !castOn
-                                if (castOn) TvCastService.start(context) else TvCastService.stop(context)
+                                if (castOn) {
+                                    castOn = false
+                                    TvCastService.stop(context)
+                                } else {
+                                    wireWarning = true
+                                }
                             },
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
@@ -176,7 +199,7 @@ fun TvBroadcastScreen(
                                     modifier = Modifier.size(scaledDp(13f, scale)),
                                 )
                                 Text(
-                                    text = if (castOn) "إيقاف البث" else "بث الشاشة",
+                                    text = if (castOn) "إيقاف العرض الخارجي" else "عرض على شاشة خارجية",
                                     fontSize = scaledSp(10f, scale),
                                     fontWeight = FontWeight.Bold,
                                     fontFamily = CairoFontFamily,
@@ -241,6 +264,41 @@ fun TvBroadcastScreen(
                 }
             }
         }
+
+        // **v2.4.0 — تحذير الخيار السلكي** (حزمة البث): عرضُ الشاشة
+        // الخارجية يشبه المرآة وليس كرومكاست — «يبث كامل شاشة الهاتف»
+        AlertDialog(
+            onDismissRequest = { wireWarning = false },
+            title = {
+                Text(
+                    text = "عرض على شاشة خارجية (HDMI)",
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = CairoFontFamily,
+                )
+            },
+            text = {
+                Text(
+                    text = "هذا الخيار لِشاشةٍ خارجيةٍ موصولةٍ بالهاتف (HDMI أو محوّل) لا لكرومكاست — " +
+                        "وهو يشبه مرآة الشاشة: يعرض نافذة التلفاز فقط على تلك الشاشة، ولو انقطع الاتصال " +
+                        "أو تغيّرت الشاشة قد يتوقف العرض. إن أردت بث التلاوة إلى Chromecast أو أندرويد " +
+                        "TV فاستخدم زر «بث إلى شاشة كرومكاست» في بطاقة التلاوة بالمصحف — فهو يُبقي " +
+                        "هاتفك حرًّا والشاشة الكبيرة تعمل.",
+                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                )
+            },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    wireWarning = false
+                    castOn = true
+                    TvCastService.start(context)
+                }) { Text("متابعة العرض الخارجي") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { wireWarning = false }) {
+                    Text("تراجع")
+                }
+            },
+        )
     }
 }
 

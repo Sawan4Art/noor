@@ -127,6 +127,10 @@ class QuranAudioService : Service() {
         val title = when {
             st.loading && st.track == null -> "جاري تحضير التلاوة…"
             st.loading -> "جاري تحضير التلاوة…"
+            // v2.4.0 — أثناء البث للشاشة الكبيرة يظهر الأمر صريحًا في
+            // الإشعار فأزرارُه تحكُمُ التلفزيونَ لا الهاتفَ (حزمة البث)
+            st.casting && playing -> "التلاوة مُبثّة إلى الشاشة — $reciter"
+            st.casting -> "البث موقوف مؤقتاً — $reciter"
             playing -> "التلاوة الجارية — $reciter"
             else -> "التلاوة موقوفة مؤقتاً — $reciter"
         }
@@ -178,8 +182,11 @@ class QuranAudioService : Service() {
         const val ACTION_RESUME = "com.sawan4art.noor.audio.RESUME"
         const val ACTION_STOP = "com.sawan4art.noor.audio.STOP"
 
-        /** قناة الإشعار — منخفضة الأهمية وصامتة تماماً */
+        /** قناة الإشعار — منخفضة الأهمية وصامتة تماماً
+         *  v2.4.0 — القنوات على ٢٦+ فقط: أندرويد 7 (٢٤-٢٥) كان ينهار
+         *  بوصولٍ غير مُفحَص لNotificationChannel لحظة أول تلاوة */
         fun ensureChannel(context: Context) {
+            if (android.os.Build.VERSION.SDK_INT < 26) return
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
                 ?: return
             if (nm.getNotificationChannel(CHANNEL_ID) == null) {

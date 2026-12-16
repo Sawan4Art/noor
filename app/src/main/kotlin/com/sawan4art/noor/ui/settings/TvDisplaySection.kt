@@ -81,6 +81,10 @@ fun TvDisplaySection() {
     var showTv by remember { mutableStateOf(false) }
     // **v2.1.8 — مفتاح بث العرض على الشاشة الخارجية**
     var castOn by remember { mutableStateOf(false) }
+    // **v2.4.0 — فحص خدمات جوجل مرةً عند فتح القسم** (حزمة البث)
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        com.sawan4art.noor.cast.NoorCast.init(context)
+    }
     // اسم القناة محلياً ثم حفظٌ مؤجلٌ عند سكون الكتابة
     var channelName by remember(prefs.channelName) { mutableStateOf(prefs.channelName) }
     LaunchedEffect(channelName) {
@@ -234,11 +238,29 @@ fun TvDisplaySection() {
 
         Spacer(Modifier.height(12.dp))
 
-        // ===== بث العرض إلى شاشةٍ خارجية (v2.1.8 بلاغ المالك): هاتفك
-        // يبقى حراً للاستخدام العادي والعرض يعمل على الشاشة الثانية =====
+        // ===== **v2.4.0 — البث الحقيقي بالكرومكاست** (حزمة البث):
+        // توضيح المسار الأساسي مع فحص خدمات جوجل بلا أي انهيار على
+        // الأجهزة البلا Play Services (هواوي وغيرها)
+        val castAvailable = com.sawan4art.noor.cast.NoorCast.serviceAvailable
+            .collectAsState(initial = null).value
+        Text(
+            text = if (castAvailable == false)
+                "هذا الجهاز بلا خدمات جوجل (Play Services) فلا يعمل البث إلى كرومكاست — استخدم الخيار السلكي بالأسفل"
+            else
+                "البث إلى Chromecast / Android TV: افتح المصحف ← ضغطة مطوّلة على الآية ← «تلاوة» ← «بث إلى شاشة كرومكاست» — التلفزيون يشغّل التلاوة بنفسه وهاتفك يبقى حرًّا للاستخدام العادي",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (castAvailable == false) MaterialTheme.colorScheme.error
+            else MaterialTheme.colorScheme.primary,
+        )
+
+        // ===== الخيار السلكي الثانوي (v2.1.8 ثم v2.4.0 بإعادة تسمية
+        // وتحذير صريح — حزمة البث: «ليكن خيارًا منفصلًا ثانويًا مع
+        // تحذير واضح أنه يبث كامل شاشة الهاتف»): شاشة موصولة بالهاتف
+        // (HDMI/محوّل) تعرض نافذة التلفاز وتشبه المرآة لا الكرومكاست
         TvTickerSwitch(
-            title = "بث العرض على شاشة خارجية",
-            subtitle = "اعرض التلفاز على Chromecast/HDMI واستخدم هاتفك عادياً",
+            title = "عرض على شاشة خارجية (HDMI/الشاشة الثانية)",
+            subtitle = "خيار سلكي يشبه مرآة الشاشة — لشاشةٍ موصولةٍ بالهاتف فقط، وللبث الحقيقي استخدم كرومكاست من المصحف",
             checked = castOn,
             onChange = { on ->
                 castOn = on
@@ -352,7 +374,10 @@ private fun TvLogoThumb(uri: String) {
                 context.contentResolver.openInputStream(Uri.parse(uri))?.use {
                     android.graphics.BitmapFactory.decodeStream(it)
                 }
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                // v2.4.0 — كانت catch صامتة؛ يُسجَّل الخطأ الآن (قاعدة
+                // المالك: بلا كتمٍ للخطأ) وتُعاد الصورة فارغةً بهدوء
+                android.util.Log.w("TvDisplaySection", "قراءة شعار القناة فشلت: $uri", e)
                 null
             }
         }
