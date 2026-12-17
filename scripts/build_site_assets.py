@@ -20,6 +20,7 @@ Access-Control-Allow-Origin: *) والصفحة تجمعها وتتحقق ببص�
 """
 import hashlib
 import json
+import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -32,6 +33,26 @@ PART_BYTES = 48 * 1024 * 1024  # أجزاءٌ أصغر أوفى لمتانة ا�
 # والتطبيق يستهلكها بأجزاءٍ موازيةٍ مستأنفةٍ مع بصمة SHA-256.
 PAGES_BASE = "https://sawan4art.github.io/noor/parts"
 RAW_BASE = "https://raw.githubusercontent.com/Sawan4Art/noor/site-assets/parts"
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+def release_notes(version: str) -> str:
+    """نص «ما الجديد» من release_body.py — نفس المصدر الذي تقرؤه واجهة
+    الإصدارات، فيبقى البيان ناقلَ الحدث الواحد. فشلٌ غير قاتل: البيان
+    يُكتب بلا ملاحظاتٍ والتطبيق يجلبها من واجهة الإصدارات كما كان."""
+    try:
+        result = subprocess.run(
+            [sys.executable, str(REPO_ROOT / "scripts" / "release_body.py"), f"v{version}"],
+            capture_output=True,
+            text=True,
+            cwd=REPO_ROOT,
+            timeout=30,
+        )
+        if result.returncode == 0 and result.stdout.strip():
+            return result.stdout.strip()
+    except Exception as exc:  # noqa: BLE001 — الفشل هنا لا يمنع النشر
+        print(f"تحذير: تعذّر توليد الملاحظات — {exc}", file=sys.stderr)
+    return ""
 
 
 def main() -> int:
@@ -67,6 +88,7 @@ def main() -> int:
         "apk": apk_path.name,
         "size": total,
         "sha256": sha256,
+        "notes": release_notes(version),
         "parts": parts,
         "updated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
