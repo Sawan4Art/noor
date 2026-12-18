@@ -1,6 +1,7 @@
 package com.sawan4art.noor.ui.settings
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,7 +24,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -452,6 +456,9 @@ private fun WidgetElementPreview(
                     fontSize = sizeOf(key, 11f).sp,
                     fontWeight = FontWeight.Bold,
                     color = colorOf(key, pal.text),
+                    // v2.5.0 — سطرٌ واحدٌ مع Ellipsis فلا يُقص الاسم من الحافة
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             if (customization.showBrand && customization.showCity && snapshot.city.isNotBlank()) {
@@ -571,13 +578,14 @@ private fun WidgetElementPreview(
 
         WidgetCustomization.ELEMENT_GRID -> Row(modifier = Modifier.fillMaxWidth()) {
             val currentIndex = WidgetSnapshot.currentRowIndex(snapshot.rows)
+            // **v2.5.0 — الخلايا الخمس بأمانٍ من القص**: عمود الفجر
+            // (أقصى اليمين في RTL) وأخواته بتنفّسٍ أكبر (٢←٤dp) فلا
+            // يلصق نصٌّ بالحافة مهما تضاعف حجم العنصر
             snapshot.rows.forEachIndexed { i, row ->
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        // v2.3.0 — نَفَسٌ صغيرٌ لكل عمودٍ فلا يلصق عمودُ الفجر
-                        // (أقصى اليمين في RTL) نصُّه بالحافة ويُقص
-                        .padding(horizontal = 2.dp),
+                        .padding(horizontal = 4.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1123,45 +1131,60 @@ internal fun ColorPanelChipInline(
                         }
                     }
                     Spacer(Modifier.height(12.dp))
-                    WIDGET_COLOR_PANEL.forEach { (name, hex) ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable {
-                                    onSelect(hex)
-                                    open = false
+                    // **v2.5.0 — شبكة ٤ أعمدة بنمط «ألوان التطبيق»**: دائرة
+                    // ملونة واسمها العربي تحتها، والمختار بإطارٍ مميزٍ
+                    // وعلامة ✓ — بنفس ترتيب الألوان وأسمائها في قسم
+                    // «ألوان التطبيق»، وحشواتٌ وألوانٌ RTL محفوظة فلا
+                    // قطعٌ من الجانبين، وألوان الويدجت مستقلةٌ عن الثيم
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        WIDGET_COLOR_ENTRIES.chunked(4).forEach { rowAccents ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                rowAccents.forEach { entry ->
+                                    val picked = selected.equals(entry.hex, ignoreCase = true)
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        Surface(
+                                            onClick = {
+                                                onSelect(entry.hex)
+                                                open = false
+                                            },
+                                            shape = CircleShape,
+                                            color = entry.color,
+                                            border = BorderStroke(
+                                                width = if (picked) 2.5.dp else 1.dp,
+                                                color = if (picked) {
+                                                    scheme.secondary
+                                                } else {
+                                                    scheme.outline.copy(alpha = 0.35f)
+                                                },
+                                            ),
+                                            modifier = Modifier.size(36.dp),
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                if (picked) {
+                                                    Icon(
+                                                        Icons.Filled.Check,
+                                                        contentDescription = null,
+                                                        tint = entry.onColor,
+                                                        modifier = Modifier.size(17.dp),
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(
+                                            text = entry.name,
+                                            fontSize = 9.sp,
+                                            color = if (picked) scheme.secondary else scheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                        )
+                                    }
                                 }
-                                .padding(vertical = 6.dp, horizontal = 4.dp),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(26.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        runCatching {
-                                            Color(android.graphics.Color.parseColor(hex))
-                                        }.getOrDefault(scheme.primary),
-                                    )
-                                    .border(
-                                        width = if (selected == hex) 2.5.dp else 1.dp,
-                                        color = if (selected == hex) {
-                                            scheme.primary
-                                        } else {
-                                            scheme.outline.copy(alpha = 0.35f)
-                                        },
-                                        shape = CircleShape,
-                                    ),
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Text(
-                                // اسم اللون كما في قسم ألوان التطبيق —
-                                // لا أكواد خامٍ للمستخدم
-                                text = name,
-                                fontSize = 12.sp,
-                                color = scheme.onSurfaceVariant,
-                            )
+                                // تعبئة الصف الناقص كي تبقى الخلايا متساوية
+                                repeat(4 - rowAccents.size) { Spacer(Modifier.weight(1f)) }
+                            }
                         }
                     }
                 }
@@ -1181,9 +1204,25 @@ internal fun ColorPanelChipInline(
  * بثيم التطبيق») — الألوان العشرون بترتيب قسم «ألوان التطبيق»
  * ودرجة النهار لكل لونٍ كما في رقاقات [AccentGrid]، بأسمائها
  * العربية، وتُشتق من AccentPalette فلو اتسع الثيم توسعت معه.
+ *
+ * **v2.5.0 — عناصرُ جاهزةٌ للشبكة**: اللون ولون العلامة عليه
+ * (onPrimary) والاسم العربي — والقيم النصية السداسية كما كانت
+ * كي تبقى ألوان الويدجت المحفوظة متوافقةً.
  */
-private val WIDGET_COLOR_PANEL: List<Pair<String, String>> =
+private data class WidgetColorEntry(
+    val name: String,
+    val hex: String,
+    val color: Color,
+    val onColor: Color,
+)
+
+private val WIDGET_COLOR_ENTRIES: List<WidgetColorEntry> =
     com.sawan4art.noor.ui.theme.AccentPalette.All.map { accent ->
         val rgb = 0xFFFFFF and accent.day.primary.toArgb()
-        accent.arabicName to String.format(java.util.Locale.US, "#%06X", rgb)
+        WidgetColorEntry(
+            name = accent.arabicName,
+            hex = String.format(java.util.Locale.US, "#%06X", rgb),
+            color = accent.day.primary,
+            onColor = accent.day.onPrimary,
+        )
     }

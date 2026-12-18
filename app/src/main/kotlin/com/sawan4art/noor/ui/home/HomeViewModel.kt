@@ -535,6 +535,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), c
         viewModelScope.launch { repository.setReminderVibrate(on) }
     }
 
+    /** **v2.5.0 — بطاقة صلاة الجمعة**: حفظ قاعدة تنبيه الجمعة */
+    override fun setFridayReminder(rule: PrayerReminder.Rule?) {
+        viewModelScope.launch { repository.setFridayReminder(rule) }
+    }
+
     /** استيراد صوت مخصص من الهاتف — يُنسخ داخل مسار التطبيق ليبقى دائماً */
     override fun importCustomSound(kind: AdhanSoundKind, uri: Uri) {
         viewModelScope.launch {

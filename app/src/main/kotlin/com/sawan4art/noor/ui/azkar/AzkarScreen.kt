@@ -455,7 +455,9 @@ private fun AzkarHome(
             }
 
             item(span = { GridItemSpan(2) }) {
-                Spacer(Modifier.height(100.dp)) // مساحة شريط التنقل الزجاجي — دائماً
+                // **v2.5.0 — ١٠٠ ← ١١٦dp** موائمةً لبقية قوائم الأذكار:
+                // ارتفاع شريط التنقل (٩٤dp) + هامشٌ مريح فوقه
+                Spacer(Modifier.height(116.dp))
             }
         }
     }

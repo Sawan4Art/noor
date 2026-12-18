@@ -178,6 +178,9 @@ data class MushafSegment(
     val maxX: Float,
     val minY: Float,
     val maxY: Float,
+    /** رقم السطر المطبعي — **v2.5.0** لسدّ الممر بين آيتين تشاركان السطر
+     *  فلا يتجاوز التظليل حدود الآية المستهدفة إلى جارتها */
+    val line: Int = 0,
 )
 
 /** آية مفردة بسورةها */

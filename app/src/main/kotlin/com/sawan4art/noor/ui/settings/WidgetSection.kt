@@ -400,16 +400,17 @@ fun WidgetSection(widgetId: Int = -1) {
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
                     // الشريط العلوي — رجوعٌ وعنوانٌ وحفظ
-                    // v2.3.0 — حشوة شريط الحالة كانت مفقودة فكان «رجوع»
-                    // والترويسة يُرسمان تحت السماعة/الكاميرا فيقصّان على
-                    // أجهزة الشاشة الثقبية — والترويسة أصغرُ بسطرٍ واحدٍ
-                    // فلا تتزاحم مع زرّي الرجوع والحفظ
+                    // **v2.5.0 — إصلاح القص من اليمين** (بلاغ المالك):
+                    // حشوةٌ أفقية ١٦dp للصفحة كلها، والعنوان يتقلّص بسطرٍ
+                    // واحدٍ مع Ellipsis بدل softWrap=false الذي كان يقصّه،
+                    // والصف تُقيَّد بعرض الشاشة فلا تزحلق RTL ولا تُقطع
+                    // أزرار الرجوع والحفظ على الأجهزة الضيقة
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
                             .statusBarsPadding()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
                     ) {
                         Text(
                             text = "رجوع ←",
@@ -423,13 +424,13 @@ fun WidgetSection(widgetId: Int = -1) {
                         )
                         Text(
                             text = "معاينة الويدجت — الحجم الأصلي",
-                            fontSize = 13.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.weight(1f),
                             textAlign = TextAlign.Center,
                             maxLines = 1,
-                            softWrap = false,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         )
                         Text(
                             text = if (savedFlash) "حُفظ ✓" else "حفظ",
@@ -461,7 +462,9 @@ fun WidgetSection(widgetId: Int = -1) {
                         modifier = Modifier
                             .fillMaxSize()
                             .verticalScroll(androidx.compose.foundation.rememberScrollState())
-                            .padding(horizontal = 12.dp, vertical = 14.dp),
+                            // **v2.5.0 — حشوة أفقية ١٦dp** بأمر المالك: المحتوى
+                            // لا يلاصق حواف الشاشة ولا يُقص من الجانبين
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         AutoFitBox(

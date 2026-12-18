@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -56,6 +57,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -220,7 +223,9 @@ private val NAV_BAR_CLEAR = 94.dp
  * اللون الآن من لون الثيم الأساسي نفسه، والشفافية تُبقي النص مقروءًا
  * تحته، فالإبراز تابعةٌ للثيم المختار أينما تغيّر.
  */
-private const val SELECTION_ALPHA = 0.32f
+// **v2.5.0 — شفافية أفتح** بأمر المالك: 0.32 ← 0.20 فالنص تحت
+// التظليل يبقى واضحاً على كل الثيمات
+private const val SELECTION_ALPHA = 0.20f
 
 /**
  * حالة تكبير صفحات المصحف — معامل وإزاحة محصورة بحدود [MushafZoomMath]،
@@ -248,7 +253,7 @@ internal class MushafZoomState {
 }
 
 /** هندسة المنغّلة السائلة — حلقة سداسية حول قلب الإغلاق (alpha53) */
-private val RING_RADIUS = 64.dp
+private val RING_RADIUS = 70.dp
 private val ITEM_SIZE = 46.dp
 private val CLUSTER_SIZE = 208.dp
 
@@ -446,6 +451,11 @@ fun MushafScreen(
     // مفتوحةً والمستخدم راغبًا أو التلاوة عاملة — وعند توقف الصوت أو
     // مغادرة الشاشة تُزال الإبقاء فورًا (بلا WakeLock نهائيًا)
     var mushafKeepOn by rememberSaveable { mutableStateOf(true) }
+    // **v2.5.0 — صفحة «إبقاء الشاشة مضاءة»** تُفتح من زرّ المنغّلة
+    // (مجموعة أزرار تحديد الآية) وليس من رقاقةٍ عائمةٍ — وتلميح
+    // إلغاء التحديد يظهر مرةً واحدةً في الجلسة
+    var keepAwakeOpen by rememberSaveable { mutableStateOf(false) }
+    var cancelHintShown by rememberSaveable { mutableStateOf(false) }
     val keepOnView = LocalView.current
     DisposableEffect(mushafKeepOn, playing) {
         keepOnView.keepScreenOn = mushafKeepOn || playing
@@ -528,6 +538,18 @@ fun MushafScreen(
                 // لا يتغيّر لديها شيء (الإزاحة صفر) والأسفل يبقى بكامل
                 // الشاشة كما في v1.83
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+                // **v2.5.0 — تكيف ثقب الكاميرا** (بلاغ المالك: «تقصير حدود
+                // صفحة المصحف تلقائياً لتناسب الشاشة ذات ثقب الكاميرا
+                // لتجنب قصّ النص أو ضعف الوضوح») — بعض الأجهزة لا تبلّغ
+                // الثقبَ ضمن safeDrawing في الغمر، فحشوةُ displayCutout
+                // الصريحة (أعلى + جانبي الشاشة) تضمن أن حدود الصفحة
+                // تتقصّر تلقائياً بعيداً عن الثقب — والأجهزة بلا ثقب
+                // تعيد صفراً فلا يتغيّر لديها شيء
+                .windowInsetsPadding(
+                    WindowInsets.displayCutout.only(
+                        WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
+                    ),
+                )
                 // الغمر (v1.83 بلاغ المالك: «عايز بقا تكون صفحه المصحف
                 // بكامل الشاشه») — صفحة القراءة تصل لحافة الشاشة السفلى
                 // وحين تظهر قائمة السور يعود الشريط فتُحجز مساحته
@@ -544,6 +566,18 @@ fun MushafScreen(
                     selection = MushafSelectionOps.extend(null, ayah)
                     playMenuOpen = false
                     menuAt = null
+                    // **v2.5.0 — تلميحٌ خفيفٌ لمرةٍ واحدة**: الضغطة
+                    // المطوّلة على الآية المحددة تلغي التحديد (قاعدة
+                    // المالك القائمة alpha63) — والتلميح يُعلَّم حتى
+                    // لا يتكرر في كل تحديد
+                    if (!cancelHintShown) {
+                        cancelHintShown = true
+                        Toast.makeText(
+                            context,
+                            "تلميح: ضغطة مطوّلة على الآية المحددة تلغي التحديد",
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
                 },
                 onClearSelection = {
                     // الضغطة المطوّلة على الآية الوحيدة المحددة تمسح
@@ -656,6 +690,11 @@ fun MushafScreen(
                         },
                         onHifz = { hifzOpen = true },
                         onTv = { tvOptionsOpen = true },
+                        // **v2.5.0 — زرّ الشاشة يفتح صفحة الإبقاء** ويغلق المنغّلة
+                        onKeepAwake = {
+                            menuAt = null
+                            keepAwakeOpen = true
+                        },
                         onBookmark = {
                             val first = MushafSelectionOps.firstOf(sel)
                             if (bookmarkSura == first.sura && bookmarkAyah == first.ayah) {
@@ -758,39 +797,18 @@ fun MushafScreen(
             }
         }
 
-        // **v2.1.4 — رقم الصفحة أسفل الشاشة في المنتصف** (بلاغ المالك:
-        // «إظهار رقم الصفحة أسفل الشاشة في المنتصف بنفس الشكل والخط
-        // الموجود في الصورة المرجعية» — الرقم الكبير الواضح أسفل صفحة
-        // المصحف كما في المصاحف المطبوعة، يغلب ترتيب v1.84 العلوي)
-        Text(
-            text = MushafSurahs.arabicDigits(pagerState.currentPage + 1),
-            fontSize = 30.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f),
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 16.dp),
-        )
+        // **v2.5.0 — أُزيل الرقم الكبير المعوم** وأُزيحت الرقاقة العائمة:
+        // منطقة المعلومات الجديدة (اسم السورة يميناً، رقم الصفحة
+        // في المنتصف، الجزء والحزب يساراً) تُرسَم داخل كل صفحة
+        // ([MushafPage] ← منطقة المعلومات أسفلها) فلا تراكب ولا حجب
 
-        // **v2.4.0 — رقاقة «إبقاء الشاشة مضاءة»** (حزمة الشاشة): زرّ
-        // هذه الصفحة وحدها — الافتراضي مفعّل، والضغطة تقلب، والإبقاء
-        // يُرفع تلقائيًا عند توقف التلاوة أو مغادرة الشاشة (فوق)
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = if (mushafKeepOn) MaterialTheme.colorScheme.primaryContainer
-            else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f),
-            onClick = { toggleMushafKeepOn() },
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 12.dp, bottom = 12.dp),
-        ) {
-            Text(
-                text = if (mushafKeepOn) "الشاشة مضاءة" else "الشاشة عادية",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (mushafKeepOn) MaterialTheme.colorScheme.onPrimaryContainer
-                else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+        // **v2.5.0 — صفحة إبقاء الشاشة مضاءة**: تُفتح من زرّ الشاشة
+        // في المنغّلة، بمفتاحٍ واحدٍ واضحٍ ووصفٍ للسلوك وزرّ إغلاق
+        if (keepAwakeOpen) {
+            KeepAwakePanel(
+                enabled = mushafKeepOn,
+                onSet = { on -> if (on != mushafKeepOn) toggleMushafKeepOn() },
+                onDismiss = { keepAwakeOpen = false },
             )
         }
 
@@ -1131,29 +1149,18 @@ private fun MushafPage(
         // الثيم، ويُحسب هنا في التركيب لا داخل كانفس الرسم
         val playingColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
         if (bmp != null && t != null) {
-            // **v2.3.0 — شريط المعلومات في آخر الصفحة** كما وصفه المالك
-            // أصلاً في v2.1.9 («رقم الصفحة واسم السورة والجزء في آخر
-            // الصفحة») — كان يُرسَم فوقًا بالخطأ فيغطّي الإطار العلوي؛
-            // الآن أسفل المنتصف، ويضيف رقم الحزب بتوجيه المالك:
-            // «سورة البقرة | ٤ | جزء ١ ، حزب ١»
+            // **v2.5.0 — منطقة المعلومات أسفل الصفحة** بالأماكن الثلاثة
+            // المطلوبة من المالك: اسم السورة أقصى اليمين، رقم الصفحة
+            // في المنتصف، ورقم الجزء + الحزب أقصى اليسار — وفق تقسيم
+            // المصاحف المطبوعة، وبيانات الجزء والحزب تُحسب محلياً من
+            // صفحات البدايات، واسم السورة من فهرس البدايات المُكاش
             Box(
                 Modifier
                     .fillMaxSize()
-                    .padding(bottom = 5.dp),
+                    .padding(bottom = 4.dp),
                 contentAlignment = Alignment.BottomCenter,
             ) {
-                Surface(
-                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-                    shape = RoundedCornerShape(10.dp),
-                    shadowElevation = 2.dp,
-                ) {
-                    Text(
-                        text = MushafFooterCaption.build(context, page),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-                    )
-                }
+                MushafPageInfoBar(context = context, page = page)
             }
             // طبقة الزوم — تكبير حول مركز الصفحة مع الإزاحة المحصورة،
             // والإبرازات داخلها تتكبّر معها لأنها تُرسم في الكانفس نفسه
@@ -1276,36 +1283,66 @@ private fun DrawScope.drawMushafPage(
     // (توجيه المالك: «بدل ما هو بنفسجي خليه بالوان تتماشى مع الوان
     // الثيم و يكون شفاف لدرجه تسمح برؤيه النص المحدد») — لكل شريحة
     // سطر على حِدة فالسطر المشترك يُبرز نصيبه
+    // **v2.5.0 — حدود مضبوطة**: امتداد الشرائح يسدّ عند منتصف الممر
+    // الفاصل بين آيتين تشاركان السطر فلا يعدي التظليل الآية المجاورة
+    // إطلاقاً (كانت حاشية ‎±2‎ بكسلٍ تعدي جارتها في بعض الصفحات)،
+    // والحواف الدائرية بمقياسٍ من كثافة الشاشة فتبين على كل جهاز،
+    // والشفافية أفتح (0.32 ← 0.20) لتظل النصوص واضحة
     val sel = selection
     if (sel != null) {
         segs.filter { it.sura == sel.sura && it.ayah in sel.ayahs }.forEach { seg ->
-            val (x0, y0) = t.toDisplay(seg.minX - 2f, seg.minY - 1f)
-            val (x1, y1) = t.toDisplay(seg.maxX + 2f, seg.maxY + 1f)
+            val (cx0, cx1) = corridorX(segs, seg)
+            val (x0, y0) = t.toDisplay(cx0, seg.minY - 1f)
+            val (x1, y1) = t.toDisplay(cx1, seg.maxY + 1f)
             drawRoundRect(
                 color = selectionColor,
                 topLeft = Offset(x0, y0),
                 size = Size(x1 - x0, y1 - y0),
-                cornerRadius = CornerRadius(7f, 7f),
+                cornerRadius = CornerRadius(9.dp.toPx(), 9.dp.toPx()),
             )
         }
     }
 
     // إبراز الآية الصاخبة الآن — مزامنة التلاوة الحيّة: الشريط الأعمق
     // يسير مع الصوت آيةً آية (ومن توقيتات القاعدة لحظةً بلحظة) فيُرى
-    // موضع الصوت على السطر حتى مع مُدىٍ محدَّدٍ أوسع منه
+    // موضع الصوت على السطر حتى مع مُدىٍ محدَّدٍ أوسع منه — وبممرّ
+    // مُسدَّدٍ ذاته فلا تعدياً للآيات المجاورة (v2.5.0)
     val sounding = playingAyah
     if (sounding != null) {
         segs.filter { it.sura == sounding.sura && it.ayah == sounding.ayah }.forEach { seg ->
-            val (x0, y0) = t.toDisplay(seg.minX - 2f, seg.minY - 1f)
-            val (x1, y1) = t.toDisplay(seg.maxX + 2f, seg.maxY + 1f)
+            val (cx0, cx1) = corridorX(segs, seg)
+            val (x0, y0) = t.toDisplay(cx0, seg.minY - 1f)
+            val (x1, y1) = t.toDisplay(cx1, seg.maxY + 1f)
             drawRoundRect(
                 color = playingColor,
                 topLeft = Offset(x0, y0),
                 size = Size(x1 - x0, y1 - y0),
-                cornerRadius = CornerRadius(7f, 7f),
+                cornerRadius = CornerRadius(9.dp.toPx(), 9.dp.toPx()),
             )
         }
     }
+}
+
+/**
+ * **v2.5.0 — ممرّ الآية بين جاراتها**: يضيّق امتداد الشريحة أفقياً
+ * إلى منتصف الفجوة بينها وبين أقرب شريحةٍ مجاورةٍ في السطر ذاته —
+ * فحاشية الرسم (‎±2‎ بكسل مرجعي) لا تعدي آيةً أخرى تشارك السطر
+ * مهما اقتربت الهلايات، وشرائح السطر الحِرّ تبقى بحاشيتها الكاملة.
+ */
+private fun corridorX(segs: List<MushafSegment>, seg: MushafSegment): Pair<Float, Float> {
+    val pad = 2f
+    var x0 = seg.minX - pad
+    var x1 = seg.maxX + pad
+    val sameLine = segs.filter { it.line == seg.line && it !== seg }
+    // الجارة التي تبدأ يمين هذه الشريحة (آيةٌ سابقةٌ في RTL على السطر ذاته)
+    sameLine.filter { it.minX > seg.maxX }.minByOrNull { it.minX }?.let { neighbor ->
+        x1 = minOf(x1, (seg.maxX + neighbor.minX) / 2f)
+    }
+    // الجارة التي تنتهي يسار هذه الشريحة (آيةٌ لاحقةٌ في RTL على السطر ذاته)
+    sameLine.filter { it.maxX < seg.minX }.maxByOrNull { it.maxX }?.let { neighbor ->
+        x0 = maxOf(x0, (neighbor.maxX + seg.minX) / 2f)
+    }
+    return x0 to x1
 }
 
 /**
@@ -1359,6 +1396,8 @@ private fun AyahMenuCluster(
     onCopy: () -> Unit,
     onShare: () -> Unit,
     onTv: () -> Unit,
+    // **v2.5.0 — زر «إبقاء الشاشة مضاءة»** في المنغّلة تفتح صفحة المفتاح
+    onKeepAwake: () -> Unit = {},
     onClose: () -> Unit,
 ) {
     val density = LocalDensity.current
@@ -1394,13 +1433,17 @@ private fun AyahMenuCluster(
         endY = half + ringPx * 0.7f,
     )
 
+    // **v2.5.0 — الحلقة السباعية**: زرّ الشاشة السابع في المنغّلة،
+    // والزوايا موزّعة بالتساوي (٣٦٠ ÷ ٧) مع نصف قطرٍ أكبر (٦٤ ← ٧٠dp)
+    // كي تتنفس الأيقونات ولا تتصادم
     val actions = listOf(
         -90f to MenuAction("علامة مرجعية", if (bookmarkedHere) NoorIcons.QuranBookmark else NoorIcons.QuranBookmarkOutline, onBookmark),
-        -30f to MenuAction("تلاوة", if (playing) NoorIcons.QuranStop else Icons.Filled.PlayArrow, onPlay),
-        30f to MenuAction("حفظ", NoorIcons.QuranHifz, onHifz),
-        90f to MenuAction("تفسير", NoorIcons.QuranTafsir, onTafsir),
-        150f to MenuAction("نسخ", NoorIcons.QuranCopy, onCopy),
-        210f to MenuAction("تلفاز", TvScreenIcon, onTv),
+        -90f + 360f / 7f to MenuAction("تلاوة", if (playing) NoorIcons.QuranStop else Icons.Filled.PlayArrow, onPlay),
+        -90f + 2 * 360f / 7f to MenuAction("حفظ", NoorIcons.QuranHifz, onHifz),
+        -90f + 3 * 360f / 7f to MenuAction("تفسير", NoorIcons.QuranTafsir, onTafsir),
+        -90f + 4 * 360f / 7f to MenuAction("نسخ", NoorIcons.QuranCopy, onCopy),
+        -90f + 5 * 360f / 7f to MenuAction("تلفاز", TvScreenIcon, onTv),
+        -90f + 6 * 360f / 7f to MenuAction("إبقاء الشاشة مضاءة", KeepScreenIcon, onKeepAwake),
     )
 
     Box(modifier = Modifier.offset {
@@ -1683,6 +1726,8 @@ private fun TafsirPanel(
     BottomSheet(
         rootSize = rootSize,
         fraction = 0.72f,
+        // v2.5.0 — تفسير يُفتح أثناء الغمر والشريط مخفي فلا حجزاً زائداً
+        clearNavBar = false,
         onDismiss = onDismiss,
     ) {
         SheetHeader(
@@ -1956,6 +2001,8 @@ private fun HifzPanel(
     BottomSheet(
         rootSize = rootSize,
         fraction = 0.72f,
+        // v2.5.0 — الحفظ الميسر يُفتح أثناء الغمر والشريط مخفي فلا حجزاً زائداً
+        clearNavBar = false,
         onDismiss = onDismiss,
     ) {
         SheetHeader(
@@ -2771,6 +2818,8 @@ private fun BottomSheet(
     rootSize: IntSize,
     fraction: Float,
     onDismiss: () -> Unit,
+    /** **v2.5.0 — حجز منطقة شريط التنقل أسفل اللوحة** (true لقائمة السور) */
+    clearNavBar: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     // صعود اللوحة — نابض هادئ من أسفل الشاشة
@@ -2816,11 +2865,10 @@ private fun BottomSheet(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                // alpha54 — توجيه المالك: «اخر جزء منها تحت شريط التنقل
-                // … خلي حدود القائمه مع اخر حدود شريط التنقل» — اللوحة
-                // كلها تُرفع لتقف حدّها السفلي على آخر شريط التنقل فلا
-                // يبقى سطرٌ مخفيّ تحتَه ولا خيارٌ مستحيل الضغط
-                .padding(bottom = NAV_BAR_CLEAR)
+                // **v2.5.0 — القائمة تمتد إلى حافة الشاشة السفلى**: بلا
+                // رفعٍ فوق الشريط — المحتوى نفسه يحجز منطقة الشريط بحشوةٍ
+                // سفليةٍ كافية (Spacer: ارتفاع الشريط + هامش) فآخر سورةٍ
+                // أو آخر خيارٍ يظل مضموناً فوق الشريط لا مخفياً تحته
                 .height(with(LocalDensity.current) { cardH.toDp() })
                 .graphicsLayer { translationY = (1f - slide.value) * cardH }
                 // v2.3.0 — إزالة ظل اللوحة (توجيه المالك: «أزل الظل/الهالة
@@ -2843,6 +2891,11 @@ private fun BottomSheet(
                     .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f)),
             )
             content()
+            // **v2.5.0 — حشوة أسفل المحتوى = ارتفاع الشريط + هامشٌ مريح**
+            // فتمتد القائمة للشاشة كاملةً وآخر عنصرٍ يظل مرئياً فوق الشريط
+            if (clearNavBar) {
+                Spacer(Modifier.height(NAV_BAR_CLEAR + 14.dp))
+            }
         }
     }
 }
@@ -3521,16 +3574,223 @@ private val TvScreenIcon: ImageVector by lazy {
 
 
 /**
- * تسمية آخر الصفحة — **v2.3.0**: «سورة البقرة | ٤ | جزء ١ ، حزب ١»
- * (توجيه المالك: اسم السورة ثم رقم الصفحة ثم رقم الجزء ورقم الحزب).
- * حساب الجزء والحزب بأول بدايةٍ لا تعدي صفحة القارئ — الصيغة القديمة
- * كانت بـfirstOrNull فترجع الجزء الأول دائماً، والرقم يُصحّ هنا.
+ * **v2.5.0 — منطقة المعلومات أسفل صفحة المصحف** بأماكنها الثلاثة
+ * المطلوبة: اسم السورة أقصى اليمين، رقم الصفحة في المنتصف، ورقم
+ * الجزء + الحزب أقصى اليسار — حساب الجزء والحزب بأول بدايةٍ لا
+ * تعدي صفحة القارئ (المؤشرات المحلية بلا قاعدةٍ ولا شبكة)، واسم
+ * السورة من فهرس بدايات السور المُكاش ([[MushafDb.surahStartPages]]
+ * يُقرأ من القاعدة مرةً واحدةً ثم من الذاكرة).
  */
-private object MushafFooterCaption {
-    fun build(context: android.content.Context, page: Int): String {
-        val sura = runCatching { MushafDb.firstSurahOnPage(context, page) }.getOrNull() ?: 1
-        val juz = (MushafJuz.COUNT downTo 1).firstOrNull { MushafJuz.startPage(it) <= page } ?: 1
-        val hizb = (MushafHizb.COUNT downTo 1).firstOrNull { MushafHizb.startPage(it) <= page } ?: 1
-        return "سورة ${MushafSurahs.name(sura)} | ${MushafSurahs.arabicDigits(page)} | جزء ${MushafSurahs.arabicDigits(juz)} ، حزب ${MushafSurahs.arabicDigits(hizb)}"
+@Composable
+private fun MushafPageInfoBar(context: android.content.Context, page: Int) {
+    // اسم السورة — من الفهرس المُكاش (قراءةُ قاعدةٍ أولَ مرةٍ فقط)
+    val sura = remember(page) {
+        runCatching {
+            MushafDb.surahStartPages(context)
+                .entries.filter { it.value <= page }
+                .maxByOrNull { it.value }?.key ?: 1
+        }.getOrDefault(1)
     }
+    val juz = remember(page) {
+        (MushafJuz.COUNT downTo 1).firstOrNull { MushafJuz.startPage(it) <= page } ?: 1
+    }
+    val hizb = remember(page) {
+        (MushafHizb.COUNT downTo 1).firstOrNull { MushafHizb.startPage(it) <= page } ?: 1
+    }
+    Surface(
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+        shape = RoundedCornerShape(12.dp),
+        shadowElevation = 2.dp,
+        modifier = Modifier.fillMaxWidth(0.94f),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+        ) {
+            // أقصى اليمين (بداية الصف في RTL): اسم السورة
+            Text(
+                text = "سورة ${MushafSurahs.name(sura)}",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            // المنتصف: رقم الصفحة
+            Text(
+                text = MushafSurahs.arabicDigits(page),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Black,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f),
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f),
+            )
+            // أقصى اليسار (نهاية الصف في RTL): الجزء + الحزب
+            Text(
+                text = "جزء ${MushafSurahs.arabicDigits(juz)} · حزب ${MushafSurahs.arabicDigits(hizb)}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                textAlign = TextAlign.End,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+        }
+    }
+}
+
+/**
+ * **v2.5.0 — صفحة «إبقاء الشاشة مضاءة»** الصغيرة — تُفتح من زرّ
+ * الشاشة في المنغّلة (مجموعة أزرار تحديد الآية): مفتاح تشغيل/إيقاف
+ * واضح (الافتراضي مفعّل) ووصفٌ للسلوك وزرّ إغلاق، وتُدعم بـBack.
+ */
+@Composable
+private fun KeepAwakePanel(
+    enabled: Boolean,
+    onSet: (Boolean) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.98f),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 16.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        imageVector = KeepScreenIcon,
+                        contentDescription = "إبقاء الشاشة مضاءة",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = "إبقاء الشاشة مضاءة",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    // الإكس أعلى — قافل واضح
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+                            .clickable(onClick = onDismiss),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = "إغلاق",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "إبقاء شاشة الهاتف مضاءةً أثناء قراءة المصحف — " +
+                        "وينطفئ الخمول العادي عند إيقافه، ويتوقف تلقائياً " +
+                        "عند توقف التلاوة أو مغادرة صفحات المصحف.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(14.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = if (enabled) "مفعّل — الشاشة تبقى مضاءة" else "متوقف — الشاشة تنطفئ بالخمول",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Switch(
+                        checked = enabled,
+                        onCheckedChange = onSet,
+                        colors = SwitchDefaults.colors(
+                            checkedTrackColor = MaterialTheme.colorScheme.primary,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * **v2.5.0 — أيقونة إبقاء الشاشة مضاءة** — شاشةٌ بأشعةٍ فوقها بنمط
+ * الأيقونات المرسومة بالتطبيق (بلا اعتمادٍ على مكتبة الأيقونات الموسعة).
+ */
+private val KeepScreenIcon: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "KeepScreenOn",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(
+            fill = androidx.compose.ui.graphics.SolidColor(androidx.compose.ui.graphics.Color.Black),
+        ) {
+            // إطار الشاشة
+            moveTo(17f, 2f)
+            horizontalLineTo(7f)
+            curveToRelative(-1.1f, 0f, -2f, 0.9f, -2f, 2f)
+            verticalLineTo(16f)
+            curveToRelative(0f, 1.1f, 0.9f, 2f, 2f, 2f)
+            horizontalLineTo(17f)
+            curveToRelative(1.1f, 0f, 2f, -0.9f, 2f, -2f)
+            verticalLineTo(4f)
+            curveToRelative(0f, -1.1f, -0.9f, -2f, -2f, -2f)
+            close()
+            moveTo(17f, 15f)
+            horizontalLineTo(7f)
+            verticalLineTo(4f)
+            horizontalLineTo(17f)
+            close()
+            // القاعدة
+            moveTo(10f, 21f)
+            horizontalLineTo(14f)
+            verticalLineTo(19f)
+            horizontalLineTo(10f)
+            close()
+            // شعاع النور الأوسط
+            moveTo(12f, 6.2f)
+            curveTo(10.56f, 6.2f, 9.4f, 7.36f, 9.4f, 8.8f)
+            curveTo(9.4f, 10.24f, 10.56f, 11.4f, 12f, 11.4f)
+            curveTo(13.44f, 11.4f, 14.6f, 10.24f, 14.6f, 8.8f)
+            curveTo(14.6f, 7.36f, 13.44f, 6.2f, 12f, 6.2f)
+            close()
+            // أشعة اليمين واليسار
+            moveTo(15.7f, 5.6f)
+            lineTo(16.6f, 4.7f)
+            lineTo(17.2f, 5.3f)
+            lineTo(16.3f, 6.2f)
+            close()
+            moveTo(6.8f, 5.3f)
+            lineTo(7.4f, 4.7f)
+            lineTo(8.3f, 5.6f)
+            lineTo(7.7f, 6.2f)
+            close()
+            moveTo(16.9f, 8.8f)
+            horizontalLineTo(18.2f)
+            verticalLineTo(9.6f)
+            horizontalLineTo(16.9f)
+            close()
+            moveTo(5.8f, 8.8f)
+            horizontalLineTo(7.1f)
+            verticalLineTo(9.6f)
+            horizontalLineTo(5.8f)
+            close()
+        }
+    }.build()
 }

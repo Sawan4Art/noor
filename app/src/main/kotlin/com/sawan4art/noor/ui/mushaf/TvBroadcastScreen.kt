@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -85,10 +84,11 @@ fun TvBroadcastScreen(
     val context = LocalContext.current
     // **v2.1.9 — حالة زر البث** بعرض التلفاز
     var castOn by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    // **v2.4.0 — تحذير الخيار السلكي قبل التفعيل** (حزمة البث: «إن
-    // أردت الإبقاء على بث الشاشة فليكن خيارًا منفصلًا ثانويًا مع
-    // تحذير واضح»)
-    var wireWarning by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    // **v2.5.0 — أُزيل نافذة الإجبار «عرض على شاشة خارجية (HDMI)» نهائيًا
+    // بأمر المالك**: الوضع يفتح مباشرة على شاشة الهاتف، وزر الشاشة
+    // الخارجية ثانويٌّ اختياريٌّ داخل شاشة TV نفسه — ضغطه يشغّل البث
+    // السلكي فورًا إن وُجدت شاشةٌ خارجية، وإن لم توجد فتلميحٌ خفيفٌ
+    // (Toast) لا يمنع ولا يحجب شيئًا — بلا AlertDialog إطلاقًا
     val tvScope = rememberCoroutineScope()
     BackHandler(onBack = onClose)
 
@@ -169,9 +169,11 @@ fun TvBroadcastScreen(
                                 channelLogoUri = prefs.channelLogoUri,
                             )
                         }
-                        // **v2.4.0 — الخيار السلكي الثانوي** بإعادة تسمية
-                        // وتحذير: هذا ليس كرومكاست — عرضٌ سلكيٌّ للشاشة
-                        // الثانوية (HDMI/محوّل) يشبه المرآة
+                        // **v2.5.0 — الخيار السلكي الثانوي بلا نافذة إجبار**:
+                        // زرٌّ اختياريٌّ داخل شاشة TV — ضغطٌ واحدٌ يشغّل أو
+                        // يوقف البث السلكي (HDMI/الشاشة الثانية) مباشرةً،
+                        // وإن لم توجد شاشةٌ خارجيةٌ موصولةٌ فتلميحٌ خفيفٌ
+                        // فقط والوضع المحلي يستمر كعادته بلا أي حجب
                         Surface(
                             shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
                             color = Color.Black.copy(alpha = 0.45f),
@@ -179,8 +181,15 @@ fun TvBroadcastScreen(
                                 if (castOn) {
                                     castOn = false
                                     TvCastService.stop(context)
+                                } else if (TvCastService.hasSecondaryDisplay(context)) {
+                                    castOn = true
+                                    TvCastService.start(context)
                                 } else {
-                                    wireWarning = true
+                                    android.widget.Toast.makeText(
+                                        context,
+                                        "لا توجد شاشة خارجية موصولة بالهاتف الآن — الوضع المحلي مستمر على شاشة الهاتف",
+                                        android.widget.Toast.LENGTH_SHORT,
+                                    ).show()
                                 }
                             },
                             modifier = Modifier
@@ -265,40 +274,6 @@ fun TvBroadcastScreen(
             }
         }
 
-        // **v2.4.0 — تحذير الخيار السلكي** (حزمة البث): عرضُ الشاشة
-        // الخارجية يشبه المرآة وليس كرومكاست — «يبث كامل شاشة الهاتف»
-        AlertDialog(
-            onDismissRequest = { wireWarning = false },
-            title = {
-                Text(
-                    text = "عرض على شاشة خارجية (HDMI)",
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = CairoFontFamily,
-                )
-            },
-            text = {
-                Text(
-                    text = "هذا الخيار لِشاشةٍ خارجيةٍ موصولةٍ بالهاتف (HDMI أو محوّل) لا لكرومكاست — " +
-                        "وهو يشبه مرآة الشاشة: يعرض نافذة التلفاز فقط على تلك الشاشة، ولو انقطع الاتصال " +
-                        "أو تغيّرت الشاشة قد يتوقف العرض. إن أردت بث التلاوة إلى Chromecast أو أندرويد " +
-                        "TV فاستخدم زر «بث إلى شاشة كرومكاست» في بطاقة التلاوة بالمصحف — فهو يُبقي " +
-                        "هاتفك حرًّا والشاشة الكبيرة تعمل.",
-                    style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
-                )
-            },
-            confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
-                    wireWarning = false
-                    castOn = true
-                    TvCastService.start(context)
-                }) { Text("متابعة العرض الخارجي") }
-            },
-            dismissButton = {
-                androidx.compose.material3.TextButton(onClick = { wireWarning = false }) {
-                    Text("تراجع")
-                }
-            },
-        )
     }
 }
 

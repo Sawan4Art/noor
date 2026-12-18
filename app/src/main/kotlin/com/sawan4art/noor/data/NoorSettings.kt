@@ -29,6 +29,13 @@ private val Context.noorDataStore: DataStore<Preferences> by preferencesDataStor
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 /**
+ * **v2.5.0 — بطاقة صلاة الجمعة**: مفتاح قاعدة تنبيه الجمعة داخل خريطة
+ * التنبيهات نفسها (ليس PrayerTimeKey) ليظل التخزين CSV واحداً، ويوم
+ * الجمعة تحلّ هذه القاعدة مكان تنبيه الظهر إن وُجدت.
+ */
+const val FRIDAY_REMINDER_RULE_KEY = "FRIDAY"
+
+/**
  * تفضيلات الأذان والإقامة — القسم الجديد في الإعدادات:
  * - الأذان مفعّل افتراضياً للصلوات الخمس (الشروق بلا أذان)
  * - الإقامة مطفأة افتراضياً — وفاصلها خانة كتابة **لكل صلاة على حدة**
@@ -151,6 +158,27 @@ data class AdhanPrefs(
     fun reminderFor(key: PrayerTimeKey): PrayerReminder.Rule? {
         if (!reminderEnabled) return null
         return reminders[key.name]
+    }
+
+    /**
+     * **v2.5.0 — بطاقة صلاة الجمعة** (بلاغ المالك): قاعدة الجمعة تُخزَّن
+     * بمفتاحٍ خاصٍّ [FRIDAY_REMINDER_RULE_KEY] في خريطة التنبيهات ذاتها، ويوم
+     * الجمعة تستخدم إعدادات الجمعة **بدلاً من تنبيه الظهر** إن وُجدت
+     * (وإن غابت يعود تنبيه الظهر كالعادية)، وبقية الأيام الظهر كالعادة
+     * — والوقت الرئيسي يظل يعرض «الجمعة» كما هو.
+     */
+    fun reminderFor(key: PrayerTimeKey, isFriday: Boolean): PrayerReminder.Rule? {
+        if (!reminderEnabled) return null
+        if (isFriday && key == PrayerTimeKey.DHUHR) {
+            reminders[FRIDAY_REMINDER_RULE_KEY]?.let { return it }
+        }
+        return reminders[key.name]
+    }
+
+    /** قاعدة تنبيه الجمعة من الخريطة ذاتها */
+    fun fridayReminder(): PrayerReminder.Rule? {
+        if (!reminderEnabled) return null
+        return reminders[FRIDAY_REMINDER_RULE_KEY]
     }
 
     /**
@@ -641,6 +669,22 @@ class SettingsRepository(private val context: Context) {
                 map.remove(key.name)
             } else {
                 map[key.name] = rule.copy(minutes = PrayerReminder.clampMinutes(rule.minutes))
+            }
+            it[Keys.PRAYER_REMINDERS] = PrayerReminder.formatRules(map)
+        }
+    }
+
+    /**
+     * **v2.5.0 — بطاقة صلاة الجمعة**: قاعدة تنبيه الجمعة — يوم الجمعة
+     * تحلّ مكان تنبيه الظهر إن وُجدت، وبقية الأيام لا تأثير لها.
+     */
+    suspend fun setFridayReminder(rule: PrayerReminder.Rule?) {
+        context.noorDataStore.edit {
+            val map = PrayerReminder.parseRules(it[Keys.PRAYER_REMINDERS]).toMutableMap()
+            if (rule == null || rule.mode == PrayerReminder.Mode.OFF) {
+                map.remove(FRIDAY_REMINDER_RULE_KEY)
+            } else {
+                map[FRIDAY_REMINDER_RULE_KEY] = rule.copy(minutes = PrayerReminder.clampMinutes(rule.minutes))
             }
             it[Keys.PRAYER_REMINDERS] = PrayerReminder.formatRules(map)
         }

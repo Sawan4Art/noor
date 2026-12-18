@@ -146,7 +146,13 @@ object AlarmScheduler {
                             ),
                         )
                         // التنبيه قبل/بعد الأذان — من تفضيلات لحظة الجدولة
-                        prefs.reminderFor(key)?.let { rule ->
+                        // **v2.5.0 — بطاقة صلاة الجمعة**: يوم الجمعة قاعدةُ
+                        // الجمعة تحلّ مكان تنبيه الظهر إن وُجدت، وبقية
+                        // الأيام كل صلاةٍ بقاعدتها كالعادة
+                        prefs.reminderFor(
+                            key,
+                            date.dayOfWeek == java.time.DayOfWeek.FRIDAY,
+                        )?.let { rule ->
                             PrayerReminder.eventAt(t, rule)?.let { at ->
                                 add(
                                     com.sawan4art.noor.domain.adhan.AdhanEvent(

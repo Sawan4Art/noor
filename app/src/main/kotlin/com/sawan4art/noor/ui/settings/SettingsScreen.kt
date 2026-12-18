@@ -597,7 +597,9 @@ private fun SettingsHome(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "شكاوى ومقترحات",
+                    // **v2.5.0 — «الدعم الفني»** بأمر المالك (في صفحة
+                    // الإعدادات فقط) بدل «الشكاوى والمقترحات»
+                    text = "الدعم الفني",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
@@ -2130,10 +2132,13 @@ private fun UpdatesSection(
             ),
             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
         ) {
-            Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+            // **v2.5.0 — «الرابط» فقط مع أيقونةٍ أكبر** (بلاغ المالك):
+            // النص كلمة واحدة لا تكسر سطرين، وأيقونة المشاركة ٢٢dp —
+            // وبقياس الزر وارتفاعه دون تغيير (٤٨dp نفسها)
+            Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(6.dp))
             Text(
-                "مشاركة الرابط",
+                "الرابط",
                 style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
                 softWrap = false,

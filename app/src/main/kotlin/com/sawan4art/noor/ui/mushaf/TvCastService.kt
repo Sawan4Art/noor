@@ -210,6 +210,20 @@ class TvCastService : Service() {
         private const val CHANNEL = "tv_cast"
         private const val NOTIFY_ID = 4002
 
+        /**
+         * **v2.5.0 — فحص شاشةٍ خارجيةٍ متاحة** — يُستخدم من زر الشاشة
+         * الخارجية داخل شاشة TV: إن وُجدت شاشةٌ ثانويةٌ (Presentation
+         * / HDMI / محوّل) صار البث ممكنًا فورًا، وإن لم توجد فالتلميح
+         * الخفيف يكفي والوضع المحلي يظل عاملاً بلا أي حجب.
+         */
+        fun hasSecondaryDisplay(context: Context): Boolean {
+            val dm = context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
+                ?: return false
+            val presentation = dm.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION)
+            if (presentation.isNotEmpty()) return true
+            return dm.getDisplays().any { it.displayId != Display.DEFAULT_DISPLAY && it.isValid }
+        }
+
         /** بدء البث — من مفتاح الإعدادات */
         fun start(context: Context) {
             runCatching {

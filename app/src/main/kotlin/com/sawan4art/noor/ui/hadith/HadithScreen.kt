@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -48,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
@@ -489,21 +491,36 @@ private fun HadithCard(
                 text = hadith.text,
                 style = MaterialTheme.typography.bodyLarge.copy(
                     fontSize = (MaterialTheme.typography.bodyLarge.fontSize.value * fontScale).sp,
+                    // **v2.5.0 — ارتفاع سطرٍ مناسب** (بلاغ المالك) كي لا
+                    // تتباعد الأسطر ولا تتزاحم مع كِبَر الخط
+                    lineHeight = (MaterialTheme.typography.bodyLarge.fontSize.value * fontScale * 1.65f).sp,
                 ),
                 color = scheme.onSurface,
                 maxLines = if (expanded) Int.MAX_VALUE else 7,
                 overflow = TextOverflow.Ellipsis,
+                // **v2.5.0 — النص يملأ عرض البطاقة** ويبدأ من اليمين RTL
+                // فلا قصاً لبدايات الأسطر («حدثنا الحميدي…» و«الأنصاري…»)
+                textAlign = TextAlign.Start,
+                modifier = Modifier.fillMaxWidth(),
                 onTextLayout = { result ->
                     if (!expanded) truncated = result.hasVisualOverflow
                 },
             )
             if (truncated && !expanded) {
                 Spacer(Modifier.height(6.dp))
+                // **v2.5.0 — التلميح قابلٌ للضغط**: الضغطة تفتح صفحة
+                // القراءة الكاملة (القارئ الكامل بإغلاقٍ واضحٍ وBack)
+                // بدل التعثر في طريقة الطوي — والبطاقة نفسها تظل تُطوي
+                // وتُفرد بالضغطة كما كانت
                 Text(
-                    text = "اضغط لقراءة الحديث كاملاً",
+                    text = "اضغط هنا لقراءة الحديث كاملاً ↗",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     color = scheme.primary,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onRead)
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
                 )
             }
             Spacer(Modifier.height(6.dp))

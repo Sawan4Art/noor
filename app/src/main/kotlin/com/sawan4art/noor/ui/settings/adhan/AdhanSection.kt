@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -155,6 +156,9 @@ interface AdhanActions {
 
     /** اهتزاز أثناء رنين التنبيه */
     fun setReminderVibrate(on: Boolean)
+
+    /** **v2.5.0 — بطاقة صلاة الجمعة**: قاعدة تنبيه الجمعة */
+    fun setFridayReminder(rule: PrayerReminder.Rule?)
 
     fun importCustomSound(kind: AdhanSoundKind, uri: Uri)
 
@@ -487,6 +491,15 @@ fun AdhanSection(
                     onSetRule = { actions.setPrayerReminder(key, it) },
                 )
             }
+            // **v2.5.0 — بطاقة صلاة الجمعة**: بنفس تصميم بطاقات الصلوات
+            // الأخرى (مطفأ/قبل الأذان/بعد الأذان والدقائق المخصصة) —
+            // يوم الجمعة تحلّ مكان تنبيه الظهر (الوقت الرئيسي يظل يعرض
+            // «الجمعة»)، وبقية الأيام الظهر كالعادة
+            ReminderRow(
+                prayerLabel = "الجمعة",
+                rule = adhan.fridayReminder(),
+                onSetRule = { actions.setFridayReminder(it) },
+            )
         }
     }
 
@@ -1041,7 +1054,13 @@ internal fun ReminderRow(
             color = scheme.onSurface,
         )
         Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // **v2.5.0 — الأزرار الثلاثة بأعمدةٍ متساوية** (بلاغ المالك):
+        // «بعد الأذان» كانت تلتفّ سطرين وتكسر انسجام الصف — الآن ثلاثة
+        // أزرارٍ بأوزانٍ متساويةٍ وارتفاعٍ واحدٍ ونصٍّ موسّطٍ لا يلتفّ
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
             val modes = listOf(
                 Triple("مطفأ", PrayerReminder.Mode.OFF, rule == null),
                 Triple("قبل الأذان", PrayerReminder.Mode.BEFORE, rule?.mode == PrayerReminder.Mode.BEFORE),
@@ -1050,6 +1069,7 @@ internal fun ReminderRow(
             for ((text, mode, active) in modes) {
                 Box(
                     modifier = Modifier
+                        .weight(1f)
                         .clip(RoundedCornerShape(12.dp))
                         .background(
                             if (active) scheme.primary else scheme.surface,
@@ -1078,13 +1098,16 @@ internal fun ReminderRow(
                                 },
                             )
                         }
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                        .padding(horizontal = 6.dp, vertical = 9.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = text,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (active) scheme.onPrimary else scheme.onSurfaceVariant,
+                        maxLines = 1,
+                        textAlign = TextAlign.Center,
                     )
                 }
             }

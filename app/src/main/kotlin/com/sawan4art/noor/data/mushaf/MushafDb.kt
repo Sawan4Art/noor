@@ -75,7 +75,7 @@ object MushafDb {
         } ?: run {
             val rows = open(context).query(
                 "glyphs",
-                arrayOf("sura_number", "ayah_number", "min_x", "max_x", "min_y", "max_y"),
+                arrayOf("sura_number", "ayah_number", "min_x", "max_x", "min_y", "max_y", "line_number"),
                 "page_number = ?",
                 arrayOf(page.toString()),
                 null,
@@ -93,6 +93,7 @@ object MushafDb {
                                 maxX = cursor.getFloat(3),
                                 minY = cursor.getFloat(4),
                                 maxY = cursor.getFloat(5),
+                                line = cursor.getInt(6),
                             ),
                         )
                     }

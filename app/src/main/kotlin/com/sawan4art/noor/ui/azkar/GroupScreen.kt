@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -20,10 +21,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
@@ -40,6 +43,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -95,6 +99,8 @@ fun GroupScreen(
     val progress = AzkarMath.groupProgress(state.doneToday, effective)
 
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
+    // **v2.5.0 — الذكر المفتوح بصفحةٍ كاملةٍ** من زرّ التوسيع
+    var expandedItem by remember { mutableStateOf<AzkarItem?>(null) }
 
     Column(
         modifier = Modifier
@@ -187,8 +193,11 @@ fun GroupScreen(
         }
 
         // ===== بطاقات الأذكار — عدّاد رقمي في كل بطاقة (alpha28) =====
+        // **v2.5.0 — حشوة سفلية كافية** (ارتفاع شريط التنقل + هامش) كي
+        // لا يبقى آخر ذكرٍ مخفياً تحت الشريط الزجاجي — بنمط قوائم الأذكار
         LazyColumn(
             verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 116.dp),
             modifier = Modifier.weight(1f),
         ) {
             itemsIndexed(effective.items, key = { _, item -> item.id }) { _, item ->
@@ -199,6 +208,7 @@ fun GroupScreen(
                     isCustom = AzkarLibrary.isCustom(item.id),
                     onTap = { viewModel.tapCount(item.id, item.count) },
                     onDelete = { viewModel.deleteItem(item.id) },
+                    onExpand = { expandedItem = item },
                 )
             }
             if (effective.items.isEmpty()) {
@@ -218,7 +228,6 @@ fun GroupScreen(
             item { Spacer(Modifier.height(100.dp)) } // مساحة شريط التنقل الزجاجي
         }
     }
-
     if (showAddDialog) {
         AddDhikrDialog(
             onDismiss = { showAddDialog = false },
@@ -226,6 +235,15 @@ fun GroupScreen(
                 val ok = viewModel.addCustom(group.id, text, count, source)
                 if (ok) showAddDialog = false
             },
+        )
+    }
+
+    // **v2.5.0 — صفحة القراءة الكاملة للذكر** — فوق كل شيء، والإغلاق
+    // يعود للبطاقة نفسها فلا موضع تمريرٍ يضيع
+    expandedItem?.let { item ->
+        FullScreenAzkarReader(
+            item = item,
+            onDismiss = { expandedItem = null },
         )
     }
 }
@@ -312,6 +330,8 @@ private fun AzkarRow(
     isCustom: Boolean,
     onTap: () -> Unit,
     onDelete: () -> Unit,
+    // **v2.5.0 — فتح الذكر بصفحةٍ كاملةٍ** من زرّ التوسيع
+    onExpand: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     val context = LocalContext.current
@@ -456,6 +476,19 @@ private fun AzkarRow(
                         modifier = Modifier.size(18.dp),
                     )
                 }
+                // **v2.5.0 — زرّ التوسيع [ ]** بنمط بطاقات الأحاديث:
+                // الضغط يفتح الذكر في صفحةٍ كاملةٍ بخطٍ أكبر
+                IconButton(
+                    onClick = onExpand,
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Icon(
+                        NoorIcons.Expand,
+                        contentDescription = "فتح الذكر بصفحة كاملة",
+                        tint = scheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
                 Spacer(Modifier.weight(1f))
                 if (isCustom) {
                     // شارة «مضاف» — تمييز ذكر المستخدم عن الافتراضي
@@ -480,6 +513,88 @@ private fun AzkarRow(
                 color = scheme.primary,
                 trackColor = scheme.surfaceVariant,
             )
+        }
+    }
+}
+
+/**
+ * **v2.5.0 — قراءة الذكر بملء الشاشة** (بلاغ المالك: أزرار توسيع بطاقات
+ * الأذكار كبطاقات الأحاديث — الضغط يفتح البطاقة في شاشةٍ كاملةٍ):
+ * نافذة تمتد على الشاشة كلها، نص الذكر بخطٍ أكبرٍ (٢٠sp) يتوسّط
+ * القراءة، واسم المصدر تحته، وزر إغلاقٍ واضحٌ أعلى، وزرّ الرجوع
+ * بال النظام يعمل، والنقر خارج النافذة يغلقها (onDismissRequest) —
+ * والعودة تُحفظ موضع التمرير في القائمة لأنها فوقها بلا إزالة.
+ */
+@Composable
+private fun FullScreenAzkarReader(
+    item: AzkarItem,
+    onDismiss: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    androidx.activity.compose.BackHandler(onBack = onDismiss)
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.DialogProperties(
+            usePlatformDefaultWidth = false,
+        ),
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = scheme.background,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 22.dp),
+            ) {
+                Spacer(Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onDismiss) {
+                        Icon(
+                            Icons.Filled.Close,
+                            contentDescription = "إغلاق القراءة",
+                            tint = scheme.primary,
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        text = item.source,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = scheme.onSurfaceVariant,
+                        textAlign = TextAlign.End,
+                        maxLines = 2,
+                    )
+                }
+                Spacer(Modifier.height(14.dp))
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = item.text,
+                        style = MaterialTheme.typography.titleLarge.copy(
+                            fontSize = 20.sp,
+                            lineHeight = 34.sp,
+                        ),
+                        color = scheme.onSurface,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(20.dp))
+                    Text(
+                        text = MisbahaMath.arabicNumber(item.count.toLong()) + " مرة",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = scheme.primary,
+                    )
+                    Spacer(Modifier.height(30.dp))
+                }
+            }
         }
     }
 }
