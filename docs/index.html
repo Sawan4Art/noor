@@ -504,7 +504,7 @@ a:focus-visible, button:focus-visible { outline:3px solid #B58A36; outline-offse
     <div class="nav-links"><a href="#feat">المميزات</a><a href="#screens">صور التطبيق</a><a href="#faq">الأسئلة الشائعة</a></div>
     <div class="nav-side">
       <span class="ver-chip js-ver">v2.3.0</span>
-      <a class="btn btn-sm js-dl" href="#download"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.1 3.6h1.8V12h-1.8zM6.9 11.2h10.2L12 16.9zM4.2 15.4h1.7v2.9h12.2v-2.9h1.7V20H4.2z"/></svg>تحميل APK</a>
+      <a class="btn btn-sm js-dl" href="https://github.com/Sawan4Art/noor/releases/download/v2.4.1/noor-almuslim-2.4.1.apk"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.1 3.6h1.8V12h-1.8zM6.9 11.2h10.2L12 16.9zM4.2 15.4h1.7v2.9h12.2v-2.9h1.7V20H4.2z"/></svg>تحميل APK</a>
     </div>
   </div>
 </header>
@@ -515,7 +515,7 @@ a:focus-visible, button:focus-visible { outline:3px solid #B58A36; outline-offse
   <h1>نور <b>المسلم</b></h1>
   <p class="lead">كل ما تحتاجه في يومك من عبادات في تطبيق واحد: مواقيت الصلاة والأذان والإقامة، التقويم الهجري والميلادي، المصحف قراءةً واستماعًا، الأذكار والمسبحة، وخمسة كتب للأحاديث، مع أكثر من ٢٥ قارئًا وإمكانية عرض القرآن على التلفاز.</p>
   <div class="cta">
-    <a class="btn btn-big js-dl" href="#download"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.1 3.6h1.8V12h-1.8zM6.9 11.2h10.2L12 16.9zM4.2 15.4h1.7v2.9h12.2v-2.9h1.7V20H4.2z"/></svg>حمّل أحدث إصدار — APK</a>
+    <a class="btn btn-big js-dl" href="https://github.com/Sawan4Art/noor/releases/download/v2.4.1/noor-almuslim-2.4.1.apk"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.1 3.6h1.8V12h-1.8zM6.9 11.2h10.2L12 16.9zM4.2 15.4h1.7v2.9h12.2v-2.9h1.7V20H4.2z"/></svg>حمّل أحدث إصدار — APK</a>
   </div>
   <div class="meta">من تطوير صوان · مجاني بلا إعلانات · يعمل أوفلاين · أندرويد ٧ وأحدث</div>
 </section>
@@ -622,7 +622,7 @@ a:focus-visible, button:focus-visible { outline:3px solid #B58A36; outline-offse
     if (link) trackEvent('app_download_click', { method: 'website_button' });
   }, true);
 
-  function statusEl() {
+  function setStatus(message) {
     var el = document.getElementById('dl-status');
     if (!el) {
       el = document.createElement('p');
@@ -632,118 +632,29 @@ a:focus-visible, button:focus-visible { outline:3px solid #B58A36; outline-offse
       if (big && big.parentNode) big.parentNode.insertBefore(el, big.nextSibling);
       else document.body.appendChild(el);
     }
-    return el;
-  }
-  function setStatus(text, isError) {
-    var el = statusEl();
-    el.textContent = text;
-    el.style.color = isError ? '#dc2626' : '#6b7280';
+    el.textContent = message;
   }
 
-  function fetchJSON(url) {
-    return fetch(url, { cache: 'no-store' }).then(function (r) {
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      return r.json();
-    });
-  }
-
-  // جزءٌ واحد بكل محاولاته — فشلُ الأساس والمرآة معاً يخرج برسالةٍ عربيةٍ
-  // واحدةٍ مهما كانت الطريقة التي فشل بها (درس سيناريو 3ب: فشلُ المرآة
-  // كان يهرب من التغليف فيوصل «HTTP 404» خاماً للمستخدم)
-  function fetchPart(part, i) {
-    var urls = [part.url, part.mirror].filter(Boolean);
-    var k = 0;
-    function attempt(url) {
-      var controller = window.AbortController ? new AbortController() : null;
-      var timer = controller ? setTimeout(function () { controller.abort(); }, 90000) : null;
-      return fetch(url, controller ? { signal: controller.signal, cache: 'no-store' } : { cache: 'no-store' })
-        .then(function (res) {
-          if (!res.ok) throw new Error('HTTP ' + res.status);
-          return res.arrayBuffer();
-        })
-        .finally(function () { if (timer) clearTimeout(timer); });
-    }
-    function nextAttempt() {
-      if (k >= urls.length) throw new Error('تعذّر تنزيل الجزء ' + i + ' من المصدرين');
-      var url = urls[k++];
-      return attempt(url).catch(function () {
-        return nextAttempt();
-      });
-    }
-    return nextAttempt();
-  }
-
-  // تجميع الأجزاء بالترتيب — الجزء يُجرَّب من Pages ثم المرآة إن وُجدت
-  function assemble(m) {
-    var chunks = [];
-    var i = 0;
-    function next() {
-      if (i >= m.parts.length) return Promise.resolve(chunks);
-      var part = m.parts[i];
-      return fetchPart(part, i).then(function (buf) {
-        if (buf.byteLength !== part.bytes) throw new Error('حجم الجزء ' + i + ' غير مطابق');
-        chunks.push(buf);
-        i++;
-        setStatus('جاري تجهيز الملف… ' + Math.round((i / m.parts.length) * 100) + '%');
-        return next();
-      });
-    }
-    return next();
-  }
-
-  async function saveFile(m, chunks) {
-    setStatus('جاري التحقق من السلامة…');
-    var total = chunks.reduce(function (s, c) { return s + c.byteLength; }, 0);
-    var full = new Uint8Array(total);
-    var off = 0;
-    chunks.forEach(function (c) { full.set(new Uint8Array(c), off); off += c.byteLength; });
-    if (m.sha256 && window.crypto && crypto.subtle) {
-      var digest = await crypto.subtle.digest('SHA-256', full);
-      var hex = Array.from(new Uint8Array(digest)).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
-      if (hex !== m.sha256) throw new Error('بصمة السلامة لا تطابق — الملف تالف');
-    }
-    var blob = new Blob([full], { type: 'application/vnd.android.package-archive' });
-    var url = URL.createObjectURL(blob);
-    var a = document.createElement('a');
-    a.href = url;
-    a.download = m.apk || ('noor-almuslim-' + m.version + '.apk');
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setStatus('اكتمل التجهيز — بدأ تنزيل الملف');
-    trackEvent('download_prepare_success', { version: m.version || 'unknown' });
-    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
-  }
-
-  function busy(on) {
-    BUSY = on;
-    document.querySelectorAll('.js-dl').forEach(function (a) {
-      a.style.opacity = on ? '0.6' : '';
-      a.style.pointerEvents = on ? 'none' : '';
-    });
-  }
-
-  async function fromManifest() {
-    manifest = await fetchJSON('version.json?ts=' + Date.now());
-    if (manifest.version) {
-      document.querySelectorAll('.js-ver').forEach(function (e) { e.textContent = 'v' + manifest.version; });
-    }
-    document.querySelectorAll('.js-dl').forEach(function (a) {
-      a.addEventListener('click', async function (ev) {
-        if (BUSY) { ev.preventDefault(); return; }
-        if (!manifest || !manifest.parts || !manifest.parts.length) return; // لا بيان — يمرّ الرابط الافتراضي
-        ev.preventDefault();
-        busy(true);
-        trackEvent('download_prepare_start', { version: manifest.version || 'unknown' });
-        try {
-          var chunks = await assemble(manifest);
-          await saveFile(manifest, chunks);
-        } catch (err) {
-          trackEvent('download_prepare_error', { version: manifest && manifest.version ? manifest.version : 'unknown' });
-          setStatus('تعذّر تجهيز الملف: ' + (err && err.message ? err.message : 'خطأ') + ' — أعد المحاولة', true);
-        } finally {
-          busy(false);
-        }
+  // تنزيل مباشر من أصل APK واحد على GitHub Releases — بلا تجميع داخل المتصفح.
+  function fromManifest() {
+    return fetchJSON('version.json?ts=' + Date.now()).then(function (m) {
+      manifest = m;
+      if (m.version) {
+        document.querySelectorAll('.js-ver').forEach(function (e) { e.textContent = 'v' + m.version; });
+      }
+      if (!m.version || !m.apk) throw new Error('بيانات الإصدار غير مكتملة');
+      var tag = /^v/.test(m.version) ? m.version : 'v' + m.version;
+      var url = 'https://github.com/Sawan4Art/noor/releases/download/' +
+        encodeURIComponent(tag) + '/' + encodeURIComponent(m.apk);
+      document.querySelectorAll('.js-dl').forEach(function (a) {
+        a.href = url;
+        a.addEventListener('click', function () {
+          trackEvent('download_direct_start', {
+            version: m.version,
+            transport_type: 'beacon'
+          });
+          setStatus('بدأ تحويلك إلى تنزيل ملف التطبيق مباشرةً…');
+        });
       });
     });
   }
