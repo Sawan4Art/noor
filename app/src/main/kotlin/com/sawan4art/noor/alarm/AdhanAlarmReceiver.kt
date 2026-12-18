@@ -179,13 +179,8 @@ class AdhanAlarmReceiver : BroadcastReceiver() {
         }
         // نصّ التنبيه من القاعدة الحية لحظة الدقّ — وإن غابت القاعدة
         // (عطل أو مسحٌ بين الجدولة والدقّ) نصٌّ عامٌّ لا يخيب
-        // **v2.5.1 — الدقّ واعٍ بالجمعة كالجدولة**: كانت قراءة القاعدة
-        // هنا بصيغةٍ بلا يومٍ فبقيت الجمعةُ تُقرأ بقاعدة الظهر — الآن
-        // يُمرَّر يومُ الجمعة الحقيقي فنصُّ تنبيه الجمعة باسمها
         val reminderNote = if (isReminder) {
-            val isFridayNow = java.time.LocalDate.now().dayOfWeek ==
-                java.time.DayOfWeek.FRIDAY
-            val rule = prayerKey?.let { prefs?.reminderFor(it, isFridayNow) }
+            val rule = prayerKey?.let { prefs?.reminderFor(it) }
             if (rule != null) {
                 com.sawan4art.noor.domain.adhan.PrayerReminder.note(prayerName, rule)
             } else {

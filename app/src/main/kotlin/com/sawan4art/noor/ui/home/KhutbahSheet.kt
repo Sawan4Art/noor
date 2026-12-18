@@ -585,12 +585,7 @@ fun KhutbahDisplaySheet(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
-            // **v2.5.1 — الديكور يُطابق نوافذ النظام** (كان
-            // decorFitsSystemWindows=false فيتجاهل نافذةُ الحوار حدود
-            // شريط الحالة فيبدأ المحتوى من أول الشاشة المطلقة فيقصّ
-            // عنوان «خطبة الجمعة» نصفَه — بلاغ المالك بصورةٍ): مع
-            // المطابقة الافتراضية يبدأ المحتوى تحت شريط الحالة فالترويسة
-            // كاملةً ولمسةُ statusBarsPadding تظل احتياطًا لا يضر
+            decorFitsSystemWindows = false,
         ),
     ) {
         // مقياس الخط — يتذكر خلال الجلسة (حفظ الجلسة rememberSaveable)

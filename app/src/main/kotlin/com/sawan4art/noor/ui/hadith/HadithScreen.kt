@@ -506,10 +506,23 @@ private fun HadithCard(
                     if (!expanded) truncated = result.hasVisualOverflow
                 },
             )
-            // **v2.5.1 — أُزيلت جملة «اضغط هنا لقراءة الحديث كاملاً ↗»
-            // نهائيًا** بأمر المالك — والوصول للقراءة الكاملة باقٍ من
-            // زرّ التوسيع في صف الأدوات أسفل البطاقة (زر «قراءة بملء
-            // الشاشة»)، والبطاقة نفسها تظل تُطوي وتُفرد بالضغطة
+            if (truncated && !expanded) {
+                Spacer(Modifier.height(6.dp))
+                // **v2.5.0 — التلميح قابلٌ للضغط**: الضغطة تفتح صفحة
+                // القراءة الكاملة (القارئ الكامل بإغلاقٍ واضحٍ وBack)
+                // بدل التعثر في طريقة الطوي — والبطاقة نفسها تظل تُطوي
+                // وتُفرد بالضغطة كما كانت
+                Text(
+                    text = "اضغط هنا لقراءة الحديث كاملاً ↗",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.primary,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onRead)
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                )
+            }
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(

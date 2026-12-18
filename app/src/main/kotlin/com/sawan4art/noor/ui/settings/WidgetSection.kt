@@ -22,13 +22,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
@@ -691,57 +688,39 @@ internal fun ThemeChip(text: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/**
- * **v2.5.1 — شبكة ألوان الويدجت بنمط «ألوان التطبيق» تمامًا** (بلاغ
- * المالك: صفحة اللوحة كانت دوائر صغيرة بلا أسماءٍ وتوزيعٍ غير منتظمٍ
- * والجزء الأيمن مقطوع) — أربعة أعمدةٍ متساوية بعرض العمود، دائرةُ
- * اللون واسمُه العربي تحتها مباشرة، والمختار بإطارٍ مميزٍ وعلامة ✓
- * بنفس أسلوب شبكة قسم الألوان — والضغطة تعدّل ألوان الويدجت وحدها
- * ولا تلمس ألوان التطبيق إطلاقًا.
- */
+/** شبكة ألوان التطبيق العشرون — دوائر الألوان نفسها بلغة قسم الألوان */
 @Composable
 private fun AccentGrid(selectedId: String, onSelect: (String) -> Unit) {
     val scheme = MaterialTheme.colorScheme
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        AccentPalette.All.chunked(4).forEach { rowColors ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                rowColors.forEach { accent ->
-                    val selected = accent.id == selectedId
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Surface(
-                            onClick = { onSelect(accent.id) },
-                            shape = CircleShape,
-                            color = accent.day.primary,
-                            border = BorderStroke(
-                                width = if (selected) 2.5.dp else 1.dp,
-                                color = if (selected) {
-                                    scheme.secondary
-                                } else {
-                                    scheme.outline.copy(alpha = 0.35f)
-                                },
-                            ),
-                            modifier = Modifier.size(38.dp),
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                if (selected) {
-                                    Icon(
-                                        Icons.Filled.Check,
-                                        contentDescription = null,
-                                        tint = accent.day.onPrimary,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
-                            }
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = accent.arabicName,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (selected) scheme.secondary else scheme.onSurfaceVariant,
-                            maxLines = 1,
+    // v2.3.0 — عدد الدوائر في الصف **محسوبٌ من العرض الفعلي** (توجيه
+    // المالك: «منع قصّ أول دائرة على اليمين وضبط الأعمدة/Padding لتظهر
+    // كاملة»): كان الصف ثابتاً بعشر دوائرٍ (٣٧٢dp) أعرض من المتاح على
+    // شاشة ٣٦٠dp فتُقص أول دائرة على اليمين في RTL — الآن الصفوف
+    // تتكيّف فتظهر الدوائر كلها كاملةً مهما كان مقاس الشاشة
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val circle = 30.dp
+        val gap = 8.dp
+        val perRow = ((maxWidth + gap) / (circle + gap))
+            .toInt()
+            .coerceIn(4, AccentPalette.All.size)
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            AccentPalette.All.chunked(perRow).forEach { rowColors ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    rowColors.forEach { accent ->
+                        val color = accent.day.primary
+                        val selected = accent.id == selectedId
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(color)
+                                .border(
+                                    width = if (selected) 2.5.dp else 1.dp,
+                                    color = if (selected) scheme.onSurface
+                                    else scheme.outline.copy(alpha = 0.35f),
+                                    shape = CircleShape,
+                                )
+                                .clickable { onSelect(accent.id) },
                         )
                     }
                 }
