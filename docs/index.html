@@ -653,21 +653,24 @@ a:focus-visible, button:focus-visible { outline:3px solid #B58A36; outline-offse
   function fetchPart(part, i) {
     var urls = [part.url, part.mirror].filter(Boolean);
     var k = 0;
-    function attempt() {
-      return fetch(urls[k]).then(function (res) {
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        return res.arrayBuffer();
+    function attempt(url) {
+      var controller = window.AbortController ? new AbortController() : null;
+      var timer = controller ? setTimeout(function () { controller.abort(); }, 90000) : null;
+      return fetch(url, controller ? { signal: controller.signal, cache: 'no-store' } : { cache: 'no-store' })
+        .then(function (res) {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.arrayBuffer();
+        })
+        .finally(function () { if (timer) clearTimeout(timer); });
+    }
+    function nextAttempt() {
+      if (k >= urls.length) throw new Error('تعذّر تنزيل الجزء ' + i + ' من المصدرين');
+      var url = urls[k++];
+      return attempt(url).catch(function () {
+        return nextAttempt();
       });
     }
-    return attempt().catch(function () {
-      k++;
-      if (k < urls.length) {
-        return attempt().catch(function () {
-          throw new Error('تعذّر تنزيل الجزء ' + i);
-        });
-      }
-      throw new Error('تعذّر تنزيل الجزء ' + i);
-    });
+    return nextAttempt();
   }
 
   // تجميع الأجزاء بالترتيب — الجزء يُجرَّب من Pages ثم المرآة إن وُجدت
