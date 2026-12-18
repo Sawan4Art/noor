@@ -1,24 +1,32 @@
-name: بناء وإصدار APK — نور المسلم (كوتلن أصلي)
+name: بناء ومسودات — نور المسلم (لا نشراً تلقائياً)
 
-# إعادة البناء الكاملة بلغة كوتلن + Jetpack Compose — لا ويب ولا كاباسيتور
-# عند دفع وسم v*: اختبارات + بناء + توقيع + Release — ملف واحد بلا نكهات
-# عند دفع main: اختبارات + بناء + نشر الإصدار المحدد في Gradle تلقائياً
+# أمر المالك 2026-12-19: ممنوع النشر التلقائي للتحديثات.
+# هذا الملف بلا أي مسارٍ ينشر Release تلقائياً:
+#  - pull_request إلى main: اختبارات + بناء تحقق فقط — artifact مؤقت ٧ أيام بلا Release.
+#  - workflow_dispatch (يدوي فقط): اختبارات + بناء موقّع + Release بعلامة Draft (مسودة) فقط.
+#  - لا استجابة لدفع main ولا لدفع وسوم v* إطلاقاً.
+# تحويل المسودة إلى إصدار رسمي Latest يتم يدوياً من المالك فقط بعد
+# اختبارها والموافقة (تحرير صفحة الإصدار وإزالة علامة Draft)، وعندها
+# فقط يُحدَّث docs/version.json وأصول الموقع.
+# انظر AI_CONTEXT.md — قسم «قواعد النشر».
 
 on:
   pull_request:
     branches:
       - main
-  push:
-    tags:
-      - 'v*'
-    branches:
-      - main
-      - 'release/**'
   workflow_dispatch:
+    inputs:
+      draft_tag:
+        description: 'وسم المسودة (اتركه فارغاً لوسم فريد تلقائي draft-…)'
+        required: false
+        default: 'draft-build'
+      draft_title:
+        description: 'عنوان المسودة'
+        required: false
+        default: 'مسودة بناء اختباري — ليست إصداراً رسمياً'
 
 permissions:
   contents: write
-  actions: write
 
 jobs:
   build:
@@ -71,8 +79,6 @@ jobs:
           fi
 
       # اختبارات الوحدة — الاختبار الذهبي يفشل البناء عند أي انحراف في المواقيت
-      # ودروب GitHub الحالي (504) قد يقطع تنزيل اعتمادية — إعادة المحاولة تنقذ
-      # فالكاش يتقدم كل محاولة
       - name: اختبارات الوحدة (الذهبية)
         run: |
           for i in 1 2 3 4 5; do
@@ -82,23 +88,15 @@ jobs:
           done
           exit 1
 
-      - name: تحديد رقم الإصدار للنشر
-        id: release_meta
-        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+      - name: قراءة versionName وversionCode
+        id: version_meta
         run: |
           VER=$(grep -m1 -E 'versionName *= *"' app/build.gradle.kts | sed -E 's/.*versionName *= *"([^"]+)".*/\1/')
+          CODE=$(grep -oE 'versionCode *= *[0-9]+' app/build.gradle.kts | head -1 | grep -oE '[0-9]+')
           echo "version=$VER" >> "$GITHUB_OUTPUT"
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
-          else
-            echo "tag=v$VER" >> "$GITHUB_OUTPUT"
-          fi
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
 
-      # من 1.73 (بلاغ المالك: «الغب النظام ده و اعمل اصدار جديد يتثبت
-      # على كل الاصدارات الموجوده») تطبيقٌ واحدٌ بمعرّفٍ واحدٍ وملفٍ
-      # واحدٍ يتثبّت فوق كل ما قبله — لا نكهة ألفا ولا حزم منفصلة
-      - name: بناء نسخة release عند الوسم
-        if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/')
+      - name: بناء نسخة release موقّعة
         run: |
           for i in 1 2 3 4 5; do
             if ./gradlew :app:assembleRelease --console=plain --stacktrace; then exit 0; fi
@@ -107,87 +105,84 @@ jobs:
           done
           exit 1
 
-      # إتاحة APK للتنزيل من صفحة تشغيل GitHub Actions دون إنشاء Release أو وسم جديد
-      - name: رفع APK كملف قابل للتنزيل
-        if: startsWith(github.ref, 'refs/heads/release/')
-        uses: actions/upload-artifact@v4
-        with:
-          name: noor-almuslim-apk-${{ github.sha }}
-          path: app/build/outputs/apk/release/app-release.apk
-          if-no-files-found: error
-          retention-days: 14
-
       - name: التحقق من التوقيع
-        if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
         run: |
           $ANDROID_HOME/build-tools/36.0.0/apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk | head -4
 
-      - name: تسمية ملف الإصدار
-        if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
+      # PR إلى main: تحقق بناء فقط — بلا Release وبلا مساسٍ بversion.json
+      - name: رفع APK للمراجعة (مؤقت ٧ أيام)
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: noor-almuslim-pr-${{ github.sha }}
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      # المسودة اليدوية: وسم فريد تلقائياً كي لا تتصادم المسودات المتتالية،
+      # ونسخة الـ APK تُسمّى بلاحقة draft وSHA-256 يُحسب وتُوثَّق
+      - name: تحديد وسم المسودة وتسمية الملف
+        id: draft_meta
+        if: github.event_name == 'workflow_dispatch'
         run: |
-          cp app/build/outputs/apk/release/app-release.apk "noor-almuslim-${{ steps.release_meta.outputs.version }}.apk"
-          echo "NOOR_APK=noor-almuslim-${{ steps.release_meta.outputs.version }}.apk" >> $GITHUB_ENV
+          TAG="${{ inputs.draft_tag }}"
+          if [ -z "$TAG" ] || [ "$TAG" = "draft-build" ]; then
+            TAG="draft-$(date -u +%Y%m%d-%H%M)"
+          fi
+          APK="noor-almuslim-${{ steps.version_meta.outputs.version }}-draft.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$APK"
+          SHA=$(sha256sum "$APK" | awk '{print $1}')
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "apk=$APK" >> "$GITHUB_OUTPUT"
+          echo "sha256=$SHA" >> "$GITHUB_OUTPUT"
 
-      # نص الإصدار يُولّد من سجل النسخ — التطبيق نفسه يقرأ هذا القسم في «ما الجديد»
-      - name: توليد نص الإصدار من سجل النسخ
-        if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
-        run: python3 scripts/release_body.py "${{ steps.release_meta.outputs.tag }}" > release_body.md
-
-      # من 1.73: ملفٌ واحدٌ لكل إصدارٍ — القناة العادية بلا نكهات
-      - name: نشر أصول الموقع (أجزاء APK ونسخة الصفحة)
-        if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
+      # ملاحظات المسودة: تمنع التوزيع صراحة وتوثق الإصدار والهاش —
+      # ولا تلمس docs/version.json ولا أصول الموقع إطلاقاً
+      - name: توليد ملاحظات المسودة
+        if: github.event_name == 'workflow_dispatch'
         run: |
-          VER="${{ steps.release_meta.outputs.version }}"
-          CODE=$(grep -oE 'versionCode *= *[0-9]+' app/build.gradle.kts | head -1 | grep -oE '[0-9]+')
-          export EXPECTED_VERSION="$VER" EXPECTED_CODE="$CODE"
-          bash scripts/deploy_site_assets.sh "$VER" "$CODE" "noor-almuslim-${VER}.apk"
-          python3 - <<'PY'
-          import json, os
-          with open("docs/version.json", encoding="utf-8") as f:
-              manifest = json.load(f)
-          expected_version = os.environ.get("EXPECTED_VERSION", "")
-          expected_code = int(os.environ.get("EXPECTED_CODE", "0"))
-          assert manifest.get("version") == expected_version, (manifest.get("version"), expected_version)
-          assert manifest.get("code") == expected_code, (manifest.get("code"), expected_code)
-          assert manifest.get("apk") == f"noor-almuslim-{expected_version}.apk"
-          assert len(manifest.get("sha256", "")) == 64
-          parts = manifest.get("parts", [])
-          assert parts and all(p.get("bytes", 0) > 0 and p.get("url") and p.get("mirror") for p in parts)
-          assert sum(p["bytes"] for p in parts) == manifest.get("size")
-          for part in parts:
-              name = part["url"].rsplit("/", 1)[-1]
-              path = os.path.join("docs", "parts", name)
-              assert os.path.isfile(path), f"missing Pages mirror: {path}"
-              assert os.path.getsize(path) == part["bytes"], f"wrong size: {path}"
-          print(f"Verified site manifest: {expected_version} ({expected_code}), {len(parts)} parts")
-          PY
+          {
+            echo "## مسودة بناء — ليست إصداراً رسمياً"
+            echo ""
+            echo "هذه مسودةٌ لاختبار المالك وحده. لا تُوزَّع ولا تُنشر —"
+            echo "ما دامت بعلامة Draft فهي مخفية عن المستخدمين وخارج التحديث التلقائي."
+            echo ""
+            echo "| البند | القيمة |"
+            echo "| --- | --- |"
+            echo "| versionName | ${{ steps.version_meta.outputs.version }} |"
+            echo "| versionCode | ${{ steps.version_meta.outputs.code }} |"
+            echo "| SHA-256 | \`${{ steps.draft_meta.outputs.sha256 }}\` |"
+            echo "| Commit | \`${{ github.sha }}\` |"
+            echo "| الفرع | \`${{ github.ref_name }}\` |"
+            echo ""
+            echo "- لم يُحدَّث docs/version.json ولا أصول الموقع — سلسلة تحديث المستخدمين لم تتأثر."
+            echo "- التحويل إلى إصدار رسمي Latest يتم فقط بموافقة المالك بعد الاختبار."
+            echo "- عند الرفض: لا حذف ولا تعديل لأي إصدار سابق؛ مسودة جديدة من نفس الفرع."
+          } > draft_notes.md
 
-      - name: إنشاء GitHub Release ورفع الـ APK
-        if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main'
+      - name: إنشاء Release بعلامة Draft فقط
+        if: github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.release_meta.outputs.tag }}
-          target_commitish: main
-          name: نور المسلم ${{ steps.release_meta.outputs.tag }}
-          files: noor-almuslim-${{ steps.release_meta.outputs.version }}.apk
+          tag_name: ${{ steps.draft_meta.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: ${{ inputs.draft_title }}
+          files: ${{ steps.draft_meta.outputs.apk }}
+          draft: true
           prerelease: false
-          generate_release_notes: true
-          body_path: release_body.md
+          body_path: draft_notes.md
 
-      # بناءً على موافقة المالك: الاحتفاظ بجميع الإصدارات القديمة.
-      # لا توجد خطوة حذف تلقائي للإصدارات أو الوسوم.
+      # أمر المالك: الاحتفاظ بجميع الإصدارات — لا حذف ولا تعديل تلقائي.
 
-      # أصول تنزيل الموقع بعد كل إصدار: أجزاءُ الـ APK على فرع site-assets
-      # تُخَدَم من raw.githubusercontent.com — CDN مجهولٌ لا بوابةَ تحقُّقٍ فيه
-      # (جت هب يحجز صفحاته بشاشة إلزام التحقق بخطوتين للحسابات المسجَّلة
-      # دخولاً — درس لقطة الشاشة) + docs/version.json على main تتبع آخر
-      # إصدارٍ آلياً فلا يبقى في الصفحة رابطٌ مكتوبٌ يدوياً يموت مع التنظيف
       - name: ملخص
         run: |
-          echo "### ✅ بناء نور المسلم الكوتلني نجح" >> $GITHUB_STEP_SUMMARY
-          # بناء APK موقّع ونشره يتمان على main والوسوم معاً
+          echo "### بناء نور المسلم الكوتلني نجح" >> $GITHUB_STEP_SUMMARY
           if [ -f app/build/outputs/apk/release/app-release.apk ]; then
             du -h app/build/outputs/apk/release/app-release.apk
+            sha256sum app/build/outputs/apk/release/app-release.apk
+            if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+              echo "المسودة: صفحة Releases بعلامة Draft" >> $GITHUB_STEP_SUMMARY
+            fi
           else
             echo 'لم يُنتج ملف APK'
           fi
