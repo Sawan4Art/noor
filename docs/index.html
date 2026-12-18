@@ -3,6 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- Google Analytics 4 -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-ZD3QRD5DHG"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+  gtag('config', 'G-ZD3QRD5DHG');
+</script>
 <title>نور المسلم — مواقيت الصلاة والمصحف والأذكار | تحميل APK</title>
 <meta name="description" content="نور المسلم: مواقيت الصلاة والأذان والإقامة، التقويم الهجري والميلادي، المصحف قراءة واستماع، الأذكار، المسبحة، خمسة كتب للأحاديث، وأكثر من ٢٥ قارئًا وعرض القرآن على التلفاز. حمّل التطبيق مجانًا.">
 <meta property="og:title" content="نور المسلم — القرآن ومواقيت الصلاة والأذكار">
@@ -604,6 +612,16 @@ a:focus-visible, button:focus-visible { outline:3px solid #B58A36; outline-offse
   var BUSY = false;
   var manifest = null;
 
+  function trackEvent(name, params) {
+    if (typeof window.gtag === 'function') window.gtag('event', name, params || {});
+  }
+
+  // قياس ضغطات أزرار التحميل، دون اعتبار الضغطة تنزيلًا مكتملًا
+  document.addEventListener('click', function (ev) {
+    var link = ev.target && ev.target.closest ? ev.target.closest('.js-dl') : null;
+    if (link) trackEvent('app_download_click', { method: 'website_button' });
+  }, true);
+
   function statusEl() {
     var el = document.getElementById('dl-status');
     if (!el) {
@@ -690,6 +708,7 @@ a:focus-visible, button:focus-visible { outline:3px solid #B58A36; outline-offse
     a.click();
     a.remove();
     setStatus('اكتمل التجهيز — بدأ تنزيل الملف');
+    trackEvent('download_prepare_success', { version: m.version || 'unknown' });
     setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
   }
 
@@ -712,10 +731,12 @@ a:focus-visible, button:focus-visible { outline:3px solid #B58A36; outline-offse
         if (!manifest || !manifest.parts || !manifest.parts.length) return; // لا بيان — يمرّ الرابط الافتراضي
         ev.preventDefault();
         busy(true);
+        trackEvent('download_prepare_start', { version: manifest.version || 'unknown' });
         try {
           var chunks = await assemble(manifest);
           await saveFile(manifest, chunks);
         } catch (err) {
+          trackEvent('download_prepare_error', { version: manifest && manifest.version ? manifest.version : 'unknown' });
           setStatus('تعذّر تجهيز الملف: ' + (err && err.message ? err.message : 'خطأ') + ' — أعد المحاولة', true);
         } finally {
           busy(false);
