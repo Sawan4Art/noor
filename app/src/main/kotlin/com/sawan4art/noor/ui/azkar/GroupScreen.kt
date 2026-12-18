@@ -22,6 +22,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -197,7 +199,7 @@ fun GroupScreen(
         // لا يبقى آخر ذكرٍ مخفياً تحت الشريط الزجاجي — بنمط قوائم الأذكار
         LazyColumn(
             verticalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 116.dp),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 20.dp),
             modifier = Modifier.weight(1f),
         ) {
             itemsIndexed(effective.items, key = { _, item -> item.id }) { _, item ->
@@ -538,15 +540,23 @@ private fun FullScreenAzkarReader(
             usePlatformDefaultWidth = false,
         ),
     ) {
+        // **v2.5.1 — أزرار تكبير وتصغير الخط** (بلاغ المالك: «اضف ازرار
+        // تكبير و تصغير النص داخل صفحه الاحاديث او الاذكار بداخل الصفحات
+        // التي تفتح بشاشه كامله») — بنمط صفحة الخطبة نفسه، والقيمة
+        // تتذكر خلال الجلسة
+        var fontScale by androidx.compose.runtime.remember {
+            androidx.compose.runtime.mutableFloatStateOf(1f)
+        }
         Surface(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding(),
             color = scheme.background,
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
                     .padding(horizontal = 22.dp),
             ) {
                 Spacer(Modifier.height(6.dp))
@@ -566,20 +576,44 @@ private fun FullScreenAzkarReader(
                         textAlign = TextAlign.End,
                         maxLines = 2,
                     )
+                    Spacer(Modifier.width(10.dp))
+                    AzkarZoomChip(
+                        label = "أ−",
+                        enabled = fontScale > AZKAR_SCALE_MIN,
+                        onClick = {
+                            fontScale = (fontScale - AZKAR_SCALE_STEP)
+                                .coerceAtLeast(AZKAR_SCALE_MIN)
+                        },
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    AzkarZoomChip(
+                        label = "أ+",
+                        enabled = fontScale < AZKAR_SCALE_MAX,
+                        onClick = {
+                            fontScale = (fontScale + AZKAR_SCALE_STEP)
+                                .coerceAtMost(AZKAR_SCALE_MAX)
+                        },
+                    )
                 }
                 Spacer(Modifier.height(14.dp))
+                // **v2.5.1 — بلا Arrangement.Center في عمود التمرير**:
+                // التوسيط في مساحةٍ غير محدودة الارتفاع يزيح المحتوى
+                // فوق حدود الشاشة فيقصّ الترويسةَ والنصَّ من الأعلى
+                // (بلاغ المالك بصورةٍ: «النص بداخلها غير منتظم») —
+                // العمود الآن يبدأ من الأعلى بثباتٍ والنص بعرضٍ كاملٍ
+                // فالسطر لا يقصّ يمينًا ولا شمالًا مهما تضخّم الخط
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(androidx.compose.foundation.rememberScrollState()),
-                    verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    Spacer(Modifier.height(42.dp))
                     Text(
                         text = item.text,
                         style = MaterialTheme.typography.titleLarge.copy(
-                            fontSize = 20.sp,
-                            lineHeight = 34.sp,
+                            fontSize = (20f * fontScale).sp,
+                            lineHeight = (34f * fontScale).sp,
                         ),
                         color = scheme.onSurface,
                         textAlign = TextAlign.Center,
@@ -592,9 +626,48 @@ private fun FullScreenAzkarReader(
                         fontWeight = FontWeight.Bold,
                         color = scheme.primary,
                     )
-                    Spacer(Modifier.height(30.dp))
+                    Spacer(Modifier.height(42.dp))
                 }
             }
         }
+    }
+}
+
+/** سقفا مقياس خط قارئ الأذكار وخطوته — ١٫٠× إلى ٢٫٤× بخطوة ٠٫٢× */
+private const val AZKAR_SCALE_MIN = 1f
+private const val AZKAR_SCALE_MAX = 2.4f
+private const val AZKAR_SCALE_STEP = 0.2f
+
+/** زر دائرة صغير لتكبير/تصغير الخط في قارئ الأذكار — بنمط صفحة الخطبة */
+@Composable
+private fun AzkarZoomChip(
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(34.dp)
+            .clip(CircleShape)
+            .background(
+                if (enabled) {
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                } else {
+                    MaterialTheme.colorScheme.outline.copy(alpha = 0.08f)
+                },
+            )
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = if (enabled) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.28f)
+            },
+        )
     }
 }

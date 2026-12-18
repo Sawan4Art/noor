@@ -552,8 +552,10 @@ fun MushafScreen(
                 )
                 // الغمر (v1.83 بلاغ المالك: «عايز بقا تكون صفحه المصحف
                 // بكامل الشاشه») — صفحة القراءة تصل لحافة الشاشة السفلى
-                // وحين تظهر قائمة السور يعود الشريط فتُحجز مساحته
-                .padding(bottom = if (chooserOpen) NAV_BAR_CLEAR else 0.dp),
+                // **v2.5.1 — الحجز السفلي من السقالة**: حين تظهر قائمة
+                // السور يعود الشريط فتحجز السقالةُ منطقته للمحتوى كله
+                // مباشرةً فلا حاجةَ لحشوةٍ مزدوجةٍ هنا
+                .padding(bottom = 0.dp),
         ) { index ->
             MushafPage(
                 page = index + 1,
@@ -786,7 +788,7 @@ fun MushafScreen(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     // مع الغمر (بلا شريطٍ) يطفو قرب الحافة مباشرة
-                    .padding(bottom = if (chooserOpen) NAV_BAR_CLEAR + 8.dp else 14.dp),
+                    .padding(bottom = 14.dp),
             ) {
                 Text(
                     text = "جارٍ تجهيز صوت التلاوة — تُحفظ الآية بالجهاز فتردّ لحظياً بعدما",
@@ -1062,7 +1064,7 @@ private fun MushafPage(
         )
     }
 
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxSize()
             // **v2.1.4 — خلفية ورق المصحف الكريمي المتدرجة** (بلاغ المالك:
@@ -1073,8 +1075,19 @@ private fun MushafPage(
                 Brush.verticalGradient(
                     listOf(Color(0xFFF8F2E4), Color(0xFFEFE5CD)),
                 ),
-            )
-            .onSizeChanged { viewSize = it }
+            ),
+    ) {
+        // **v2.5.1 — الصفحة ومنطقة المعلومات هندسةٌ واحدة**: مساحةُ
+        // القراءة تربح الباقي بـweight(1f)، ومنطقةُ المعلومات مساحةٌ
+        // مخصصةٌ أسفلها لا يرسم عليها شيء — بلاغ المالك: «اخلق مساحة
+        // اضافيه تحت اخر صفحات المصحف لاضافه معلومات الصفحه» — وكانت
+        // الشريطية السابقة تُرسم قبل كانفس الصفحة فتغطيها الصفحة
+        // فبدا كأنها غير منفذة إطلاقًا
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .onSizeChanged { viewSize = it }
             // الزوم بالقرص أُلغي من أصله (alpha63 — بلاغ المالك: «امنع
             // التكبير و التصغير في صفحات المصحف») — الصفحة تُعرض دوماً
             // بحجمها الكامل ولا إيماءة تكبيرٍ تستقبلها أصلاً.
@@ -1141,27 +1154,18 @@ private fun MushafPage(
                     },
                 )
             },
-        contentAlignment = Alignment.Center,
-    ) {
+            contentAlignment = Alignment.Center,
+        ) {
         val bmp = bitmap
         val t = transform
         // لون إبراز التلاوة الجارية — أعمق من شفافية التحديد بنفس لون
         // الثيم، ويُحسب هنا في التركيب لا داخل كانفس الرسم
         val playingColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
         if (bmp != null && t != null) {
-            // **v2.5.0 — منطقة المعلومات أسفل الصفحة** بالأماكن الثلاثة
-            // المطلوبة من المالك: اسم السورة أقصى اليمين، رقم الصفحة
-            // في المنتصف، ورقم الجزء + الحزب أقصى اليسار — وفق تقسيم
-            // المصاحف المطبوعة، وبيانات الجزء والحزب تُحسب محلياً من
-            // صفحات البدايات، واسم السورة من فهرس البدايات المُكاش
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .padding(bottom = 4.dp),
-                contentAlignment = Alignment.BottomCenter,
-            ) {
-                MushafPageInfoBar(context = context, page = page)
-            }
+            // **v2.5.1 — أُزيلت الشريطية العائمة** التي كانت تُرسم هنا
+            // قبل كانفس الصفحة فتغطيها الصفحةُ تماماً (بلاغ المالك: «لم
+            // تنفذ اصلا») — مكانها مساحةٌ مخصصةٌ أسفل الصفحة في هندسة
+            // العمود الجديدة (انظر نهاية [MushafPage])
             // طبقة الزوم — تكبير حول مركز الصفحة مع الإزاحة المحصورة،
             // والإبرازات داخلها تتكبّر معها لأنها تُرسم في الكانفس نفسه
             Box(
@@ -1203,6 +1207,14 @@ private fun MushafPage(
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
+        }
+
+        // **v2.5.1 — منطقة المعلومات أسفل الصفحة**: مساحةٌ مخصصةٌ تحت
+        // مساحة القراءة بلا أي تراكبٍ ولا حجب — اسم السورة أقصى اليمين،
+        // رقم الصفحة في المنتصف، ورقم الجزء + الحزب أقصى اليسار كما
+        // طلب المالك وفق تقسيم المصاحف المطبوعة
+        MushafPageInfoBar(context = context, page = page)
+        Spacer(Modifier.height(6.dp))
         }
     }
 }
@@ -1292,8 +1304,8 @@ private fun DrawScope.drawMushafPage(
     if (sel != null) {
         segs.filter { it.sura == sel.sura && it.ayah in sel.ayahs }.forEach { seg ->
             val (cx0, cx1) = corridorX(segs, seg)
-            val (x0, y0) = t.toDisplay(cx0, seg.minY - 1f)
-            val (x1, y1) = t.toDisplay(cx1, seg.maxY + 1f)
+            val (x0, y0) = t.toDisplay(cx0, seg.minY - 0.5f)
+            val (x1, y1) = t.toDisplay(cx1, seg.maxY + 0.5f)
             drawRoundRect(
                 color = selectionColor,
                 topLeft = Offset(x0, y0),
@@ -1311,8 +1323,8 @@ private fun DrawScope.drawMushafPage(
     if (sounding != null) {
         segs.filter { it.sura == sounding.sura && it.ayah == sounding.ayah }.forEach { seg ->
             val (cx0, cx1) = corridorX(segs, seg)
-            val (x0, y0) = t.toDisplay(cx0, seg.minY - 1f)
-            val (x1, y1) = t.toDisplay(cx1, seg.maxY + 1f)
+            val (x0, y0) = t.toDisplay(cx0, seg.minY - 0.5f)
+            val (x1, y1) = t.toDisplay(cx1, seg.maxY + 0.5f)
             drawRoundRect(
                 color = playingColor,
                 topLeft = Offset(x0, y0),
@@ -1334,13 +1346,25 @@ private fun corridorX(segs: List<MushafSegment>, seg: MushafSegment): Pair<Float
     var x0 = seg.minX - pad
     var x1 = seg.maxX + pad
     val sameLine = segs.filter { it.line == seg.line && it !== seg }
+    // **v2.5.1 — سدٌّ صارم بحدِّ الجارة نفسه** (بلاغ المالك بصورةٍ:
+    // التظليل لازى يعلو جزءًا من آيةٍ مجاورة في بعض الصفحات): وسطُ
+    // الممر وحده لم يكفِ — فالصناديق المرجعية للآيات تلامس أحيانًا
+    // فيهبط الوسطُ داخل أحرف الجارة — لذا يُقفل الحدُّ كذلك على حرفِ
+    // صندوقِ الجارةِ ذاته فلا يمرّ التظليلُ حدَّه إطلاقًا
     // الجارة التي تبدأ يمين هذه الشريحة (آيةٌ سابقةٌ في RTL على السطر ذاته)
     sameLine.filter { it.minX > seg.maxX }.minByOrNull { it.minX }?.let { neighbor ->
-        x1 = minOf(x1, (seg.maxX + neighbor.minX) / 2f)
+        x1 = minOf(x1, (seg.maxX + neighbor.minX) / 2f, neighbor.minX - 0.75f)
     }
     // الجارة التي تنتهي يسار هذه الشريحة (آيةٌ لاحقةٌ في RTL على السطر ذاته)
     sameLine.filter { it.maxX < seg.minX }.maxByOrNull { it.maxX }?.let { neighbor ->
-        x0 = maxOf(x0, (neighbor.maxX + seg.minX) / 2f)
+        x0 = maxOf(x0, (neighbor.maxX + seg.minX) / 2f, neighbor.maxX + 0.75f)
+    }
+    // تحصينٌ من التنكّر: إن قلصت الأقفالُ المدى حتى تخطّ الحدين فتوسطٌ
+    // نقيٌّ على جسم الشريحة نفسها
+    if (x1 - x0 < 6f) {
+        val mid = (seg.minX + seg.maxX) / 2f
+        x0 = mid - 3f
+        x1 = mid + 3f
     }
     return x0 to x1
 }
@@ -2890,12 +2914,15 @@ private fun BottomSheet(
                     .clip(RoundedCornerShape(2.dp))
                     .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f)),
             )
-            content()
-            // **v2.5.0 — حشوة أسفل المحتوى = ارتفاع الشريط + هامشٌ مريح**
-            // فتمتد القائمة للشاشة كاملةً وآخر عنصرٍ يظل مرئياً فوق الشريط
-            if (clearNavBar) {
-                Spacer(Modifier.height(NAV_BAR_CLEAR + 14.dp))
-            }
+            // **v2.5.1 — المحتوى بـweight(1f)**: كان content() بـfillMaxSize
+            // فيلتهم المساحةَ كلَّها فيتقصف السباسرُ السفلي ويهبط آخر
+            // عنصرٍ تحت الشريط الزجاجي (بلاغ المالك بصورةٍ: «اخر سوره
+            // عند اخر التمرير هي الناس تكون تحت شريط التنقل») — الآن
+            // يُقاس المحتوى بعد الحشوة السفلية فآخرُ عنصرٍ فوقها دائمًا
+            // (والمساحةُ تحت اللوحة أصلاً محجوزةٌ لمنطقة الشريط من
+            // السقالة الجديدة فيسير هذا معها كالآية)
+            Box(Modifier.weight(1f)) { content() }
+            Spacer(Modifier.height(14.dp))
         }
     }
 }

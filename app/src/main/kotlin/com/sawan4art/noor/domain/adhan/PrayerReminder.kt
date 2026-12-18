@@ -58,6 +58,16 @@ object PrayerReminder {
     /** قاعدة صلاة واحدة — واسمها المخصص في شاشة المنبه (فارغ = التلقائي) */
     data class Rule(val mode: Mode, val minutes: Int, val name: String = "")
 
+    /**
+     * **v2.5.1 — مفتاح بطاقة «صلاة الجمعة»** — ليس صلاةً من
+     * [PrayerTimeKey] فكان المحللُ والمنسقُ يقبلان صلواتِ الخمسة
+     * وحدها فسقطت قاعدةُ الجمعة صامتةً في كل حفظٍ وقراءةٍ وبدا
+     * بطاقتها ميتةً (بلاغ المالك: «مجرد شكل ايقونات فقط لا تفتح»).
+     * المحلل والمنسق الآن يقبلان هذا المفتاحَ الصريحَ إلى جانب
+     * الصلوات الخمس فتدور القاعدةُ تخزينًا وقراءةً ودقّاً كاملة.
+     */
+    const val FRIDAY_KEY = "FRIDAY"
+
     /** حد الدقائق — ساعةٌ كاملة كحدٍّ أعلى كفواصل الأذان نفسها */
     const val MIN_MINUTES = 1
     const val MAX_MINUTES = 120
@@ -116,27 +126,38 @@ object PrayerReminder {
         for (entry in raw.split(',')) {
             val parts = entry.split(':', limit = 4)
             if (parts.size < 3) continue
-            val key = runCatching { PrayerTimeKey.valueOf(parts[0].trim()) }.getOrNull() ?: continue
+            // **v2.5.1 — «FRIDAY» مفتاحٌ مقبول** إلى جانب صلوات الخمسة:
+            // كان valueOf يرميه فيغيب اختيارُ الجمعة بلا أي أثر
+            val keyRaw = parts[0].trim()
+            val key = runCatching { PrayerTimeKey.valueOf(keyRaw) }.getOrNull()?.name
+                ?: keyRaw.takeIf { it == FRIDAY_KEY }
+                ?: continue
             val mode = runCatching { Mode.valueOf(parts[1].trim()) }.getOrNull() ?: continue
             val minutes = parts[2].trim().toIntOrNull() ?: continue
             if (mode == Mode.OFF) continue
             val name = parts.getOrNull(3)?.trim().orEmpty()
-            out[key.name] = Rule(mode, clampMinutes(minutes), name)
+            out[key] = Rule(mode, clampMinutes(minutes), name)
         }
         return out
     }
 
     /** تنسيق القواعد إلى CSV بترتيب الصلوات الثابت — والاسم حاضراً إن وُجد */
     fun formatRules(rules: Map<String, Rule>): String =
-        PrayerTimeKey.entries.mapNotNull { key ->
-            val rule = rules[key.name] ?: return@mapNotNull null
+        // **v2.5.1 — الجمعة تُنسَّق كذلك**: الصلوات الخمس بترتيبها ثم
+        // قاعدة الجمعة إن وجدت — كان format يطوف صلواتِ الخمسة فقط
+        // فيُحذف اختيارُ الجمعة من السجل لحظة الحفظ وبدا الزرُ ميتاً
+        (
+            PrayerTimeKey.entries.mapNotNull { key ->
+                rules[key.name]?.let { key.name to it }
+            } + listOfNotNull(rules[FRIDAY_KEY]?.let { FRIDAY_KEY to it })
+            ).mapNotNull { (name, rule) ->
             if (rule.mode == Mode.OFF) null
             else {
-                val name = sanitizeName(rule.name)
-                if (name.isBlank()) {
-                    "${key.name}:${rule.mode.name}:${rule.minutes}"
+                val nameClean = sanitizeName(rule.name)
+                if (nameClean.isBlank()) {
+                    "$name:${rule.mode.name}:${rule.minutes}"
                 } else {
-                    "${key.name}:${rule.mode.name}:${rule.minutes}:$name"
+                    "$name:${rule.mode.name}:${rule.minutes}:$nameClean"
                 }
             }
         }.joinToString(",")

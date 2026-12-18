@@ -111,6 +111,21 @@ fun LiquidNavScaffold(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                // **v2.5.1 — حجز منطقة الشريط أسفل كل صفحة** (بلاغ المالك:
+                // «اجعل لكل صفحه جزء اسفلها يناسب حجم شريط التنقل … انشئ
+                // جزء في اسفل كل صفحه يكون جزء خالى تماما لحل المشكله»):
+                // المحتوى ينتهي فوق الشريط بمنطقةٍ خاليةٍ فآخر عنصرٍ في
+                // أي قائمةٍ — آخر سورةٍ في اختيار السور مثلاً — يظل في
+                // متناول الإصبع لا مخفيًا تحت الشريط، **بلا أي مساسٍ
+                // بشفافية الشريط الزجاجي** فمظهره كما هو. وصفحة قراءة
+                // المصحف (الشريط مخفي) تمتلئ الشاشة كما كانت
+                .then(
+                    if (!hideBar) {
+                        Modifier.padding(bottom = 94.dp)
+                    } else {
+                        Modifier
+                    },
+                )
                 .drawWithContent {
                     contentLayer.record { this@drawWithContent.drawContent() }
                     drawLayer(contentLayer)

@@ -577,14 +577,26 @@ private fun NoorBody(
     // الغمر داخل المصحف — تحدَّث من شاشة المصحف نفسها وتُطفأ عند
     // تغيير التبويب كي لا يبقى الشريط مخفياً خارج القراءة
     var mushafImmersive by remember { mutableStateOf(false) }
+    // **v2.5.1 — إطفاء الغمر مع استدعاء التبويب نفسه** (بلاغ المالك:
+    // «كارت الهيدر في الرئيسية يحصل له تمدد فلحظة ثم يرجع طبيعي مره
+    // اخرى» عند الرجوع من المصحف): كان الإطفاء في LaunchedEffect فيأتي
+    // إطارًا كاملًا بعد أول تركيبٍ فيرسم الرئيسيةُ إطارَها الأول وفق
+    // الحالة القديمة (الشريط مخفي) فيتمدد الهيدر ثم ينكمش — الآن
+    // يُطفأ داخل الدالة ذاتها قبل تغيير التبويب فيظهر الإطار الأول
+    // بالحالة الصحيحة مباشرةً بلا وميض
+    val exitImmersiveTab: (NoorTab) -> Unit = { target ->
+        if (target != NoorTab.QURAN) mushafImmersive = false
+        onTab(target)
+    }
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
     ) {
+        // احتياطٌ لأي تغييرِ تبويبٍ برمجيٍّ لا يمر بالإغلاق أعلاه
         LaunchedEffect(tab) { if (tab != NoorTab.QURAN) mushafImmersive = false }
         LiquidNavScaffold(
             selectedTab = tab,
-            onSelectTab = onTab,
+            onSelectTab = exitImmersiveTab,
             // شريط التنقل يختفي في صفحة قراءة المصحف فقط (v1.83 بلاغ
             // المالك: «شريط التنقل يختفي في صفحه المصحف فقط و يظهر مره
             // اخرى عند الرجوع … مع ظهور صفحه اختيار السوره») والصفحة
@@ -618,7 +630,7 @@ private fun NoorBody(
                         khutbahImages = khutbahImages,
                     )
                     NoorTab.TASBIH -> MisbahaScreen()
-                    NoorTab.ADHKAR -> AzkarScreen(onExitTab = { onTab(NoorTab.PRAYER) })
+                    NoorTab.ADHKAR -> AzkarScreen(onExitTab = { exitImmersiveTab(NoorTab.PRAYER) })
                     NoorTab.HADITH -> HadithScreen()
                     NoorTab.SETTINGS -> SettingsScreen(
                         settings = uiState.settings,
@@ -675,7 +687,7 @@ private fun NoorBody(
                         onSavePage = onSaveMushafPage,
                         onSetBookmark = onSetMushafBookmark,
                         onSetHifz = onSetMushafHifz,
-                        onBack = { onTab(NoorTab.PRAYER) },
+                        onBack = { exitImmersiveTab(NoorTab.PRAYER) },
                         onImmersive = { immersive -> mushafImmersive = immersive },
                     )
                 }

@@ -32,8 +32,12 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
  * **v2.5.0 — بطاقة صلاة الجمعة**: مفتاح قاعدة تنبيه الجمعة داخل خريطة
  * التنبيهات نفسها (ليس PrayerTimeKey) ليظل التخزين CSV واحداً، ويوم
  * الجمعة تحلّ هذه القاعدة مكان تنبيه الظهر إن وُجدت.
+ *
+ * **v2.5.1 — الثابت من المصدر الواحد**: القيمة مأخوذة من
+ * [PrayerReminder.FRIDAY_KEY] في طبقة القواعد التي أصبحت تحلل
+ * هذا المفتاح وتنسقه فلا يسقط الاختيار بعد الآن.
  */
-const val FRIDAY_REMINDER_RULE_KEY = "FRIDAY"
+const val FRIDAY_REMINDER_RULE_KEY = PrayerReminder.FRIDAY_KEY
 
 /**
  * تفضيلات الأذان والإقامة — القسم الجديد في الإعدادات:
