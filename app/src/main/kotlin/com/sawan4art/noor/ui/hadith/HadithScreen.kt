@@ -289,6 +289,18 @@ fun HadithScreen(viewModel: HadithViewModel = viewModel()) {
         Spacer(Modifier.height(10.dp))
 
         when {
+            // **بطاقات الكتب أولاً بلا شرط تحميل** (درس جلتش الفتح في مسودة
+            // 2.5.3): شبكة الكتب لا تحتاج صفحة التصفح، وغطاؤها بمؤشر التحميل
+            // كان يجعل القائمة تظهر ثم تختفي ثم تعود عند اكتمال التحميل
+            // المؤجَّل — الآن بمجرد تحميل الكتب تثبت الشاشة مهما أتى بعده
+            !state.isSearching && !state.favoritesMode &&
+                state.selectedBookKey == null && state.books.isNotEmpty() ->
+                BooksCardList(
+                    books = state.books,
+                    counts = state.bookCounts,
+                    onOpen = viewModel::onBookOpen,
+                    modifier = Modifier.weight(1f),
+                )
             state.loading -> Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -300,14 +312,6 @@ fun HadithScreen(viewModel: HadithViewModel = viewModel()) {
             state.failed -> FailedState(onRetry = viewModel::retry, modifier = Modifier.weight(1f))
             state.items.isEmpty() && state.favoritesMode ->
                 EmptyFavorites(modifier = Modifier.weight(1f))
-            // بطاقات الكتب الرأسية — وضع المكتبة بلا بحث
-            !state.isSearching && !state.favoritesMode && state.selectedBookKey == null ->
-                BooksCardList(
-                    books = state.books,
-                    counts = state.bookCounts,
-                    onOpen = viewModel::onBookOpen,
-                    modifier = Modifier.weight(1f),
-                )
             state.items.isEmpty() -> EmptyState(modifier = Modifier.weight(1f))
             else -> LazyColumn(
                 state = listState,

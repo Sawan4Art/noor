@@ -9,6 +9,7 @@ import com.sawan4art.noor.data.hadith.HadithDatabase
 import com.sawan4art.noor.data.hadith.HadithEntity
 import com.sawan4art.noor.data.hadith.HadithRepository
 import com.sawan4art.noor.domain.hadith.HadithSearch
+import com.sawan4art.noor.util.CrashLog
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -98,7 +99,15 @@ class HadithViewModel(application: Application) : AndroidViewModel(application) 
         val capped: Boolean = false,
     )
 
-    private val repository = HadithRepository(application)
+    /**
+     * المستودع بالبناء الكسول (درس انهيار التبويب في مسودة 2.5.3): كان
+     * يُبنى حقلياً على الخيط الرئيسي أثناء تركيب الشاشة نفسها — بناء
+     * Room والمحرك المدمج وحذف نسخة القاعدة القديمة كلها كانت تُقام
+     * هناك بلا حمايةٍ فأي فشلٍ فيها يخرج بالتطبيق كله. الآن أول استعمال
+     * يقع داخل مسارات runCatching الجاهزة فيُظهر شاشة الإخفاق بدل
+     * انهيار العملية، ويُوثَّق السبب في دفتر الأعطال.
+     */
+    private val repository: HadithRepository by lazy { HadithRepository(application) }
     private val settings = SettingsRepository(application)
     private val _state = MutableStateFlow(HadithUiState())
     val state: StateFlow<HadithUiState> = _state.asStateFlow()
@@ -107,20 +116,32 @@ class HadithViewModel(application: Application) : AndroidViewModel(application) 
     private var loadJob: Job? = null
     private var loadMoreRunning = false
     private var favoritesCleared = false
+    /** مفتاح آخر تحميلٍ اكتمل بنجاح — تحميلٌ بنفس المفتاح يُتخطى بلا مسّ */
+    private var lastReloadKey: String? = null
 
     init {
         viewModelScope.launch {
             runCatching {
+                val loaded = repository
                 _state.update {
                     it.copy(
-                        books = repository.books(),
-                        bookCounts = repository.bookCounts(),
-                        availableGrades = repository.grades(),
+                        books = loaded.books(),
+                        bookCounts = loaded.bookCounts(),
+                        availableGrades = loaded.grades(),
+                        // بطاقات الكتب لا تحتاج صفحة التصفح — تظهر فور تجهيز
+                        // الكتب بدل انتظار التحميل المؤجَّل (جلتش ظهور القائمة
+                        // ثم اختفاؤها ثلاثمائة مللي ثانية بعد الفتح)
+                        loading = false,
                     )
                 }
+                // نجاح أول قراءةٍ = النسخ من الأصل تم — وسم النسخة يُقام
+                // هنا لا عند البناء (درس انهيار التبويب: كان الوسم يُكتب
+                // قبل نجاح الفتح فتعلق نسخةٌ تالفة بلا إعادة بناء أبداً)
+                HadithDatabase.markInstalledNow(application)
             }.onFailure {
                 android.util.Log.e("HadithViewModel", "تعذر تحميل مكتبة الكتب", it)
-                _state.update { it.copy(failed = true) }
+                CrashLog.note("HadithViewModel: تعذر تحميل مكتبة الكتب", it)
+                _state.update { it.copy(failed = true, loading = false) }
             }
         }
         // ترقية القاعدة v6→v7: معرفات المفضلة القديمة ميتة — مسحٌ مرةً واحدة
@@ -247,7 +268,7 @@ class HadithViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun retry() = reload()
+    fun retry() = reload(force = true)
 
     /** استهلاك فتح الصيغة الذكية بعد عرضه في القارئ */
     fun consumeSmartOpen() {
@@ -335,14 +356,27 @@ class HadithViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    /** إلغاء أي تحميل جارٍ وبدء صفحة أولى جديدة من الحالة الحالية */
-    private fun reload() {
-        loadJob?.cancel()
+    /**
+     * إلغاء أي تحميل جارٍ وبدء صفحة أولى جديدة من الحالة الحالية.
+     * **حماية الجلتش (درس انهيار التبويب)**: التحميل المؤجَّل بعد هدوء
+     * الحقل كان يعيد التحميل دائماً حتى بلا أي تغييرٍ حقيقي — فيمسح
+     * القائمة ويقلب loading فتختفي بطاقات الكتب الظاهرة وتعود بعد
+     * لحظة (وميضٌ كامل عند كل فتحٍ للتبويب). الآن التحميل بنفس مفتاح
+     * الحالة الذي اكتمل للتو يُتخطى صامتاً، و[force] يتجاوز التخطي
+     * لإعادة المحاولة بعد الإخفاق.
+     */
+    private fun reload(force: Boolean = false) {
         val snapshot = _state.value
-        val query = snapshot.query.trim()
-        val bookKey = snapshot.selectedBookKey
-        val favoritesMode = snapshot.favoritesMode
-        val favoriteIds = snapshot.favoriteIds
+        val key = reloadKey(
+            favoritesMode = snapshot.favoritesMode,
+            favoriteIds = snapshot.favoriteIds,
+            bookKey = snapshot.selectedBookKey,
+            query = snapshot.query.trim(),
+            books = snapshot.filterBookKeys,
+            grade = snapshot.filterGrade,
+        )
+        if (!force && key == lastReloadKey) return
+        loadJob?.cancel()
         loadJob = viewModelScope.launch {
             _state.update {
                 it.copy(
@@ -350,7 +384,7 @@ class HadithViewModel(application: Application) : AndroidViewModel(application) 
                     failed = false,
                     items = emptyList(),
                     totalCount = 0,
-                    isSearching = query.isNotEmpty(),
+                    isSearching = snapshot.query.trim().isNotEmpty(),
                     isNumberSearch = false,
                     canLoadMore = false,
                     capped = false,
@@ -363,20 +397,21 @@ class HadithViewModel(application: Application) : AndroidViewModel(application) 
             runCatching {
                 when {
                     // المفضلة بلا بحث — بترتيب الحفظ الأحدث أولاً
-                    favoritesMode && query.isEmpty() ->
+                    snapshot.favoritesMode && snapshot.query.trim().isEmpty() ->
                         BrowsePage(
-                            repository.byIds(favoriteIds.take(PAGE_SIZE)),
-                            favoriteIds.size,
+                            repository.byIds(snapshot.favoriteIds.take(PAGE_SIZE)),
+                            snapshot.favoriteIds.size,
                         )
-                    query.isEmpty() ->
+                    snapshot.query.trim().isEmpty() ->
                         BrowsePage(
-                            repository.browse(bookKey, PAGE_SIZE, 0),
-                            repository.browseCount(bookKey),
+                            repository.browse(snapshot.selectedBookKey, PAGE_SIZE, 0),
+                            repository.browseCount(snapshot.selectedBookKey),
                         )
-                    else -> searchPage(query, bookKey, favoritesMode, favoriteIds)
+                    else -> searchPage(snapshot.query.trim(), snapshot.selectedBookKey, snapshot.favoritesMode, snapshot.favoriteIds)
                 }
             }.fold(
                 onSuccess = { page ->
+                    lastReloadKey = key
                     _state.update { state ->
                         state.copy(
                             loading = false,
@@ -392,19 +427,37 @@ class HadithViewModel(application: Application) : AndroidViewModel(application) 
                         )
                     }
                     // بحثٌ نصيٌّ ناجح يُسجَّل في التاريخ المحلي (٢٠ استعلاماً)
-                    if (!page.numberSearch && !page.fuzzy && query.isNotEmpty() &&
+                    if (!page.numberSearch && !page.fuzzy && snapshot.query.trim().isNotEmpty() &&
                         page.total > 0 && _state.value.filterBookKeys.isEmpty()
                     ) {
-                        runCatching { settings.addHadithSearchHistory(query) }
+                        runCatching { settings.addHadithSearchHistory(snapshot.query.trim()) }
                     }
                 },
                 onFailure = {
-                    android.util.Log.e("HadithViewModel", "تعذر تحميل مكتبة الأحاديث", it)
+                    android.util.Log.e("HadithViewModel", "تعذر تحميل مكتبة الأحداث", it)
+                    CrashLog.note("HadithViewModel: تعذر تحميل مكتبة الأحداث", it)
                     _state.update { it.copy(loading = false, failed = true) }
                 },
             )
         }
     }
+
+    /** مفتاح حالة التحميل — يُبنى من كل ما يحوّل نتيجته فلا يتساوى مفتاحان مختلفان */
+    private fun reloadKey(
+        favoritesMode: Boolean,
+        favoriteIds: List<Long>,
+        bookKey: String?,
+        query: String,
+        books: Set<String>,
+        grade: String?,
+    ): String = listOf(
+        favoritesMode.toString(),
+        bookKey ?: "-",
+        query,
+        books.sorted().joinToString(","),
+        grade ?: "-",
+        favoriteIds.hashCode().toString(),
+    ).joinToString("|")
 
     private suspend fun searchPage(
         query: String,

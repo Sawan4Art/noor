@@ -59,5 +59,12 @@ class NoorApplication : Application() {
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
             runCatching { AyahAudioCache.init(this@NoorApplication) }
         }
+        // **التسخين المسبق لمكتبة الأحداث (درس انهيار تبويب الأحداث في
+        // مسودة 2.5.3)**: نسخ أصل القاعدة ٨٢MB وفحص مخططها كان يقع كله
+        // عند أول ضغطةٍ على التبويب (تجميدٌ قصير ثم جلتش) — الآن يُقام
+        // بخلفية إقلاع العملية فيجد المستخدم المكتبة جاهزةً حين يضغطها
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch {
+            runCatching { com.sawan4art.noor.data.hadith.HadithDatabase.prewarm(this@NoorApplication) }
+        }
     }
 }

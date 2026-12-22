@@ -92,7 +92,7 @@ class HadithRepository(context: Context) {
         offset: Int,
     ): List<HadithEntity> =
         dao.searchRaw(
-            RoomRawQuery(buildSearchSql(bookKeys, withPaging = true)) { s ->
+            RoomRawQuery(buildSearchSql(bookKeys)) { s ->
                 s.bindSearch(expr, bookKeys, grade)
                 s.bindLong(nextIndex(bookKeys), limit.toLong())
                 s.bindLong(nextIndex(bookKeys) + 1, offset.toLong())
@@ -102,10 +102,31 @@ class HadithRepository(context: Context) {
     /** عدد نتائج البحث — لعُدّاد «النتائج» ونهاية الترقيم */
     suspend fun searchCount(expr: String, bookKeys: List<String>, grade: String?): Int =
         dao.countRaw(
-            RoomRawQuery(buildSearchSql(bookKeys, withPaging = false)) { s ->
+            RoomRawQuery(buildSearchCountSql(bookKeys)) { s ->
                 s.bindSearch(expr, bookKeys, grade)
             },
         )?.n ?: 0
+
+    /**
+     * SQL العدّ — **لا نفس SQL البحث** (درس اختبار التكامل في مسودة
+     * 2.5.3): buildSearchSql تعيد `SELECT h.*` حتى بلا ترقيم فلا يجد
+     * كائن CountRow عمودَ n أصلاً فيعود العدد صفراً مع نتائجٍ موجودة.
+     * العدّ هنا مستقلٌّ بلا JOIN الكتب (الترتيب وحده ما يحتاجه).
+     */
+    private fun buildSearchCountSql(bookKeys: List<String>): String {
+        val sb = StringBuilder(
+            "SELECT COUNT(*) AS n FROM hadiths h " +
+                "JOIN fts_hadiths f ON f.rowid = h.id " +
+                "WHERE fts_hadiths MATCH ? ",
+        )
+        if (bookKeys.isNotEmpty()) {
+            sb.append("AND h.book_key IN (")
+            sb.append(bookKeys.joinToString(",") { "?" })
+            sb.append(") ")
+        }
+        sb.append("AND (? IS NULL OR h.grade = ?)")
+        return sb.toString()
+    }
 
     /** ترتيب أول مكانٍ بعد (التعبير + الكتب + الدرجة مرتين) */
     private fun nextIndex(bookKeys: List<String>): Int = 1 + 1 + bookKeys.size + 2
@@ -122,7 +143,7 @@ class HadithRepository(context: Context) {
         bindTextOrNull(i++, grade)
     }
 
-    private fun buildSearchSql(bookKeys: List<String>, withPaging: Boolean): String {
+    private fun buildSearchSql(bookKeys: List<String>): String {
         val sb = StringBuilder(
             "SELECT h.* FROM hadiths h " +
                 "JOIN fts_hadiths f ON f.rowid = h.id " +
@@ -135,7 +156,7 @@ class HadithRepository(context: Context) {
             sb.append(") ")
         }
         sb.append("AND (? IS NULL OR h.grade = ?) ")
-        if (withPaging) sb.append("ORDER BY rank, b.display_order, h.id LIMIT ? OFFSET ?")
+        sb.append("ORDER BY rank, b.display_order, h.id LIMIT ? OFFSET ?")
         return sb.toString()
     }
 
@@ -154,7 +175,7 @@ class HadithRepository(context: Context) {
         offset: Int,
     ): List<HadithEntity> =
         dao.searchRaw(
-            RoomRawQuery(buildFuzzySql(tokens.size, bookKeys, withPaging = true)) { s ->
+            RoomRawQuery(buildFuzzySql(tokens.size, bookKeys)) { s ->
                 s.bindFuzzy(tokens, bookKeys, grade)
                 s.bindLong(fuzzyNextIndex(tokens.size, bookKeys), limit.toLong())
                 s.bindLong(fuzzyNextIndex(tokens.size, bookKeys) + 1, offset.toLong())
@@ -168,7 +189,7 @@ class HadithRepository(context: Context) {
         grade: String?,
     ): Int =
         dao.countRaw(
-            RoomRawQuery(buildFuzzySql(tokens.size, bookKeys, withPaging = false)) { s ->
+            RoomRawQuery(buildFuzzyCountSql(tokens.size, bookKeys)) { s ->
                 s.bindFuzzy(tokens, bookKeys, grade)
             },
         )?.n ?: 0
@@ -191,7 +212,6 @@ class HadithRepository(context: Context) {
     private fun buildFuzzySql(
         tokenCount: Int,
         bookKeys: List<String>,
-        withPaging: Boolean,
     ): String {
         val sb = StringBuilder(
             "SELECT h.* FROM hadiths h JOIN hadith_books b ON b.book_key = h.book_key WHERE (",
@@ -206,7 +226,28 @@ class HadithRepository(context: Context) {
             sb.append(") ")
         }
         sb.append("AND (? IS NULL OR h.grade = ?) ")
-        if (withPaging) sb.append("ORDER BY b.display_order, h.id LIMIT ? OFFSET ?")
+        sb.append("ORDER BY b.display_order, h.id LIMIT ? OFFSET ?")
+        return sb.toString()
+    }
+
+    /** SQL العدّ للتقريبي — مستقلٌّ عن SQL البحث (درس searchCount أعلاه) */
+    private fun buildFuzzyCountSql(
+        tokenCount: Int,
+        bookKeys: List<String>,
+    ): String {
+        val sb = StringBuilder(
+            "SELECT COUNT(*) AS n FROM hadiths h WHERE (",
+        )
+        sb.append((0 until tokenCount.coerceAtLeast(1)).joinToString(" OR ") {
+            "h.text_normalized LIKE ?"
+        })
+        sb.append(") ")
+        if (bookKeys.isNotEmpty()) {
+            sb.append("AND h.book_key IN (")
+            sb.append(bookKeys.joinToString(",") { "?" })
+            sb.append(") ")
+        }
+        sb.append("AND (? IS NULL OR h.grade = ?)")
         return sb.toString()
     }
 

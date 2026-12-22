@@ -1,6 +1,7 @@
 package com.sawan4art.noor.data.hadith
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
 /**
@@ -29,8 +30,22 @@ data class HadithBookEntity(
  * text_normalized نسخة مطبَّعة بعقد التطبيع الموثّق في HadithSearch
  * (مولّد القاعدة scripts/build_hadith_db.py يطبّع بهاتفياً بنفس المنطق
  * واختبار HadithNormalizationFixtures يمنع انحراف أحدهما عن الآخر).
+ *
+ * **الفهارس معلنة بأسمائها الحرفية من المولّد (درس انهيار التبويب في
+ * مسودة 2.5.3 — مؤكد اختبارياً)**: Room يطابق فهارس الجدول المفتوح
+ * حرفياً مع ما تعلنه الكيانات — القاعدة المرفقة تحمل أربعة فهارس
+ * بأسماء idx_hadiths_* والغائبة هنا كانت تُسقط فحص المخطط كله
+ * («Pre-packaged database has an invalid schema») فتعذر فتح المكتبة.
  */
-@Entity(tableName = "hadiths")
+@Entity(
+    tableName = "hadiths",
+    indices = [
+        Index(name = "idx_hadiths_book", value = ["book_key"]),
+        Index(name = "idx_hadiths_book_number", value = ["book_key", "hadith_number"]),
+        Index(name = "idx_hadiths_grade", value = ["grade"]),
+        Index(name = "idx_hadiths_narrator", value = ["narrator"]),
+    ],
+)
 data class HadithEntity(
     @PrimaryKey val id: Long,
     val book_key: String,
