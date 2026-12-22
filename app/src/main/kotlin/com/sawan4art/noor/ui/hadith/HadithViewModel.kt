@@ -4,7 +4,8 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.sawan4art.noor.data.SettingsRepository
-import com.sawan4art.noor.data.hadith.BookEntity
+import com.sawan4art.noor.data.hadith.HadithBookEntity
+import com.sawan4art.noor.data.hadith.HadithDatabase
 import com.sawan4art.noor.data.hadith.HadithEntity
 import com.sawan4art.noor.data.hadith.HadithRepository
 import com.sawan4art.noor.domain.hadith.HadithSearch
@@ -18,47 +19,71 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * مسؤول مكتبة الأحداث — على نمط AzkarViewModel (نفس دورة حياة النشاط
- * فالحالة تعيش عبر تبديل التبويبات):
+ * مسؤول مكتبة الأحداث — (**النسخة السابعة — بطاقات الكتب الرأسية والبحث
+ * المتقدم FTS5** توجيه المالك 2026-12-21):
  *
- * - **التصفح**: استعلام فارغ — صفحات بترتيب الكتاب ثم رقم الحديث.
- * - **البحث النصي**: هدوء ٣٠٠ مللي سكّة بعد آخر ضغطة ثم MATCH على فهرس
- *   FTS4 — العبارة الحرفية أولاً ثم الكلمات المتفرقة — بسقف ٢٠٠ نتيجة
- *   كي لا يستنزف «الله» قائمة لا تنتهي.
- * - **البحث برقم الحديث** (alpha38): استعلام رقماً خالصاً أو «حديث ٥»
- *   يُطابق numberInBook تاماً ويرتب بترتيب الكتب.
- * - **المفضلة** (alpha38): شريحة المستندة إلى DataStore — بلا بحث تُقرأ
- *   بترتيب الحفظ الأحدث أولاً، ومع بحث تُصفّى نتائج البحث على المحفوظ.
- * - التصفح يعيد العدّ الفعلي عبر COUNT، والبحث يكتفي بمعروضه لأن عدّ
- *   كل المطابقات في كل ضغطة يعيد تشغيل الفهرس مرتين بلا فائدة.
+ * - **مكتبة الكتب**: بطاقات رأسية فوق بعضها (لا شرائح أفقية) — وضع
+ *   selectedBookKey = null — والضغط على بطاقة يفتح أحاديث الكتاب.
+ * - **البحث المتقدم**: هدوء ٣٠٠ مللي ثانية ثم MATCH على فهرس FTS5 بعبارة
+ *   حرفيةٍ وكلماتٍ ببادئةٍ تلقائيةٍ وAND/OR، بفلاتر الكتب (متعدد) والدرجة،
+ *   وترتيب الصلة (rank) أولاً — وعدّ نتائج البحث بالـ COUNT فلا سقف
+ *   مخفيّاً بلا معنى.
+ * - **الصيغة الذكية**: «البخاري ١» و«صحيح مسلم ١٠٠» و«مسلم حديث ١٠٠»
+ *   تفتح الحديث برقمه في كتابه مباشرة (أول نتيجةٍ في القارئ الكامل)،
+ *   واسم الكتاب بلا رقمٍ يفتح الكتاب نفسه.
+ * - **البحث التقريبي**: فراغ الفهرس يلجأ لمسار LIKE يصيد الكلمات
+ *   الملتصقة بحروف الجر («بالكتاب») — اختياريٌ ومرئيٌ في الواجهة.
+ * - **المفضلة**: شريحة النجمة — بترتيب الحفظ الأحدث أولاً.
+ * - **تاريخ البحث**: DataStore محلياً فقط (٢٠ استعلاماً).
+ * - **ترقية القاعدة**: أول فتحٍ بعد التحديث يمسح مفضلة الأحاديث القديمة
+ *   (معرفات isnady لا تطابق القديمة — أمر المالك: امسحها إن تعذرت
+ *   المطابقة) — وسمٌ واحدٌ في Preferences ثم لا يعاد.
  */
 class HadithViewModel(application: Application) : AndroidViewModel(application) {
 
     companion object {
         private const val PAGE_SIZE = 30
-        private const val SEARCH_CAP = 200
+        private const val SEARCH_CAP = 300
         private const val DEBOUNCE_MS = 300L
+        private const val HISTORY_CAP = 20
+        private const val FUZZY_MIN_TOKENS = 2
     }
 
     data class HadithUiState(
-        val books: List<BookEntity> = emptyList(),
+        val books: List<HadithBookEntity> = emptyList(),
+        val bookCounts: Map<String, Int> = emptyMap(),
         val query: String = "",
-        val selectedBookId: Long? = null,
+        /** بطاقة الكتب الرأسية (null) أو قائمة أحاديث كتابٍ مفروح (مفتاحه) */
+        val selectedBookKey: String? = null,
         val items: List<HadithEntity> = emptyList(),
-        /** عدد أحاديث التصفح — بلا معنى في وضع البحث (-1) */
+        /** عدد أحاديث التصفح أو نتائج البحث — فارغ عند الإخفاق (-1) */
         val totalCount: Int = 0,
         val isSearching: Boolean = false,
-        /** الاستعلام رقماً خالصاً — التحميل من numberInBook لا من الفهرس */
+        /** الاستعلام رقماً خالصاً أو صيغةً ذكيةٍ برقم — التحميل من hadith_number */
         val isNumberSearch: Boolean = false,
+        /** كتب الصيغة الذكية المكتشفة — للمعلومة تحت البحث */
+        val smartBooks: Set<String> = emptySet(),
         /** وضع قائمة المفضلة — شريحة النجمة في أول صف الفلترة */
         val favoritesMode: Boolean = false,
         /** معرفات المحفوظ بترتيب الحفظ الأحدث أولاً */
         val favoriteIds: List<Long> = emptyList(),
+        /** فلاتر البحث المتقدم — كتب متعددة ودرجة */
+        val filterBookKeys: Set<String> = emptySet(),
+        val filterGrade: String? = null,
+        val availableGrades: List<String> = emptyList(),
+        /** تاريخ البحث المحلي — مقترحات تحت الحقل الفارغ */
+        val history: List<String> = emptyList(),
+        /** كلمات الإبراز في نتائج البحث */
+        val highlightTerms: List<String> = emptyList(),
+        /** النتائج من المسار التقريبي لا الفهرس — للمعلومة تحت البحث */
+        val fuzzyUsed: Boolean = false,
         val loading: Boolean = true,
         val canLoadMore: Boolean = false,
         /** بلغ سقف نتائج البحث — تظهر رسالة «جرّب كلمات أدق» */
         val capped: Boolean = false,
         val failed: Boolean = false,
+        /** الصيغة الذكية وجدت حديثاً واحداً — يُفتح في القارئ فوراً */
+        val smartOpen: HadithEntity? = null,
         /** تزيد مع كل تحميل جديد — الشاشة تمرر القائمة لأعلى حينها */
         val resetToken: Int = 0,
     )
@@ -67,6 +92,10 @@ class HadithViewModel(application: Application) : AndroidViewModel(application) 
         val items: List<HadithEntity>,
         val total: Int,
         val numberSearch: Boolean = false,
+        val fuzzy: Boolean = false,
+        val smartBooks: Set<String> = emptySet(),
+        val highlight: List<String> = emptyList(),
+        val capped: Boolean = false,
     )
 
     private val repository = HadithRepository(application)
@@ -77,11 +106,32 @@ class HadithViewModel(application: Application) : AndroidViewModel(application) 
     private val queryFlow = MutableStateFlow("")
     private var loadJob: Job? = null
     private var loadMoreRunning = false
+    private var favoritesCleared = false
 
     init {
         viewModelScope.launch {
-            val books = runCatching { repository.books() }.getOrDefault(emptyList())
-            _state.update { it.copy(books = books) }
+            runCatching {
+                _state.update {
+                    it.copy(
+                        books = repository.books(),
+                        bookCounts = repository.bookCounts(),
+                        availableGrades = repository.grades(),
+                    )
+                }
+            }.onFailure {
+                android.util.Log.e("HadithViewModel", "تعذر تحميل مكتبة الكتب", it)
+                _state.update { it.copy(failed = true) }
+            }
+        }
+        // ترقية القاعدة v6→v7: معرفات المفضلة القديمة ميتة — مسحٌ مرةً واحدة
+        if (HadithDatabase.upgradePending(application) && !favoritesCleared) {
+            favoritesCleared = true
+            viewModelScope.launch {
+                runCatching { settings.clearHadithFavorites() }
+                    .onFailure {
+                        android.util.Log.e("HadithViewModel", "تعذر مسح مفضلة القاعدة القديمة", it)
+                    }
+            }
         }
         // قائمة المفضلة تعيش في DataStore — أي حفظ أو حذف يجددها هنا
         viewModelScope.launch {
@@ -94,6 +144,11 @@ class HadithViewModel(application: Application) : AndroidViewModel(application) 
                 ) {
                     reload()
                 }
+            }
+        }
+        viewModelScope.launch {
+            settings.hadithSearchHistory.collect { history ->
+                _state.update { it.copy(history = history) }
             }
         }
         // انطلاق أول تحميل + البحث المؤجَّل: آخر قيمة بعد هدوئها هي التي تُحمَّل
@@ -109,14 +164,29 @@ class HadithViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     /**
-     * تبديل كتاب الفلتر — تحميل فوري بلا انتظار هدوء البحث. واختيار
-     * كتابٍ وهو في المفضلة يخرجه من المفضلة (الشريحتا حصرٌ لا تجمع بينهما
-     * فالمفضلة قائمة مستقلة لا رفّ كتاب).
+     * فتح بطاقة كتاب — تحميل فوري بلا انتظار هدوء البحث، وبخروجٍ من
+     * المفضلة والفلاتر (الفلاتر للبحث العام لا رفّ الكتاب).
      */
-    fun onBookSelect(bookId: Long?) {
+    fun onBookOpen(bookKey: String) {
         val current = _state.value
-        if (current.selectedBookId == bookId && !current.favoritesMode) return
-        _state.update { it.copy(selectedBookId = bookId, favoritesMode = false) }
+        if (current.selectedBookKey == bookKey && !current.favoritesMode) return
+        _state.update {
+            it.copy(
+                selectedBookKey = bookKey,
+                favoritesMode = false,
+                filterBookKeys = emptySet(),
+                filterGrade = null,
+            )
+        }
+        reload()
+    }
+
+    /** الرجوع إلى بطاقات الكتب من قائمة كتاب — يفرغ الحقل والفلاتر */
+    fun onBackToBooks() {
+        if (_state.value.selectedBookKey == null) return
+        _state.update {
+            it.copy(selectedBookKey = null, filterBookKeys = emptySet(), filterGrade = null)
+        }
         reload()
     }
 
@@ -127,10 +197,46 @@ class HadithViewModel(application: Application) : AndroidViewModel(application) 
             it.copy(
                 favoritesMode = entering,
                 // المفضلة قائمة مستقلة — لا رفّ كتاب داخلها
-                selectedBookId = if (entering) null else it.selectedBookId,
+                selectedBookKey = if (entering) null else it.selectedBookKey,
             )
         }
         reload()
+    }
+
+    /** تبديل كتابٍ في فلتر البحث العام (متعدد الاختيار) */
+    fun onFilterBookToggle(bookKey: String) {
+        val current = _state.value.filterBookKeys
+        val next = if (bookKey in current) current - bookKey else current + bookKey
+        _state.update { it.copy(filterBookKeys = next) }
+        reload()
+    }
+
+    /** اختيار درجة الفلتر — الضعف نفسه يلغيها */
+    fun onFilterGrade(grade: String?) {
+        if (_state.value.filterGrade == grade) return
+        _state.update { it.copy(filterGrade = grade) }
+        reload()
+    }
+
+    /** تفريغ كل فلاتر البحث وإعادة التحميل */
+    fun onClearFilters() {
+        if (_state.value.filterBookKeys.isEmpty() && _state.value.filterGrade == null) return
+        _state.update { it.copy(filterBookKeys = emptySet(), filterGrade = null) }
+        reload()
+    }
+
+    /** استعلام من التاريخ أو الاقتراح — حقل البحث يمتلئ ويبحث فوراً */
+    fun onHistoryPick(query: String) {
+        _state.update { it.copy(query = query) }
+        queryFlow.value = query
+        reload()
+    }
+
+    fun onHistoryClear() {
+        viewModelScope.launch {
+            runCatching { settings.clearHadithSearchHistory() }
+                .onFailure { android.util.Log.e("HadithViewModel", "تعذر تفريغ تاريخ البحث", it) }
+        }
     }
 
     /** نجمة كارت — حفظ أو إخراج، والحالة تعود من تدفّق DataStore نفسها */
@@ -142,6 +248,11 @@ class HadithViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun retry() = reload()
+
+    /** استهلاك فتح الصيغة الذكية بعد عرضه في القارئ */
+    fun consumeSmartOpen() {
+        _state.update { it.copy(smartOpen = null) }
+    }
 
     /** بلغ المستخدم آخر القائمة — صفحة تالية من النتائج نفسها */
     fun loadMore() {
@@ -156,24 +267,12 @@ class HadithViewModel(application: Application) : AndroidViewModel(application) 
                         val pageIds = current.favoriteIds.drop(offset).take(PAGE_SIZE)
                         repository.byIds(pageIds) to pageIds.size
                     }
-                    current.isNumberSearch -> {
-                        val number = HadithSearch.pureNumber(current.query.trim())
-                            ?: return@launch
-                        repository.byNumber(
-                            number,
-                            current.selectedBookId,
-                            PAGE_SIZE,
-                            offset,
-                        ) to PAGE_SIZE
-                    }
-                    current.isSearching -> {
-                        val expr = HadithSearch.matchExpression(current.query.trim())
-                            ?: return@launch
-                        val limit = minOf(PAGE_SIZE, SEARCH_CAP - offset)
-                        repository.search(expr, current.selectedBookId, limit, offset) to limit
-                    }
+                    current.isNumberSearch ->
+                        loadNumberPage(current, offset)
+                    current.isSearching && !current.fuzzyUsed ->
+                        loadSearchPage(current, offset)
                     else ->
-                        repository.browse(current.selectedBookId, PAGE_SIZE, offset) to PAGE_SIZE
+                        repository.browse(current.selectedBookKey, PAGE_SIZE, offset) to PAGE_SIZE
                 }
             }
             request.fold(
@@ -187,19 +286,52 @@ class HadithViewModel(application: Application) : AndroidViewModel(application) 
                             canLoadMore = !exhausted &&
                                 requested > 0 &&
                                 more.size == requested &&
-                                (!state.isSearching || state.isNumberSearch ||
-                                    items.size < SEARCH_CAP) &&
-                                (!state.isNumberSearch || items.size < state.totalCount),
-                            capped = state.isSearching && !state.isNumberSearch &&
-                                items.size >= SEARCH_CAP,
+                                items.size < state.totalCount &&
+                                (!state.isSearching || items.size < SEARCH_CAP),
+                            capped = state.isSearching && items.size >= SEARCH_CAP,
                         )
                     }
                 },
                 onFailure = {
+                    android.util.Log.e("HadithViewModel", "تعذر تحميل صفحة تالية", it)
                     _state.update { it.copy(failed = true, canLoadMore = false) }
                 },
             )
             loadMoreRunning = false
+        }
+    }
+
+    private suspend fun loadNumberPage(current: HadithUiState, offset: Int): Pair<List<HadithEntity>, Int> {
+        val number = HadithSearch.pureNumber(current.query.trim()) ?: return emptyList<HadithEntity>() to 0
+        val page = repository.byNumber(
+            number,
+            current.selectedBookKey,
+            PAGE_SIZE,
+            offset,
+        )
+        return page to PAGE_SIZE
+    }
+
+    private suspend fun loadSearchPage(current: HadithUiState, offset: Int): Pair<List<HadithEntity>, Int> {
+        val expr = HadithSearch.matchExpression(current.query.trim())
+            ?: return emptyList<HadithEntity>() to 0
+        val limit = minOf(PAGE_SIZE, SEARCH_CAP - offset)
+        return if (current.fuzzyUsed) {
+            repository.fuzzySearch(
+                HadithSearch.highlightTokens(current.query.trim()),
+                current.filterBookKeys.toList(),
+                current.filterGrade,
+                limit,
+                offset,
+            ) to limit
+        } else {
+            repository.search(
+                expr,
+                current.filterBookKeys.toList(),
+                current.filterGrade,
+                limit,
+                offset,
+            ) to limit
         }
     }
 
@@ -208,7 +340,7 @@ class HadithViewModel(application: Application) : AndroidViewModel(application) 
         loadJob?.cancel()
         val snapshot = _state.value
         val query = snapshot.query.trim()
-        val bookId = snapshot.selectedBookId
+        val bookKey = snapshot.selectedBookKey
         val favoritesMode = snapshot.favoritesMode
         val favoriteIds = snapshot.favoriteIds
         loadJob = viewModelScope.launch {
@@ -222,6 +354,9 @@ class HadithViewModel(application: Application) : AndroidViewModel(application) 
                     isNumberSearch = false,
                     canLoadMore = false,
                     capped = false,
+                    fuzzyUsed = false,
+                    smartBooks = emptySet(),
+                    highlightTerms = emptyList(),
                     resetToken = it.resetToken + 1,
                 )
             }
@@ -235,59 +370,10 @@ class HadithViewModel(application: Application) : AndroidViewModel(application) 
                         )
                     query.isEmpty() ->
                         BrowsePage(
-                            repository.browse(bookId, PAGE_SIZE, 0),
-                            repository.browseCount(bookId),
+                            repository.browse(bookKey, PAGE_SIZE, 0),
+                            repository.browseCount(bookKey),
                         )
-                    else -> {
-                        val favFilter: (HadithEntity) -> Boolean =
-                            if (favoritesMode) ({ it.id in favoriteIds }) else ({ true })
-                        val number = HadithSearch.pureNumber(query)
-                        when {
-                            // «حديث ٥» أو رقماً خالصاً — مطابقة تامة بالرقم؛ وفي
-                            // المفضلة تُجمع كل المطابقات في صفحة واحدة فيكون
-                            // العدد المعروض هو المحفوظ منها فحسب
-                            number != null -> {
-                                val raw = repository.byNumber(
-                                    number,
-                                    bookId,
-                                    if (favoritesMode) SEARCH_CAP else PAGE_SIZE,
-                                    0,
-                                )
-                                val filtered = raw.filter(favFilter)
-                                BrowsePage(
-                                    filtered,
-                                    if (favoritesMode) {
-                                        filtered.size
-                                    } else {
-                                        repository.countByNumber(number, bookId)
-                                    },
-                                    numberSearch = true,
-                                )
-                            }
-                            else -> {
-                                val expr = HadithSearch.matchExpression(query)
-                                if (expr == null) {
-                                    // استعلام من علامات فقط — يتصرف كالتصفح
-                                    BrowsePage(
-                                        repository.browse(bookId, PAGE_SIZE, 0),
-                                        repository.browseCount(bookId),
-                                    )
-                                } else {
-                                    // في المفضلة تُجمع النتائج دفعة واحدة وتُصفّى
-                                    // هنا — إزاحة الترقيم على النتائج المصفّاة
-                                    // تخسر كروتاً، فالصفحة الواحدة أكفأ هنا
-                                    val limit =
-                                        if (favoritesMode) SEARCH_CAP else minOf(PAGE_SIZE, SEARCH_CAP)
-                                    val raw = repository.search(expr, bookId, limit, 0)
-                                    val filtered = raw.filter(favFilter)
-                                    BrowsePage(
-                                        filtered,
-                                        if (favoritesMode) filtered.size else -1,
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    else -> searchPage(query, bookKey, favoritesMode, favoriteIds)
                 }
             }.fold(
                 onSuccess = { page ->
@@ -297,18 +383,137 @@ class HadithViewModel(application: Application) : AndroidViewModel(application) 
                             items = page.items,
                             totalCount = page.total,
                             isNumberSearch = page.numberSearch,
-                            canLoadMore = if (page.total < 0) {
-                                page.items.size >= minOf(PAGE_SIZE, SEARCH_CAP)
-                            } else {
-                                page.items.size < page.total
-                            },
+                            fuzzyUsed = page.fuzzy,
+                            smartBooks = page.smartBooks,
+                            highlightTerms = page.highlight,
+                            capped = page.capped,
+                            canLoadMore = page.items.size < page.total &&
+                                (!state.isSearching || page.items.size < SEARCH_CAP),
                         )
+                    }
+                    // بحثٌ نصيٌّ ناجح يُسجَّل في التاريخ المحلي (٢٠ استعلاماً)
+                    if (!page.numberSearch && !page.fuzzy && query.isNotEmpty() &&
+                        page.total > 0 && _state.value.filterBookKeys.isEmpty()
+                    ) {
+                        runCatching { settings.addHadithSearchHistory(query) }
                     }
                 },
                 onFailure = {
+                    android.util.Log.e("HadithViewModel", "تعذر تحميل مكتبة الأحاديث", it)
                     _state.update { it.copy(loading = false, failed = true) }
                 },
             )
         }
+    }
+
+    private suspend fun searchPage(
+        query: String,
+        bookKey: String?,
+        favoritesMode: Boolean,
+        favoriteIds: List<Long>,
+    ): BrowsePage {
+        val favFilter: (HadithEntity) -> Boolean =
+            if (favoritesMode) ({ it.id in favoriteIds }) else ({ true })
+
+        // ١) الصيغة الذكية: «البخاري ١» / «صحيح مسلم ١٠٠» / «مسلم حديث ١٠٠»
+        val smart = HadithSearch.smartQuery(query)
+        if (smart != null) {
+            // اسم الكتاب بلا رقمٍ — يفتح الكتاب نفسه
+            if (smart.number == null && smart.bookKeys.size == 1 && !favoritesMode) {
+                val only = smart.bookKeys.first()
+                return BrowsePage(
+                    repository.browse(only, PAGE_SIZE, 0),
+                    repository.browseCount(only),
+                    smartBooks = smart.bookKeys,
+                )
+            }
+            if (smart.number != null) {
+                // رقمٌ وكتبٌ صريحة — افتح الحديث مباشرة أو أول نتيجة
+                val raw = smart.bookKeys.flatMap { book ->
+                    repository.byNumber(smart.number, book, SEARCH_CAP, 0)
+                }.ifEmpty {
+                    repository.byNumber(smart.number, null, SEARCH_CAP, 0)
+                }
+                val filtered = raw.filter(favFilter)
+                if (filtered.isNotEmpty()) {
+                    // فتحٌ مباشر: نتيجةٌ واحدةٌ خارج المفضلة تفتح القارئ فوراً
+                    if (filtered.size == 1 && !favoritesMode) {
+                        _state.update { it.copy(smartOpen = filtered.first()) }
+                    }
+                    return BrowsePage(
+                        filtered,
+                        filtered.size,
+                        numberSearch = true,
+                        smartBooks = smart.bookKeys,
+                        highlight = HadithSearch.highlightTokens(query),
+                    )
+                }
+                // الرقم غير موجود بالكتب المذكورة — أرجع للبحث النصي العادي
+            }
+        }
+
+        // ٢) رقمٌ خالص أو «حديث ٥» — مطابقة تامة بالرقم من كل الكتب
+        val number = HadithSearch.pureNumber(query)
+        if (number != null && smart == null) {
+            val raw = repository.byNumber(number, bookKey, SEARCH_CAP, 0)
+            val filtered = raw.filter(favFilter)
+            return BrowsePage(
+                filtered,
+                filtered.size,
+                numberSearch = true,
+                highlight = HadithSearch.highlightTokens(query),
+            )
+        }
+
+        // ٣) البحث النصي على الفهرس — بفلاتر الكتب والدرجة وترتيب الصلة
+        val expr = HadithSearch.matchExpression(query)
+        if (expr != null) {
+            val keys = when {
+                favoritesMode -> emptyList()
+                smart?.bookKeys?.isNotEmpty() == true -> smart.bookKeys.toList()
+                else -> _state.value.filterBookKeys.toList()
+            }
+            val grade = if (favoritesMode) null else _state.value.filterGrade
+            val limit = if (favoritesMode) SEARCH_CAP else minOf(PAGE_SIZE, SEARCH_CAP)
+            val raw = repository.search(expr, keys, grade, limit, 0)
+            val filtered = raw.filter(favFilter)
+            if (filtered.isNotEmpty()) {
+                return BrowsePage(
+                    filtered,
+                    if (favoritesMode) filtered.size else repository.searchCount(expr, keys, grade),
+                    smartBooks = smart?.bookKeys ?: emptySet(),
+                    highlight = HadithSearch.highlightTokens(query),
+                    capped = false,
+                )
+            }
+        }
+
+        // ٤) البحث التقريبي — فراغ الفهرس يلجأ لمسار LIKE (كلمات ملتصقة)
+        val fuzzyTokens = HadithSearch.highlightTokens(query)
+            .filter { it.length >= FUZZY_MIN_TOKENS }
+        if (fuzzyTokens.isNotEmpty()) {
+            val keys = when {
+                favoritesMode -> emptyList()
+                smart?.bookKeys?.isNotEmpty() == true -> smart.bookKeys.toList()
+                else -> _state.value.filterBookKeys.toList()
+            }
+            val grade = if (favoritesMode) null else _state.value.filterGrade
+            val limit = if (favoritesMode) SEARCH_CAP else minOf(PAGE_SIZE, SEARCH_CAP)
+            val raw = repository.fuzzySearch(fuzzyTokens, keys, grade, limit, 0)
+            val filtered = raw.filter(favFilter)
+            return BrowsePage(
+                filtered,
+                if (favoritesMode) filtered.size else repository.fuzzySearchCount(fuzzyTokens, keys, grade),
+                fuzzy = true,
+                smartBooks = smart?.bookKeys ?: emptySet(),
+                highlight = fuzzyTokens,
+            )
+        }
+
+        // ٥) استعلام من علاماتٍ فقط — يتصرف كالتصفح
+        return BrowsePage(
+            repository.browse(bookKey, PAGE_SIZE, 0),
+            repository.browseCount(bookKey),
+        )
     }
 }

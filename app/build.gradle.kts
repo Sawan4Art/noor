@@ -91,8 +91,11 @@ android {
         // هذا الإصدار **مطابقٌ لحرفٍ لحرفٍ لحزمة v2.5.0** (صفر فروق في
         // مجلد app/) والنومبر أعلى فقط (50129 فوق 50128) كي يصل التحديث
         // لكل من جرّب v2.5.1 ويرجع الجميع لحزمة v2.5.0 المستقرة
-        versionCode = 50129
-        versionName = "2.5.2"
+        // **الإصدار 2.5.3 — مسودة تجديد الأحاديث** (أمر المالك 2026-12-21):
+        // قاعدة الأحاديث من المصدر المفتوح isnady (Unlicense) بخمسة كتب
+        // وبحث FTS5 كامل — **مسودة Draft لا إصداراً رسمياً** حتى موافقة المالك
+        versionCode = 50130
+        versionName = "2.5.3"
         // اسم التطبيق الافتراضي لكل المتغيرات (v2.1.20 — إصلاح عيب 2.1.18:
         // الـdebug انكسر إذ الرمز في الـmanifest بلا resValue في هذا النمط،
         // وrelease وalpha يعرّفان الاسم الخاص بهما فوق هذا الافتراضي)
@@ -514,6 +517,10 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
+    // **v2.5.3 — محرك SQLite المدمج (BundledSQLiteDriver)**: يفتح قاعدة
+    // الأحاديث بفهرس FTS5 على كل الأجهزة API 24+ (محرك النظام بلا FTS5 —
+    // درس alpha46) — محصور بمكتبة الأحاديث فلا يمس أي قاعدةٍ أخرى
+    implementation(libs.androidx.sqlite.bundled)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 

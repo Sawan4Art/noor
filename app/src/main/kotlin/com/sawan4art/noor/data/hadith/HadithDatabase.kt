@@ -1,63 +1,39 @@
 package com.sawan4art.noor.data.hadith
 
-import android.database.sqlite.SQLiteDatabase
-import android.database.sqlite.SQLiteDatabase.OPEN_READONLY
 import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import java.io.File
 
 /**
  * قاعدة مكتبة الأحاديث — Room فوق ملف SQLite جاهز في الـ Assets:
  *
- * databases/hadiths.db مولَّد آلياً بواسطة scripts/fix_hadiths_v6.py
- * (فوق سلسلة rebuild_hadiths_official.py وprune_hadiths_five_books.py)
- * ويحوي ٣٠٠٣٠ حديثاً من **خمسة كتب** بفهرس **FTS4** مُعبَّأ مسبقاً (contentless —
- * الفهرس فقط بلا نسخة نص إضافية). Room ينسخ الملف عند أول فتح
- * (createFromAsset) ويقرأ جدوليه books وhadiths بتحقق مخططه المعتاد،
- * بينما hadiths_fts جدول افتراضي لا يعرفه Room فلا يتحقق منه ولا يمسه —
- * والقراءة منه عبر RawQuery في HadithDao. القاعدة للقراءة فقط: لا
- * إدراج ولا تعديل من التطبيق إطلاقاً، فلا حاجة لترحيلات ولا مشغّلات مزامنة.
+ * databases/hadiths.db مولَّد بواسطة scripts/build_hadith_db.py (الجذر
+ * /home/z/my-project/scripts) من بيانات **isnady-data** المفتوحة
+ * (ترخيص Unlicense لكل كتاب) ويحوي ٢٩٨١٥ حديثاً من خمسة كتب بفهرس
+ * **FTS5** خارجي المحتوى (fts_hadiths + مشغّلات مزامنة) وفهارس كاملة.
  *
- * **النسخة ٦ (v1.71)**: بلاغا المالك «ترتيب الاحاديث في كتاب سنن النسائى غير
- * صحيح و ايضا كتاب صحيح مسلم لا يعرض كل الاحاديث و ايضا غير مرتب» —
- * التشخيص الفعلي: النسائي ترتيبه سليمٌ لكن ٨٦ نصاً فارغاً (ومنها ٨٢
- * متتالية ٣٨٥٧–٣٩٣٨) تظهر بطاقاتٍ بيضاءٍ كأنها عطب ترتيب — فمُلئت
- * كلها من كشط sunnah.com الرسمي مع بخاري وترمذي وأبي داود (١٦٨
- * فراغاً: ١٥٥ من الكشط و٥ من صفحات sunnah.com و٨ أرقام مدمجةٍ في
- * جيرانها حُذفت صفوفها الفارغة لا اختراعَ لنصوص). ومسلم عاد كاملاً
- * من الكشط الرسمي بثلاثة إصلاحاتٍ جذريّة: النمطُ الموسِّع يقبل اللواحق
- * المركبة (1211aa–1211ah و157L) فرجع ١٣ حديثاً ساقطاً، وإزالة التكرار
- * على النص المطبَّع كاملاً بدل أول ٤٠٠ حرفٍ فرجعت ١٠ سلاسلٌ متوازية
- * متاولاها مختلف، وسلاسل الرقم الواحد تُرقَّم بترتيب الكشط نفسه (١١٢
- * سلسلةً أُعيد ترتيبها) فتصفح مسلم يطابق sunnah.com حرفاً بحرف.
+ * **v7 — محرك SQLite المدمج (BundledSQLiteDriver)**: أندرويد لا يبني
+ * SQLite بنظام FTS5 نهائياً («no such module: fts5» على أجهزة حقيقية —
+ * درس alpha46 المسجل هنا منذ alpha58) فكانت المكتبة محصورة بـFTS4.
+ * الإصدار الجديد يعتمد FTS5 عبر androidx.sqlite:sqlite-bundled الذي
+ * يدمج محرك SQLite حديثاً بتطبيقنا نفسه — المحرك محصور بقاعدة الأحاديث
+ * حصراً (setDriver هنا فقط) فلا يلمس أي قاعدةٍ أخرى للتطبيق، ويعمل
+ * على كل الأجهزة من API 24 بلا استثناء.
  *
- * **النسخة ٥ (alpha58)**: المكتبة صارت الكتب الخمسة — بلاغ المالك:
- * «بقولك ايي يكفي فقط اهم خمس كتب من الاحاديث بدل عشره لاكن يكونوا
- * ترقيمهم صحيح و كاملين و بدون نقصان» — حُذف ابن ماجه وموطأ
- * والثلاثة الفارغة تماماً (رياض الصالحين والأربعون النووية والقدسية
- * بلا حديثٍ واحد منذ alpha56 — «اخر ٣ كتب في الاحاديث حذفت بالكامل»)
- * والترقيم المعتمد لم يُمسّ (تحقق عدّي في prune_hadiths_five_books.py).
- *
- * **النسخة ٤ (alpha57)**: كل الكتب تبدأ من ١ بترقيمها المعتمد الحرفي —
- * بلاغ المالك: «مازال هناك كتب ناقصه … البخاري كان كاملا الان يبدا ب
- * الحديث رقم ٢» — والجذر: إصلاح alpha56 كان يلحق الناقص بمعرفات بعد
- * أقصى القديم فصار الحديث ١ في ذيل الـ id والتصفح يرتب به. الجديد:
- * scripts/rebuild_hadiths_official.py أعاد البناء بترتيب (الكتاب، الرقم،
- * المعرف) ومسلم عاد بترقيم عبد الباقي المعتمد (١..٣٠٣٣ باللواحق الحرفية
- * تحت الرقم نفسه — لا تسلسل مصنوع حتى ٧٥٦٣) من نسخة sunnah.com الحاملة
- * الرقم الرسمي، والست الباقية من المصدر المعتمد المتصل ١..آخره. والحذف
- * عند النسخة الأقدم كما هو (النسخة ٣ alpha56، والنسخة ٢ alpha46): الفهرس
- * FTS4 لا FTS5 — أندرويد لا يبني SQLite بنظام FTS5 نهائياً فكان البحث
- * بالكلمة ساقطاً على كل الأجهزة. ولأن Room لا يعيد نسخ الأصول إلا على
- * قاعدة غائبة فحين تُفتح قاعدة نسخةٍ قديمة (user_version أقدم) تُحذف
- * ملفاتها الثلاثة ليعيد Room بناءها من الأصل الجديد — الحذف آمن لأن
- * القاعدة قراءةٌ فقط والمحفوظات تعيش في DataStore لا هنا.
+ * القاعدة للقراءة فقط: لا إدراج ولا تعديل من التطبيق إطلاقاً، فلا
+ * حاجة لترحيلات ولا استشعار للمشغّلات — والنسخة القديمة تُحذف عند
+ * أول فتحٍ (وسم النسخة في SharedPreferences لا في رأس الملف — قد
+ * لا يفتح محركٌ الأساس رأس ملفٍ فيه جدول افتراضي مجهول له).
+ * المحفوظات تعيش في DataStore خارج القاعدة — ولأن ترقيم المصدر
+ * تغيّر كلياً في النسخة السابعة فمفضلة الأحاديث القديمة تُمسح مرة
+ * واحدة عند هذه الترقية (HadithViewModel يتولى الوسم والمسح).
  */
 @Database(
-    entities = [BookEntity::class, HadithEntity::class],
-    version = 6,
+    entities = [HadithBookEntity::class, HadithEntity::class],
+    version = 7,
     exportSchema = false,
 )
 abstract class HadithDatabase : RoomDatabase() {
@@ -66,7 +42,9 @@ abstract class HadithDatabase : RoomDatabase() {
 
     companion object {
         const val NAME = "hadiths.db"
-        const val VERSION = 6
+        const val VERSION = 7
+        private const val PREFS = "noor_hadith_meta"
+        private const val KEY_INSTALLED_VERSION = "installed_db_version"
 
         @Volatile
         private var instance: HadithDatabase? = null
@@ -74,31 +52,55 @@ abstract class HadithDatabase : RoomDatabase() {
         fun get(context: Context): HadithDatabase =
             instance ?: synchronized(this) {
                 instance ?: run {
-                    replaceStaleCopy(context.applicationContext)
+                    val app = context.applicationContext
+                    replaceStaleCopy(app)
                     Room
-                        .databaseBuilder(
-                            context.applicationContext,
-                            HadithDatabase::class.java,
-                            NAME,
-                        )
+                        .databaseBuilder(app, HadithDatabase::class.java, NAME)
                         .createFromAsset("databases/$NAME")
+                        // محرك SQLite المدمج — FTS5 مضمون من API 24 (درس alpha46)
+                        .setDriver(BundledSQLiteDriver())
                         .build()
-                        .also { instance = it }
+                        .also { db ->
+                            markInstalled(app)
+                            instance = db
+                        }
                 }
             }
 
-        /** نسخة المستخدم أقدم من المرفق؟ احذفها ليُعاد بناؤها من الأصل الجديد */
+        /** وسم النسخة المثبتة بعد نجاح البناء — لا حذفاً مكرراً */
+        private fun markInstalled(context: Context) {
+            runCatching {
+                context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                    .edit()
+                    .putInt(KEY_INSTALLED_VERSION, VERSION)
+                    .apply()
+            }.onFailure {
+                android.util.Log.e("HadithDatabase", "تعذر وسم نسخة القاعدة", it)
+            }
+        }
+
+        /** هل القاعدة المثبتة قديمة (ترقية لم تُستهل بعد)؟ — لواجهة المسح */
+        fun upgradePending(context: Context): Boolean =
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getInt(KEY_INSTALLED_VERSION, 0) < VERSION
+
+        /**
+         * نسخة المستخدم أقدم من المرفق؟ احذفها ليُعاد بناؤها من الأصل الجديد.
+         * الوسم في SharedPreferences (لا رأس الملف): ملفٌ فيه جدول FTS5
+         * قد لا يستطيع محرك الأساس فتحه أصلاً للتأكد من نسخته.
+         */
         private fun replaceStaleCopy(context: Context) {
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            if (prefs.getInt(KEY_INSTALLED_VERSION, 0) >= VERSION) return
             val file = context.getDatabasePath(NAME)
             if (!file.isFile) return
             runCatching {
-                val stored = SQLiteDatabase.openDatabase(file.path, null, OPEN_READONLY)
-                    .use { it.version }
-                if (stored < VERSION) {
-                    file.delete()
-                    File(file.path + "-wal").delete()
-                    File(file.path + "-shm").delete()
-                }
+                file.delete()
+                File(file.path + "-wal").delete()
+                File(file.path + "-shm").delete()
+                File(file.path + "-journal").delete()
+            }.onFailure {
+                android.util.Log.e("HadithDatabase", "تعذر حذف نسخة القاعدة القديمة", it)
             }
         }
     }

@@ -4,10 +4,10 @@ import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,8 +27,10 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Search
@@ -49,10 +51,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,11 +73,14 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.sawan4art.noor.data.hadith.BookEntity
+
+import com.sawan4art.noor.data.hadith.HadithBookEntity
 import com.sawan4art.noor.data.hadith.HadithEntity
+import com.sawan4art.noor.domain.hadith.HadithSearch
 import com.sawan4art.noor.domain.tasbih.MisbahaMath
 import com.sawan4art.noor.ui.icons.NoorIcons
 import com.sawan4art.noor.ui.theme.NoorPageTitle
+import com.sawan4art.noor.ui.theme.NoorUthmani
 
 /** مدى تكبير خط بطاقات الأحاديث وصفحة القراءة — أرضية لضعاف البصر وسقفٌ معقول */
 private const val FONT_SCALE_MIN = 0.85f
@@ -76,19 +90,24 @@ private const val FONT_SCALE_STEP = 0.15f
 /** خط صفحة القراءة بملء الشاشة — أساسه أكبر من الكارت (بلاغ المالك alpha44) */
 private const val READER_BASE_SP = 20f
 
+/** أرقام الترقيم نصّية (قد تحمل لواحق «1716.2») — تُعرض بالهندية كما يليق بالعربي */
+private fun arabicNumberText(value: String): String = value
+    .map { if (it in '0'..'9') ('٠' + (it - '0')) else it }
+    .joinToString("")
+
 /**
- * تبويب مكتبة الأحاديث — توجيه المالك («عايزين نضيف قسم جديد لـ مكتبة
- * الأحاديث والبحث الأوفلاين»):
+ * تبويب مكتبة الأحاديث — (**النسخة السابعة — إعادة بناء اختيار الكتب
+ * والبحث** توجيه المالك 2026-12-21):
  *
- * - **شريط بحث فوق**: بحث لحظي أوفلاين على فهرس FTS4 — برقم الحديث أو
- *   بكلمة أو جزء جملة من نصّه (alpha38)، ويفهم التشكيل والهمزات
- *   (HadithSearch يطبّع الاستعلام كما طُبّع الفهرس نفسه).
- * - **فلترة حسب الكتاب**: صف شرائح أفقية بالكتب الخمسة + شريحة «الكل»
- *   + شريحة «المفضلة» بنجمة (alpha38) تفتح قائمة المحفوظ.
- * - **قائمة الأحاديث** بتصميم كروت الأذكار نفسه: Surface بحاشية
- *   outline، شارة الكتاب والرقم على نمط عدّاد الأذكار، ونص الحديث
- *   bodyLarge — والحديث الطويل يُطوى ويُفرد بلمسة (مثل بطاقة الذكر)،
- *   وأسفل كل كارت نجمة الحفظ وزر المشاركة (alpha38).
+ * - **بطاقات الكتب رأسياً**: قائمة بطاقات فوق بعضها بغلافٍ مرسومٍ بالكود
+ *   كلياً (تدرّج من هوية التطبيق + زخرفة إسلامية هندسية خفيفة + اسم
+ *   الكتاب) وشارة عدد الأحاديث — لا شرائح أفقية ولا صور جاهزة.
+ * - **شريحتا «المفضلة/الكل»** أعلى القائمة كما هي.
+ * - **البحث المتقدم**: عبارة تامة "…"، بادئة تلقائية، AND/OR، فلاتر
+ *   الكتب المتعددة والدرجة، ترتيب الصلة، إبراز المطابق، تاريخ البحث
+ *   محلياً، وترقيم تدريجي — والصيغة الذكية «البخاري ١» تفتح الحديث.
+ * - الآيات المحصورة ﴿ ﴾ داخل نص الحديث تُعرض بالخط العثماني فقط دون
+ *   أي اكتشافٍ تلقائي (HadithText).
  */
 @Composable
 fun HadithScreen(viewModel: HadithViewModel = viewModel()) {
@@ -106,27 +125,31 @@ fun HadithScreen(viewModel: HadithViewModel = viewModel()) {
     LaunchedEffect(nearEnd, state.items.size) {
         if (nearEnd) viewModel.loadMore()
     }
-    // نتائج جديدة (بحث/فلتر) — القائمة تبدأ من أعلى
+    // نتائج جديدة (بحث/فلتر/فتح كتاب) — القائمة تبدأ من أعلى
     LaunchedEffect(state.resetToken) {
         if (state.resetToken > 0) listState.scrollToItem(0)
     }
 
-    val bookTitles = remember(state.books) {
-        state.books.associate { it.id to it.title }
+    val bookNames = remember(state.books) {
+        state.books.associate { it.book_key to it.name_ar }
     }
     val context = LocalContext.current
-    // صفحة القراءة بملء الشاشة (alpha44 — بلاغ المالك: «عايز زر اضافي في كل
-    // كارت من الاحاديث يمكن المستخدم من فتح الحديث في صفحه كامل بخط اكبر
-    // يناسب كامل الصفحه لقراءه افضل»)
+    // صفحة القراءة بملء الشاشة (alpha44) — وفتح الصيغة الذكية مباشرة
     var readingHadith by remember { mutableStateOf<HadithEntity?>(null) }
+    LaunchedEffect(state.smartOpen) {
+        state.smartOpen?.let {
+            readingHadith = it
+            viewModel.consumeSmartOpen()
+        }
+    }
     val shareHadith: (HadithEntity, String) -> Unit = { hadith, title ->
         // نص المشاركة: الحديث ثم مصدره ثم توقيع التطبيق — مقروء في أي وسيط مشاركة
         val text = buildString {
-            append('«').append(hadith.text).append('»')
+            append('«').append(hadith.text_ar).append('»')
             append("\n\n")
             append(title)
             append(" · حديث ")
-            append(MisbahaMath.arabicNumber(hadith.numberInBook.toLong()))
+            append(arabicNumberText(hadith.hadith_number))
             append("\n\n")
             append("من تطبيق نور المسلم")
         }
@@ -140,6 +163,8 @@ fun HadithScreen(viewModel: HadithViewModel = viewModel()) {
                     "مشاركة الحديث",
                 ),
             )
+        }.onFailure {
+            android.util.Log.e("HadithScreen", "تعذر فتح وسيط المشاركة", it)
         }
     }
 
@@ -151,12 +176,16 @@ fun HadithScreen(viewModel: HadithViewModel = viewModel()) {
             .padding(horizontal = 20.dp),
     ) {
         Spacer(Modifier.height(8.dp))
-        // alpha39: العنوان داخل إطار NoorPageTitle (توجيه المالك:
-        // «عايز كل عناوين الصفحات تكون داخل اطار متماشي مع تصميم التطبيق»)
+        // alpha39: العنوان داخل إطار NoorPageTitle (توجيه المالك)
         NoorPageTitle(text = "الأحاديث")
         Spacer(Modifier.height(6.dp))
         Text(
-            text = "خمسة كتب من السنة الشريفة أوفلاين — ابحث برقم الحديث أو بكلمة من نصّه",
+            text = when {
+                state.selectedBookKey != null ->
+                    "ابحث داخل الكتاب برقم الحديث أو بكلمة من نصّه"
+                else ->
+                    "خمسة كتب من السنة الشريفة أوفلاين — «البخاري ١» يفتح الحديث مباشرة",
+            },
             style = MaterialTheme.typography.labelMedium,
             color = scheme.onSurfaceVariant,
         )
@@ -166,57 +195,93 @@ fun HadithScreen(viewModel: HadithViewModel = viewModel()) {
             query = state.query,
             onQueryChange = viewModel::onQueryChange,
         )
+        // تاريخ البحث المحلي — مقترحات تحت الحقل حين يفرغ (DataStore فقط)
+        if (state.query.isEmpty() && state.history.isNotEmpty() &&
+            !state.favoritesMode && state.selectedBookKey == null
+        ) {
+            Spacer(Modifier.height(6.dp))
+            HadithHistoryRow(
+                history = state.history,
+                onPick = viewModel::onHistoryPick,
+                onClear = viewModel::onHistoryClear,
+            )
+        }
         Spacer(Modifier.height(10.dp))
 
-        BookFilterChips(
-            books = state.books,
-            selectedBookId = state.selectedBookId,
-            favoritesMode = state.favoritesMode,
-            onSelect = viewModel::onBookSelect,
-            onFavorites = viewModel::onFavoritesToggle,
-        )
-        Spacer(Modifier.height(10.dp))
-
-        // alpha40: تنبيه البحث بالرقم — الأرقام ترقيمٌ داخل كل كتاب، فعند
-        // كتابة رقمٍ من غير اختيار كتابٍ يُنبَّه المستخدم أن يختار الكتاب أولًا
-        if (state.isNumberSearch && state.selectedBookId == null && !state.favoritesMode) {
-            Surface(
-                shape = RoundedCornerShape(14.dp),
-                color = scheme.secondaryContainer,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                ) {
+        if (state.selectedBookKey != null) {
+            // رأس قائمة الكتاب — زر الرجوع واسم الكتاب وعدد أحاديثه
+            val book = state.books.firstOrNull { it.book_key == state.selectedBookKey }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = viewModel::onBackToBooks) {
                     Icon(
-                        Icons.Filled.Info,
-                        contentDescription = null,
-                        tint = scheme.onSecondaryContainer,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        text = "أرقام الأحاديث لكل كتابٍ على حِدة — اختر الكتاب من الشرائح ثم ابحث بالرقم",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = scheme.onSecondaryContainer,
+                        Icons.Filled.ArrowBack,
+                        contentDescription = "رجوع إلى مكتبة الكتب",
+                        tint = scheme.primary,
                     )
                 }
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = book?.name_ar ?: state.selectedBookKey.orEmpty(),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.onSurface,
+                )
             }
-            Spacer(Modifier.height(10.dp))
+        } else {
+            // شريحتا المفضلة/الكل — أعلى مكتبة الكتب كما كانت (alpha38)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilterChip(
+                    label = "المفضلة",
+                    selected = state.favoritesMode,
+                    onClick = viewModel::onFavoritesToggle,
+                    star = true,
+                )
+                FilterChip(
+                    label = "الكل",
+                    selected = !state.favoritesMode,
+                    onClick = viewModel::onFavoritesToggle,
+                )
+            }
         }
+
+        // فلاتر البحث المتقدم — في البحث العام (لا داخل المفضلة ولا داخل كتاب)
+        if (state.isSearching && !state.favoritesMode && state.selectedBookKey == null) {
+            Spacer(Modifier.height(8.dp))
+            SearchFilterChips(
+                books = state.books,
+                filterBookKeys = state.filterBookKeys,
+                filterGrade = state.filterGrade,
+                grades = state.availableGrades,
+                onToggleBook = viewModel::onFilterBookToggle,
+                onGrade = viewModel::onFilterGrade,
+                onClear = viewModel::onClearFilters,
+            )
+        }
+        Spacer(Modifier.height(10.dp))
+
+        InfoBanners(state)
 
         Text(
             text = when {
+                state.isSearching && state.fuzzyUsed ->
+                    "تقريبي: " + MisbahaMath.arabicNumber(state.items.size.toLong()) +
+                        " نتيجة — يجيد الكلمات الملتصقة بحروف الجر"
                 state.isSearching && state.capped ->
                     "أول " + MisbahaMath.arabicNumber(state.items.size.toLong()) +
                         " نتيجة — جرّب كلمات أدق"
                 state.isSearching ->
-                    "النتائج: " + MisbahaMath.arabicNumber(state.items.size.toLong())
+                    "النتائج: " + MisbahaMath.arabicNumber(state.totalCount.toLong())
                 state.favoritesMode ->
                     "المحفوظة: " + MisbahaMath.arabicNumber(state.totalCount.toLong())
+                state.selectedBookKey != null ->
+                    MisbahaMath.arabicNumber(state.totalCount.toLong()) + " حديثاً في الكتاب"
                 else ->
-                    MisbahaMath.arabicNumber(state.totalCount.toLong()) + " حديثاً"
+                    MisbahaMath.arabicNumber(
+                        state.bookCounts.values.sum().toLong(),
+                    ) + " حديثاً في المكتبة"
             },
             style = MaterialTheme.typography.labelMedium,
             color = scheme.onSurfaceVariant,
@@ -235,7 +300,15 @@ fun HadithScreen(viewModel: HadithViewModel = viewModel()) {
             state.failed -> FailedState(onRetry = viewModel::retry, modifier = Modifier.weight(1f))
             state.items.isEmpty() && state.favoritesMode ->
                 EmptyFavorites(modifier = Modifier.weight(1f))
-            state.items.isEmpty() -> EmptyState(searching = state.isSearching, modifier = Modifier.weight(1f))
+            // بطاقات الكتب الرأسية — وضع المكتبة بلا بحث
+            !state.isSearching && !state.favoritesMode && state.selectedBookKey == null ->
+                BooksCardList(
+                    books = state.books,
+                    counts = state.bookCounts,
+                    onOpen = viewModel::onBookOpen,
+                    modifier = Modifier.weight(1f),
+                )
+            state.items.isEmpty() -> EmptyState(modifier = Modifier.weight(1f))
             else -> LazyColumn(
                 state = listState,
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -244,7 +317,9 @@ fun HadithScreen(viewModel: HadithViewModel = viewModel()) {
                 items(state.items, key = { it.id }) { hadith ->
                     HadithCard(
                         hadith = hadith,
-                        bookTitle = bookTitles[hadith.bookId].orEmpty(),
+                        bookName = bookNames[hadith.book_key].orEmpty(),
+                        showBookName = state.selectedBookKey == null,
+                        highlightTerms = state.highlightTerms,
                         isFavorite = hadith.id in state.favoriteIds,
                         onToggleFavorite = viewModel::toggleFavorite,
                         onShare = shareHadith,
@@ -278,9 +353,96 @@ fun HadithScreen(viewModel: HadithViewModel = viewModel()) {
     readingHadith?.let { hadith ->
         FullScreenHadithReader(
             hadith = hadith,
-            bookTitle = bookTitles[hadith.bookId].orEmpty(),
+            bookName = bookNames[hadith.book_key].orEmpty(),
             onDismiss = { readingHadith = null },
         )
+    }
+}
+
+/** بنرات معلومة تحت البحث — الصيغة الذكية ووضع البحث التقريبي */
+@Composable
+private fun InfoBanners(state: HadithViewModel.HadithUiState) {
+    val scheme = MaterialTheme.colorScheme
+    if (state.isSearching && state.smartBooks.isNotEmpty()) {
+        val names = state.books
+            .filter { it.book_key in state.smartBooks }
+            .joinToString(" · ") { it.name_ar }
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            color = scheme.secondaryContainer,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            ) {
+                Icon(
+                    Icons.Filled.Info,
+                    contentDescription = null,
+                    tint = scheme.onSecondaryContainer,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = "صيغة ذكية — البحث في: " + names +
+                        if (state.isNumberSearch) " برقم الحديث" else "",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = scheme.onSecondaryContainer,
+                )
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+    }
+}
+
+/** صف تاريخ البحث — شرائح صغيرة بترتيب الأحدث + زر تفريغ (محلياً فقط) */
+@Composable
+private fun HadithHistoryRow(
+    history: List<String>,
+    onPick: (String) -> Unit,
+    onClear: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "بحث سابق:",
+                style = MaterialTheme.typography.labelMedium,
+                color = scheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = onClear, modifier = Modifier.size(30.dp)) {
+                Icon(
+                    Icons.Filled.Close,
+                    contentDescription = "تفريغ تاريخ البحث",
+                    tint = scheme.onSurfaceVariant,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            history.take(8).forEach { q ->
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = scheme.surface,
+                    border = BorderStroke(1.dp, scheme.outline.copy(alpha = 0.28f)),
+                    onClick = { onPick(q) },
+                ) {
+                    Text(
+                        text = q,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = scheme.onSurfaceVariant,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -320,9 +482,10 @@ private fun HadithSearchField(
                         Box {
                             if (query.isEmpty()) {
                                 Text(
-                                    text = "ابحث في الأحاديث…",
+                                    text = "ابحث في الأحاديث… «البخاري ١» أو كلمة أو \"عبارة\"",
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = scheme.onSurfaceVariant,
+                                    maxLines = 1,
                                 )
                             }
                             inner()
@@ -347,40 +510,78 @@ private fun HadithSearchField(
     }
 }
 
-/** صف فلترة الكتب — شرائح أفقية، المختار بلون الحاوية كعائلة الثيم؛
- *  وشريحة «المفضلة» بنجمة في أول الصف (alpha38) تفتح قائمة المحفوظ */
+/**
+ * فلاتر البحث المتقدم — صف الكتب (متعدد الاختيار) وصف الدرجات، بعطف
+ * «الكل» يفرغ الفلاتر (توجيه المالك: «فلاتر الكتاب (متعدد)، الدرجة»).
+ */
 @Composable
-private fun BookFilterChips(
-    books: List<BookEntity>,
-    selectedBookId: Long?,
-    favoritesMode: Boolean,
-    onSelect: (Long?) -> Unit,
-    onFavorites: () -> Unit,
+private fun SearchFilterChips(
+    books: List<HadithBookEntity>,
+    filterBookKeys: Set<String>,
+    filterGrade: String?,
+    grades: List<String>,
+    onToggleBook: (String) -> Unit,
+    onGrade: (String?) -> Unit,
+    onClear: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        FilterChip(
-            label = "المفضلة",
-            selected = favoritesMode,
-            onClick = onFavorites,
-            star = true,
-        )
-        FilterChip(
-            label = "الكل",
-            selected = !favoritesMode && selectedBookId == null,
-            onClick = { onSelect(null) },
-        )
-        books.forEach { book ->
-            FilterChip(
-                label = book.title,
-                selected = !favoritesMode && selectedBookId == book.id,
-                onClick = { onSelect(book.id) },
-            )
+    val scheme = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (filterBookKeys.isNotEmpty() || filterGrade != null) {
+                SmallChip(label = "إلغاء الفلاتر", selected = true, onClick = onClear)
+            }
+            books.forEach { book ->
+                SmallChip(
+                    label = book.name_ar,
+                    selected = book.book_key in filterBookKeys,
+                    onClick = { onToggleBook(book.book_key) },
+                )
+            }
         }
+        if (grades.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SmallChip(label = "كل الدرجات", selected = filterGrade == null, onClick = { onGrade(null) })
+                grades.forEach { grade ->
+                    SmallChip(label = grade, selected = filterGrade == grade, onClick = { onGrade(grade) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SmallChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = if (selected) scheme.primaryContainer else scheme.surface,
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (selected) scheme.primary else scheme.outline.copy(alpha = 0.28f),
+        ),
+        onClick = onClick,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            color = if (selected) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+        )
     }
 }
 
@@ -425,17 +626,232 @@ private fun FilterChip(
 }
 
 /**
+ * **مكتبة الكتب — بطاقات رأسية فوق بعضها** (توجيه المالك: «استبدل شريط
+ * التبويبات الأفقية بقائمة بطاقات رأسية»): كل بطاقة غلافٌ مرسومٌ بالكود
+ * كلياً — تدرّج لوني من لون الكتاب المعتمد لدى مولّد القاعدة، فوقه
+ * زخرفة إسلامية هندسية خفيفة (نجوم ثمانية متكررة بشفافية)، واسم الكتاب
+ * بخطٍ عربيٍّ واضحٍ ومؤلفه وشارة عدد الأحاديث — بلا صورٍ جاهزة.
+ */
+@Composable
+private fun BooksCardList(
+    books: List<HadithBookEntity>,
+    counts: Map<String, Int>,
+    onOpen: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    LazyColumn(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        items(books, key = { it.book_key }) { book ->
+            BookCoverCard(
+                book = book,
+                hadithCount = counts[book.book_key] ?: 0,
+                onOpen = { onOpen(book.book_key) },
+            )
+        }
+        item { Spacer(Modifier.height(80.dp)) }
+    }
+}
+
+/** داكنة لون الغلاف — أسفل التدرج (تعدیل الحروف السدسية) */
+private fun Color.darkened(factor: Float): Color = Color(
+    red = (red * factor).coerceIn(0f, 1f),
+    green = (green * factor).coerceIn(0f, 1f),
+    blue = (blue * factor).coerceIn(0f, 1f),
+    alpha = alpha,
+)
+
+/**
+ * بطاقة كتابٍ بغلافٍ مرسومٍ بالكود — **لا صور جاهزة** (توجيه المالك):
+ * Canvas يرسم تدرّجاً عمودياً من لون الكتاب إلى داكنته، فوقه شبكة نجوم
+ * ثمانيةٍ (مربعان متقاطعان) بشفافيةٍ خفيفةٍ كزخرفة إسلامية، وخطان
+ * زخرفيان أعلى وأسفل، والاسم بالعربي وشارة العدد.
+ */
+@Composable
+private fun BookCoverCard(
+    book: HadithBookEntity,
+    hadithCount: Int,
+    onOpen: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val base = Color(book.cover_color)
+    val shape = RoundedCornerShape(20.dp)
+    Surface(
+        shape = shape,
+        color = scheme.surface,
+        border = BorderStroke(1.dp, scheme.outline.copy(alpha = 0.3f)),
+        onClick = onOpen,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Box(modifier = Modifier.height(150.dp)) {
+            Canvas(modifier = Modifier.matchParentSize()) {
+                val w = size.width
+                val h = size.height
+                // التدرّج العمودي — لون الكتاب فوق داكنته
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(base, base.darkened(0.45f)),
+                    ),
+                )
+                // الزخرفة الهندسية: شبكة نجوم ثمانيةٍ (مربعان متقاطعان بزاوية ٤٥°)
+                val step = 46.dp.toPx()
+                val starR = 14.dp.toPx()
+                var row = 0
+                var y = 24.dp.toPx()
+                while (y < h) {
+                    var col = 0
+                    val x0 = if (row % 2 == 0) 24.dp.toPx() else 24.dp.toPx() + step / 2
+                    var x = x0
+                    while (x < w) {
+                        rotate(degrees = 45f, pivot = Offset(x, y)) {
+                            drawRect(
+                                color = Color.White.copy(alpha = 0.10f),
+                                topLeft = Offset(x - starR, y - starR),
+                                size = androidx.compose.ui.geometry.Size(starR * 2, starR * 2),
+                                style = Stroke(width = 1.6.dp.toPx()),
+                            )
+                            drawRect(
+                                color = Color.White.copy(alpha = 0.08f),
+                                topLeft = Offset(x - starR, y - starR),
+                                size = androidx.compose.ui.geometry.Size(starR * 2, starR * 2),
+                            )
+                        }
+                        x += step
+                        col++
+                    }
+                    y += step * 0.72f
+                    row++
+                }
+                // خطان زخرفيان أعلى وأسفل الغلاف
+                drawLine(
+                    color = Color.White.copy(alpha = 0.32f),
+                    start = Offset(w * 0.08f, 14.dp.toPx()),
+                    end = Offset(w * 0.92f, 14.dp.toPx()),
+                    strokeWidth = 1.4.dp.toPx(),
+                )
+                drawLine(
+                    color = Color.White.copy(alpha = 0.32f),
+                    start = Offset(w * 0.08f, h - 14.dp.toPx()),
+                    end = Offset(w * 0.92f, h - 14.dp.toPx()),
+                    strokeWidth = 1.4.dp.toPx(),
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .matchParentSize()
+                    .padding(horizontal = 18.dp, vertical = 14.dp),
+            ) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = book.name_ar,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = book.author_ar,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = Color.White.copy(alpha = 0.86f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.weight(1f))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = Color.White.copy(alpha = 0.16f),
+                    ) {
+                        Text(
+                            text = MisbahaMath.arabicNumber(hadithCount.toLong()) + " حديثاً",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        text = "فتح الكتاب ↖",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color.White.copy(alpha = 0.86f),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * نصّ الحديث المنسوخ — **الآيات المحصورة ﴿ ﴾ بالخط العثماني فقط دون أي
+ * اكتشافٍ تلقائي** (توجيه المالك)، وكلمات المطابقة مُبرَزة بخلفيةٍ
+ * هادئةٍ في نتائج البحث (المقارنة على المطبَّع فتشكيل الهمزة لا يمنعها).
+ */
+private fun hadithAnnotated(
+    text: String,
+    highlightTerms: List<String>,
+    ayahFont: FontFamily,
+): AnnotatedString = buildAnnotatedString {
+    var i = 0
+    while (i < text.length) {
+        val open = text.indexOf('﴿', i)
+        if (open < 0) {
+            appendPlain(text.substring(i), highlightTerms)
+            break
+        }
+        if (open > i) appendPlain(text.substring(i, open), highlightTerms)
+        val close = text.indexOf('﴾', open + 1)
+        if (close < 0) {
+            appendPlain(text.substring(open), highlightTerms)
+            break
+        }
+        // شريحة الآية كما هي بين قوسيها — الخط العثماني حصراً
+        pushStyle(SpanStyle(fontFamily = ayahFont, fontSize = 19.sp))
+        append(text.substring(open, close + 1))
+        pop()
+        i = close + 1
+    }
+}
+
+/** شريحة نصٍّ عادي مع إبراز كلمات المطابقة على التطبيع */
+private fun AnnotatedString.Builder.appendPlain(chunk: String, terms: List<String>) {
+    if (terms.isEmpty()) {
+        append(chunk)
+        return
+    }
+    // نقسم على ما ليس حرفاً أو رقماً ونبقي الفواصل كما هي في النص الأصلي
+    val parts = Regex("(\\p{L}+|\\p{N}+|[^\\p{L}\\p{N}]+)").findAll(chunk)
+    for (m in parts) {
+        val piece = m.value
+        val normalizedPiece = HadithSearch.normalize(piece)
+        val hit = terms.any { term ->
+            normalizedPiece.contains(term) ||
+                (term.length >= 3 && normalizedPiece.startsWith(term))
+        }
+        if (hit) {
+            pushStyle(SpanStyle(fontWeight = FontWeight.Bold))
+            append(piece)
+            pop()
+        } else {
+            append(piece)
+        }
+    }
+}
+
+/**
  * بطاقة حديث — على هيئة بطاقة الأذكار تماماً: Surface بحاشية، شارة
  * الكتاب والرقم على نمط عدّاد الأذكار، واسم الباب في الطرف المقابل،
- * ونص الحديث الذي يُطوى بلمسة إن طال (هيئة الأطوال متفاوتة في البخاري)،
- * وأسفلها صف الحفظ والمشاركة (alpha38 توجيه المالك: «اضف زر مشاركه لكل
- * كارت من الاحاديث و زر نجمه للحفظ في قائمه المفضله») — النجمة تمتلئ
- * بلون التطبيق حين يُحفَظ الحديث، والمشاركة تبعث نصّه بمصدره.
+ * ودرجة الحديث (صحيح/حسن/ضعيف) بشارةٍ صغيرةٍ متى وُجدت، ونص الحديث
+ * الذي يُطوى ويُفرد بلمسة، وأسفلها صف الحفظ والمشاركة — والإبراز
+ * في نتائج البحث بخلفيةٍ هادئةٍ على الكلمات المطابقة.
  */
 @Composable
 private fun HadithCard(
     hadith: HadithEntity,
-    bookTitle: String,
+    bookName: String,
+    showBookName: Boolean,
+    highlightTerms: List<String>,
     isFavorite: Boolean,
     onToggleFavorite: (Long) -> Unit,
     onShare: (HadithEntity, String) -> Unit,
@@ -446,6 +862,7 @@ private fun HadithCard(
     var truncated by remember { mutableStateOf(false) }
     // حجم خط هذه البطاقة — يتذكره التطبيق أثناء التنقل (alpha44)
     var fontScale by rememberSaveable { mutableFloatStateOf(1f) }
+    val ayahFont = NoorUthmani.FAMILY
 
     Surface(
         shape = RoundedCornerShape(18.dp),
@@ -466,40 +883,56 @@ private fun HadithCard(
                     contentColor = scheme.onSurfaceVariant,
                 ) {
                     Text(
-                        text = bookTitle + " · " +
-                            MisbahaMath.arabicNumber(hadith.numberInBook.toLong()),
+                        text = if (showBookName) {
+                            bookName + " · " + arabicNumberText(hadith.hadith_number)
+                        } else {
+                            "حديث " + arabicNumberText(hadith.hadith_number)
+                        },
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                     )
                 }
-                if (hadith.chapter.isNotEmpty()) {
-                    Spacer(Modifier.width(8.dp))
+                hadith.grade?.takeIf { it.isNotBlank() }?.let { grade ->
+                    Spacer(Modifier.width(6.dp))
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = scheme.secondaryContainer,
+                        contentColor = scheme.onSecondaryContainer,
+                    ) {
+                        Text(
+                            text = grade,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                hadith.chapter?.takeIf { it.isNotBlank() }?.let { chapter ->
                     Text(
-                        text = hadith.chapter,
+                        text = chapter,
                         style = MaterialTheme.typography.labelSmall,
                         color = scheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.End,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1.2f),
                     )
                 }
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                text = hadith.text,
+                text = hadithAnnotated(hadith.text_ar, highlightTerms, ayahFont),
                 style = MaterialTheme.typography.bodyLarge.copy(
                     fontSize = (MaterialTheme.typography.bodyLarge.fontSize.value * fontScale).sp,
-                    // **v2.5.0 — ارتفاع سطرٍ مناسب** (بلاغ المالك) كي لا
-                    // تتباعد الأسطر ولا تتزاحم مع كِبَر الخط
+                    // **v2.5.0 — ارتفاع سطرٍ مناسب** كي لا تتباعد الأسطر
                     lineHeight = (MaterialTheme.typography.bodyLarge.fontSize.value * fontScale * 1.65f).sp,
                 ),
                 color = scheme.onSurface,
                 maxLines = if (expanded) Int.MAX_VALUE else 7,
                 overflow = TextOverflow.Ellipsis,
-                // **v2.5.0 — النص يملأ عرض البطاقة** ويبدأ من اليمين RTL
-                // فلا قصاً لبدايات الأسطر («حدثنا الحميدي…» و«الأنصاري…»)
+                // النص يملأ عرض البطاقة ويبدأ من اليمين RTL فلا قصاً
                 textAlign = TextAlign.Start,
                 modifier = Modifier.fillMaxWidth(),
                 onTextLayout = { result ->
@@ -508,10 +941,6 @@ private fun HadithCard(
             )
             if (truncated && !expanded) {
                 Spacer(Modifier.height(6.dp))
-                // **v2.5.0 — التلميح قابلٌ للضغط**: الضغطة تفتح صفحة
-                // القراءة الكاملة (القارئ الكامل بإغلاقٍ واضحٍ وBack)
-                // بدل التعثر في طريقة الطوي — والبطاقة نفسها تظل تُطوي
-                // وتُفرد بالضغطة كما كانت
                 Text(
                     text = "اضغط هنا لقراءة الحديث كاملاً ↗",
                     style = MaterialTheme.typography.labelMedium,
@@ -537,7 +966,7 @@ private fun HadithCard(
                     )
                 }
                 IconButton(
-                    onClick = { onShare(hadith, bookTitle) },
+                    onClick = { onShare(hadith, bookName) },
                     modifier = Modifier.size(38.dp),
                 ) {
                     Icon(
@@ -548,9 +977,7 @@ private fun HadithCard(
                     )
                 }
                 Spacer(Modifier.weight(1f))
-                // أزرار تكبير وتصغير الخط لهذه البطاقة (alpha44) —
-                // alpha45: أيقونات «+» و«−» صافية بلا حرف (بلاغ المالك:
-                // «ازل حرف أ من علامات تكبير الخط من الكروت»)
+                // أزرار تكبير وتصغير الخط لهذه البطاقة (alpha44/45)
                 IconButton(
                     onClick = {
                         fontScale = (fontScale - FONT_SCALE_STEP).coerceAtLeast(FONT_SCALE_MIN)
@@ -595,7 +1022,7 @@ private fun HadithCard(
 }
 
 @Composable
-private fun EmptyState(searching: Boolean, modifier: Modifier = Modifier) {
+private fun EmptyState(modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     Box(
         modifier = modifier.fillMaxWidth(),
@@ -610,15 +1037,16 @@ private fun EmptyState(searching: Boolean, modifier: Modifier = Modifier) {
             )
             Spacer(Modifier.height(12.dp))
             Text(
-                text = if (searching) "لا توجد نتائج مطابقة" else "لا توجد أحاديث للعرض",
+                text = "لا توجد نتائج مطابقة",
                 style = MaterialTheme.typography.titleMedium,
                 color = scheme.onSurface,
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = if (searching) "جرّب كلمات أخرى أو رقم الحديث — البحث يفهم التشكيل والهمزات" else "حدّث التطبيق أو أعد فتح المكتبة",
+                text = "جرّب كلمات أخرى أو رقم الحديث أو \"عبارة تامة\" — البحث يفهم التشكيل والهمزات",
                 style = MaterialTheme.typography.bodySmall,
                 color = scheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
             )
         }
     }
@@ -694,21 +1122,20 @@ private fun FailedState(onRetry: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 /**
- * صفحة قراءة الحديث بملء الشاشة (alpha44 — بلاغ المالك: «عايز زر اضافي
- * في كل كارت من الاحاديث يمكن المستخدم من فتح الحديث في صفحه كامل بخط
- * اكبر يناسب كامل الصفحه لقراءه افضل»): نافذة تمتد على الشاشة كلها،
+ * صفحة قراءة الحديث بملء الشاشة (alpha44): نافذة تمتد على الشاشة كلها،
  * الحديث بخطٍ أساسه أكبر من خط الكارت (٢٠sp) وقابل للتكبير والتصغير،
- * ويتوسط الصفحة قراءةً مريحة، وزر إغلاقٍ وزر مشاركة في متناول الإبهام.
+ * والآيات ﴿ ﴾ بالخط العثماني، وزر إغلاقٍ وزر مشاركة في متناول الإبهام.
  */
 @Composable
 private fun FullScreenHadithReader(
     hadith: HadithEntity,
-    bookTitle: String,
+    bookName: String,
     onDismiss: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     val context = LocalContext.current
     var fontScale by rememberSaveable { mutableFloatStateOf(1f) }
+    val ayahFont = NoorUthmani.FAMILY
 
     BackHandler(onBack = onDismiss)
     Dialog(
@@ -742,8 +1169,8 @@ private fun FullScreenHadithReader(
                         contentColor = scheme.onSurfaceVariant,
                     ) {
                         Text(
-                            text = bookTitle + " · " +
-                                MisbahaMath.arabicNumber(hadith.numberInBook.toLong()),
+                            text = bookName + " · حديث " +
+                                arabicNumberText(hadith.hadith_number),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -757,7 +1184,7 @@ private fun FullScreenHadithReader(
                         .verticalScroll(rememberScrollState()),
                 ) {
                     Text(
-                        text = hadith.text,
+                        text = hadithAnnotated(hadith.text_ar, emptyList(), ayahFont),
                         style = MaterialTheme.typography.bodyLarge.copy(
                             fontSize = (READER_BASE_SP * fontScale).sp,
                             lineHeight = ((READER_BASE_SP * fontScale) * 1.8f).sp,
@@ -765,10 +1192,18 @@ private fun FullScreenHadithReader(
                         color = scheme.onSurface,
                         textAlign = TextAlign.Start,
                     )
-                    if (hadith.chapter.isNotEmpty()) {
+                    hadith.chapter?.takeIf { it.isNotBlank() }?.let { chapter ->
                         Spacer(Modifier.height(14.dp))
                         Text(
-                            text = hadith.chapter,
+                            text = chapter,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = scheme.onSurfaceVariant,
+                        )
+                    }
+                    hadith.comment?.takeIf { it.isNotBlank() }?.let { comment ->
+                        Spacer(Modifier.height(14.dp))
+                        Text(
+                            text = "التحقيق: " + comment,
                             style = MaterialTheme.typography.labelMedium,
                             color = scheme.onSurfaceVariant,
                         )
@@ -810,11 +1245,11 @@ private fun FullScreenHadithReader(
                     IconButton(
                         onClick = {
                             val text = buildString {
-                                append('«').append(hadith.text).append('»')
+                                append('«').append(hadith.text_ar).append('»')
                                 append("\n\n")
-                                append(bookTitle)
+                                append(bookName)
                                 append(" · حديث ")
-                                append(MisbahaMath.arabicNumber(hadith.numberInBook.toLong()))
+                                append(arabicNumberText(hadith.hadith_number))
                                 append("\n\n")
                                 append("من تطبيق نور المسلم")
                             }
@@ -828,6 +1263,8 @@ private fun FullScreenHadithReader(
                                         "مشاركة الحديث",
                                     ),
                                 )
+                            }.onFailure {
+                                android.util.Log.e("HadithScreen", "تعذر فتح وسيط المشاركة", it)
                             }
                         },
                         modifier = Modifier.size(44.dp),

@@ -394,6 +394,8 @@ class SettingsRepository(private val context: Context) {
         val UPDATE_AUTO_ENABLED = booleanPreferencesKey("update_auto_enabled")
         val UPDATE_AUTO_WIFI_ONLY = booleanPreferencesKey("update_auto_wifi_only")
         val HADITH_FAVORITES = stringPreferencesKey("hadith_favorites")
+        // v2.5.3 — تاريخ البحث في مكتبة الأحاديث (DataStore محلياً فقط)
+        val HADITH_SEARCH_HISTORY = stringPreferencesKey("hadith_search_history")
         // الأذان والإقامة
         val ADHAN_ENABLED = booleanPreferencesKey("adhan_enabled")
         val ADHAN_VOICE = stringPreferencesKey("adhan_voice")
@@ -1044,5 +1046,41 @@ class SettingsRepository(private val context: Context) {
             if (rest.isEmpty()) p.remove(Keys.HADITH_FAVORITES)
             else p[Keys.HADITH_FAVORITES] = rest.joinToString(",")
         }
+    }
+
+    /**
+     * **v2.5.3 — مسح مفضلة الأحاديث مرةً واحدة** عند ترقية قاعدة المكتبة
+     * (أمر المالك: «احذف بيانات الأحاديث الحالية بالكامل بما فيها المفضلة
+     * المرتبطة بها إن تعذرت مطابقتها») — معرفات القاعدة القديمة لا تُطابق
+     * معرفات isnady الجديدة إطلاقاً فالإبقاء عليها يعرض محفوظاً مفقوداً.
+     * أدخار الأذكار ومصحف التطبيق لا يمسّ هذا المفتاح حصراً.
+     */
+    suspend fun clearHadithFavorites() {
+        context.noorDataStore.edit { p -> p.remove(Keys.HADITH_FAVORITES) }
+    }
+
+    /**
+     * تاريخ البحث في مكتبة الأحاديث — أسطر مفصولة بـ\n بترتيب الأحدث
+     * أولاً (محلياً في DataStore فقط — توجيه المالك 2026-12-21)، بسقف
+     * ٢٠ استعلاماً فلا يتضخم ولا يتكرر.
+     */
+    val hadithSearchHistory: Flow<List<String>> = context.noorDataStore.data.map { p ->
+        p[Keys.HADITH_SEARCH_HISTORY]?.split('\n')?.filter { it.isNotBlank() } ?: emptyList()
+    }
+
+    /** إضافة استعلامٍ إلى رأس تاريخ البحث — ويُكفّ عن التكرار والفراغ */
+    suspend fun addHadithSearchHistory(query: String) {
+        val q = query.trim()
+        if (q.isEmpty()) return
+        context.noorDataStore.edit { p ->
+            val current = p[Keys.HADITH_SEARCH_HISTORY]
+                ?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
+            p[Keys.HADITH_SEARCH_HISTORY] = (listOf(q) + (current - q)).take(20).joinToString("\n")
+        }
+    }
+
+    /** تفريغ تاريخ البحث بالكامل */
+    suspend fun clearHadithSearchHistory() {
+        context.noorDataStore.edit { p -> p.remove(Keys.HADITH_SEARCH_HISTORY) }
     }
 }

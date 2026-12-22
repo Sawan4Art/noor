@@ -8,10 +8,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * عقود مكتبة الأحاديث النقية — المُطبِّع وبانِد الاستعلام:
+ * عقود مكتبة الأحداث النقية — المُطبِّع وبانِد الاستعلام
+ * (**النسخة السابعة — FTS5 على المحرك المدمج + الصيغة الذكية**):
  *
  * **توافق التطبيع**: HadithNormalizationFixtures مولَّد آلياً من
- * scripts/build_hadith_db.py (مولّد الفهرس نفسه) — ٣١٧ زوجاً من نصوص
+ * scripts/build_hadith_db.py (مولّد الفهرس نفسه) — ٣٠٨ زوجاً من نصوص
  * الكوربس الحقيقية وحالات مصاغة يدوياً؛ أي انحراف في HadithSearch.normalize
  * عن منطق المولّد يفشل البناء فوراً كي لا يصمت البحث عن المستخدم.
  */
@@ -62,6 +63,12 @@ class HadithSearchTest {
     }
 
     @Test
+    fun `whitespace collapses in normalization`() {
+        // توجيه المالك 2026-12-21: توحيد المسافات
+        assertEquals("بسم الله الرحمن", HadithSearch.normalize("بسم   الله\t\n الرحمن"))
+    }
+
+    @Test
     fun `blessings and basmala expand via nfkc`() {
         assertEquals("قال رسول صلي الله عليه وسلم", HadithSearch.normalize("قَالَ رَسُولُ ﷺ"))
         assertEquals("بسم الله الرحمن الرحيم", HadithSearch.normalize("﷽"))
@@ -83,11 +90,12 @@ class HadithSearchTest {
     }
 
     @Test
-    fun `match expression builds prefix phrases for every word`() {
+    fun `match expression prefixes every bare word joined by implicit and`() {
+        // كلمة واحدة تبقى بادئةً خالصة
         assertEquals("\"الصلاه\"*", HadithSearch.matchExpression("الصَّلَاةَ"))
-        // كلمتان فأكثر: العبارة الحرفية أولاً ثم الكلمات المتفرقة ببادئات
+        // كلمتان فأكثر: بادئة لكل كلمة وAND ضمني (توجيه المالك 2026-12-21)
         assertEquals(
-            "(\"قل الحمد\"*) OR (\"قل\"* \"الحمد\"*)",
+            "\"قل\"* \"الحمد\"*",
             HadithSearch.matchExpression("قل الحمد"),
         )
         // التطبيع يمر عبر التعبير — أي صورة للكلمة تصير نفس البادئة
@@ -95,10 +103,35 @@ class HadithSearchTest {
             HadithSearch.matchExpression("الأئمة"),
             HadithSearch.matchExpression("الائمة"),
         )
-        // بادئة: الاستعلام القصير يصيد الكلمات الممتدة
+    }
+
+    @Test
+    fun `match expression treats quoted phrase as exact with final prefix`() {
         assertEquals(
-            "(\"الطهور شطر\"*) OR (\"الطهور\"* \"شطر\"*)",
-            HadithSearch.matchExpression("الطُّهُور شطر"),
+            "\"الطهور شطر الايمان\"*",
+            HadithSearch.matchExpression("\"الطهور شطر الايمان\""),
+        )
+        // العبارة الحرفية مع كلماتٍ متفرقة تضمّ معاً بـ AND
+        assertEquals(
+            "\"الطهور شطر\"* \"الايمان\"*",
+            HadithSearch.matchExpression("\"الطهور شطر\" الايمان"),
+        )
+    }
+
+    @Test
+    fun `match expression honors explicit or`() {
+        assertEquals(
+            "\"الصلاه\"* OR \"الزكاه\"*",
+            HadithSearch.matchExpression("الصلاة أو الزكاة"),
+        )
+        assertEquals(
+            "\"الصلاه\"* OR \"الزكاه\"*",
+            HadithSearch.matchExpression("الصلاة OR الزكاة"),
+        )
+        // OR بلا صيغة خاصة في الكلمات — يبقى حرفياً مقتبساً ككلمة نصية
+        assertEquals(
+            "\"حديث\"* OR \"نبوي\"*",
+            HadithSearch.matchExpression("حديث* نبوي?"),
         )
     }
 
@@ -114,46 +147,96 @@ class HadithSearchTest {
     fun `match expression survives fts special characters`() {
         // علامات FTS5 الخاصة لا تتسرب إلى التعبير — كل كلمة داخل اقتباس
         assertEquals("\"الحديث\"*", HadithSearch.matchExpression("الحديث\""))
-        assertEquals(
-            "(\"حديث نبوي\"*) OR (\"حديث\"* \"نبوي\"*)",
-            HadithSearch.matchExpression("حديث* نبوي?"),
-        )
-        // «NEAR» كلمة نصية مقتبسة لا صيغة جوار — والعبارات الحرفية تظهر
+        // «NEAR» كلمة نصية مقتبسة لا صيغة جوار
         val nearExpr = HadithSearch.matchExpression("عشرة NEAR")
-        assertTrue(nearExpr.orEmpty().contains(" OR "))
         assertTrue(nearExpr.orEmpty().contains("\"NEAR\"*"))
         assertFalse(nearExpr.orEmpty().contains(" NEAR ")) // لا «NEAR» عارية بين مسافات
-        // «OR» كلمة نصية مقتبسة حرفياً في الفرعين — لا مؤثِّر جوار كصيغة
+    }
+
+    @Test
+    fun `smart query catches book plus number with any digits`() {
+        // التوجيه: «البخاري 1» أو «صحيح مسلم 100» أو «مسلم حديث 100»
         assertEquals(
-            "(\"حديث OR\"*) OR (\"حديث\"* \"OR\"*)",
-            HadithSearch.matchExpression("حديث OR"),
+            HadithSearch.SmartQuery(setOf("bukhari"), "1"),
+            HadithSearch.smartQuery("البخاري 1"),
         )
+        assertEquals(
+            HadithSearch.SmartQuery(setOf("muslim"), "100"),
+            HadithSearch.smartQuery("صحيح مسلم 100"),
+        )
+        assertEquals(
+            HadithSearch.SmartQuery(setOf("muslim"), "100"),
+            HadithSearch.smartQuery("مسلم حديث ١٠٠"),
+        )
+        assertEquals(
+            HadithSearch.SmartQuery(setOf("tirmidhi"), "1205"),
+            HadithSearch.smartQuery("جامع الترمذي 1205"),
+        )
+        assertEquals(
+            HadithSearch.SmartQuery(setOf("abudawud"), "907"),
+            HadithSearch.smartQuery("أبو داود ٩٠٧"),
+        )
+    }
+
+    @Test
+    fun `smart query opens book by name alone`() {
+        assertEquals(
+            HadithSearch.SmartQuery(setOf("bukhari"), null),
+            HadithSearch.smartQuery("صحيح البخاري"),
+        )
+        assertEquals(
+            HadithSearch.SmartQuery(setOf("nasai"), null),
+            HadithSearch.smartQuery("النسائي"),
+        )
+    }
+
+    @Test
+    fun `smart query rejects ordinary text mentioning a book`() {
+        // «حدثنا مسلم» نصُّ حديثٍ عادي — لا يُفتح بها كتاب مسلم
+        assertNull(HadithSearch.smartQuery("حدثنا مسلم عن قتادة"))
+        // عبارة مقتبسة طلبٌ حرفيٌّ صريح لا اكتشافاً
+        assertNull(HadithSearch.smartQuery("\"البخاري\""))
+        assertNull(HadithSearch.smartQuery(""))
+        assertNull(HadithSearch.smartQuery("صلاة الجمعة")) // كلمة غريبة تُسقط الاكتشاف
     }
 
     @Test
     fun `pure number catches plain digits and arabic digits`() {
-        assertEquals(5L, HadithSearch.pureNumber("٥"))
-        assertEquals(7563L, HadithSearch.pureNumber("7563"))
-        assertEquals(40L, HadithSearch.pureNumber("٤٠"))
-        assertEquals(12L, HadithSearch.pureNumber(" 12 "))
+        assertEquals("5", HadithSearch.pureNumber("٥"))
+        assertEquals("7563", HadithSearch.pureNumber("7563"))
+        assertEquals("40", HadithSearch.pureNumber("٤٠"))
+        assertEquals("12", HadithSearch.pureNumber(" 12 "))
     }
 
     @Test
     fun `pure number strips polite words like hadith and raqm`() {
-        assertEquals(5L, HadithSearch.pureNumber("حديث ٥"))
-        assertEquals(14L, HadithSearch.pureNumber("الحديث ١٤"))
-        assertEquals(1200L, HadithSearch.pureNumber("رقم 1200"))
-        assertEquals(7L, HadithSearch.pureNumber("الرقم ٧"))
+        assertEquals("5", HadithSearch.pureNumber("حديث ٥"))
+        assertEquals("14", HadithSearch.pureNumber("الحديث ١٤"))
+        assertEquals("1200", HadithSearch.pureNumber("رقم 1200"))
+        assertEquals("7", HadithSearch.pureNumber("الرقم ٧"))
     }
 
     @Test
-    fun `pure number rejects mixed words long numbers and empty`() {
+    fun `pure number rejects mixed words and empty`() {
         assertNull(HadithSearch.pureNumber(""))
         assertNull(HadithSearch.pureNumber("   "))
         assertNull(HadithSearch.pureNumber("انما الاعمال"))
-        assertNull(HadithSearch.pureNumber("12345")) // خمسة أرقام — فوق أكبر رقم في الكتب
         assertNull(HadithSearch.pureNumber("١٢ سنة")) // رقم مع كلمة غير عطف
         assertNull(HadithSearch.pureNumber("حديث")) // كلمة العطف وحدها ليست رقماً
         assertNull(HadithSearch.pureNumber("12a"))
+    }
+
+    @Test
+    fun `highlight tokens exclude noise and dedupe`() {
+        assertEquals(
+            listOf("الطهور", "شطر", "الايمان"),
+            HadithSearch.highlightTokens("الطُّهُور شطر الايمان"),
+        )
+        assertTrue(HadithSearch.highlightTokens("حديث ٥ أو الصلاة").contains("الصلاه"))
+        assertFalse(HadithSearch.highlightTokens("حديث ٥ أو الصلاة").contains("او"))
+        assertTrue(
+            HadithSearch.highlightTokens("\"الطهور شطر\" الايمان")
+                .containsAll(listOf("الطهور", "شطر", "الايمان")),
+        )
     }
 }

@@ -40,6 +40,11 @@ androidx-work-runtime-ktx = { group = "androidx.work", name = "work-runtime-ktx"
 androidx-room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
 androidx-room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
 androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
+# **v2.5.3 — قاعدة الأحاديث الجديدة**: SQLite مُدمَج بتطبيقنا نفسه مع FTS5
+# مُفعَّل — أندرويد الأساسي لا يبني SQLite بنظام FTS5 (درس alpha46 المسجل
+# في HadithDatabase) فكان محرك المكتبة الجديد شرط البحث الكامل على كل
+# الأجهزة من API 24 — مطابقة لاعتماد Room 2.7.2 (androidx.sqlite 2.5.1)
+androidx-sqlite-bundled = { group = "androidx.sqlite", name = "sqlite-bundled", version = "2.5.1" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
 coil-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coil" }
 androidx-media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", version.ref = "media3" }
