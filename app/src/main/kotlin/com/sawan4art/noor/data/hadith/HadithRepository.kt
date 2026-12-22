@@ -5,7 +5,7 @@ import androidx.room.RoomRawQuery
 import com.sawan4art.noor.domain.hadith.HadithSearch
 
 /**
- * مستودع مكتبة الأحاديث — القراءة فقط فوق قاعدة الـ assets
+ * مستودع مكتبة الأحداث — القراءة فقط فوق قاعدة الـ assets
  * (**النسخة السابعة — isnady المفتوح، بحث FTS5 عبر المحرك المدمج**).
  *
  * أنماط القراءة:
@@ -19,6 +19,10 @@ import com.sawan4art.noor.domain.hadith.HadithSearch
  *   وصيغة MATCH تُكتب باسم الجدول الأصلي حتى مع الاسم المستعار
  *   (سلوك SQLite نفسه الذي ثبتت به صيغة FTS4 قبلاً).
  * - **البحث بالرقم** (alpha38): مطابقة تامة في hadith_number نصّياً.
+ *
+ * وسيطات الاستعلام تُربَط عبر مُربِّط RoomRawQuery (واجهة KMP: دالة
+ * على SQLiteStatement) لا قائمةٍ قديمة — وترتيب الربط يطابق مراتب
+ * العلامات في SQL حرفياً.
  *
  * الفلاتر: كتاب واحد أو قائمة كتب (بحث عام متعدد)، درجة، والراوي
  * عمودٌ فارغٌ في isnady ففلترُه يبقى بلا خيارات حتى تتوفر بياناته.
@@ -44,6 +48,11 @@ class HadithRepository(context: Context) {
             ),
         ).map { it.s }
 
+    /** رابط نصي أو NULL بمكان محدد من مُربِّط KMP */
+    private fun androidx.sqlite.SQLiteStatement.bindTextOrNull(index: Int, value: String?) {
+        if (value == null) bindNull(index) else bindText(index, value)
+    }
+
     /** صفحة تصفح — [bookKey] فارغ يعني كل الكتب — مرتبة كالرفّ لا كالإدخال */
     suspend fun browse(bookKey: String?, limit: Int, offset: Int): List<HadithEntity> =
         dao.searchRaw(
@@ -51,17 +60,23 @@ class HadithRepository(context: Context) {
                 "SELECT h.* FROM hadiths h JOIN hadith_books b ON b.book_key = h.book_key " +
                     "WHERE (? IS NULL OR h.book_key = ?) " +
                     "ORDER BY b.display_order, h.id LIMIT ? OFFSET ?",
-                listOf(bookKey, bookKey, limit, offset),
-            ),
+            ) { s ->
+                s.bindTextOrNull(1, bookKey)
+                s.bindTextOrNull(2, bookKey)
+                s.bindLong(3, limit.toLong())
+                s.bindLong(4, offset.toLong())
+            },
         )
 
-    /** عدد أحاديث التصفح — عرض «عدد الأحاديث» فوق القائمة */
+    /** عدد أحاديث التصفح — عرض «عدد الأحداث» فوق القائمة */
     suspend fun browseCount(bookKey: String?): Int =
         dao.countRaw(
             RoomRawQuery(
                 "SELECT COUNT(*) AS n FROM hadiths WHERE ? IS NULL OR book_key = ?",
-                listOf(bookKey, bookKey),
-            ),
+            ) { s ->
+                s.bindTextOrNull(1, bookKey)
+                s.bindTextOrNull(2, bookKey)
+            },
         )?.n ?: 0
 
     /**
@@ -77,22 +92,37 @@ class HadithRepository(context: Context) {
         offset: Int,
     ): List<HadithEntity> =
         dao.searchRaw(
-            RoomRawQuery(
-                buildSearchSql(bookKeys, includeOrder = true),
-                buildSearchArgs(expr, bookKeys, grade, limit, offset),
-            ),
+            RoomRawQuery(buildSearchSql(bookKeys, withPaging = true)) { s ->
+                bindSearch(s, expr, bookKeys, grade)
+                s.bindLong(nextIndex(bookKeys), limit.toLong())
+                s.bindLong(nextIndex(bookKeys) + 1, offset.toLong())
+            },
         )
 
     /** عدد نتائج البحث — لعُدّاد «النتائج» ونهاية الترقيم */
     suspend fun searchCount(expr: String, bookKeys: List<String>, grade: String?): Int =
         dao.countRaw(
-            RoomRawQuery(
-                buildSearchSql(bookKeys, includeOrder = false),
-                buildSearchArgs(expr, bookKeys, grade, null, null),
-            ),
+            RoomRawQuery(buildSearchSql(bookKeys, withPaging = false)) { s ->
+                bindSearch(s, expr, bookKeys, grade)
+            },
         )?.n ?: 0
 
-    private fun buildSearchSql(bookKeys: List<String>, includeOrder: Boolean): String {
+    /** ترتيب أول مكانٍ بعد (التعبير + الكتب + الدرجة مرتين) */
+    private fun nextIndex(bookKeys: List<String>): Int = 1 + 1 + bookKeys.size + 2
+
+    private fun androidx.sqlite.SQLiteStatement.bindSearch(
+        expr: String,
+        bookKeys: List<String>,
+        grade: String?,
+    ) {
+        var i = 1
+        bindText(i++, expr)
+        bookKeys.forEach { bindText(i++, it) }
+        bindTextOrNull(i++, grade)
+        bindTextOrNull(i++, grade)
+    }
+
+    private fun buildSearchSql(bookKeys: List<String>, withPaging: Boolean): String {
         val sb = StringBuilder(
             "SELECT h.* FROM hadiths h " +
                 "JOIN fts_hadiths f ON f.rowid = h.id " +
@@ -105,35 +135,16 @@ class HadithRepository(context: Context) {
             sb.append(") ")
         }
         sb.append("AND (? IS NULL OR h.grade = ?) ")
-        if (includeOrder) {
-            sb.append("ORDER BY rank, b.display_order, h.id LIMIT ? OFFSET ?")
-        }
+        if (withPaging) sb.append("ORDER BY rank, b.display_order, h.id LIMIT ? OFFSET ?")
         return sb.toString()
-    }
-
-    private fun buildSearchArgs(
-        expr: String,
-        bookKeys: List<String>,
-        grade: String?,
-        limit: Int?,
-        offset: Int?,
-    ): List<Any?> = buildList {
-        add(expr)
-        addAll(bookKeys)
-        add(grade)
-        add(grade)
-        if (limit != null) {
-            add(limit)
-            add(offset)
-        }
     }
 
     /**
      * **البحث التقريبي** (توجيه المالك: اختياري) — الطبقة الاحتياطية حين
      * يعود الفهرس بلا نتائج: LIKE على text_normalized يجيد الكلمات
-     * الملتصقة بحروف الجر والتعريف («بالكتاب» تحوي «كتاب» وهي توكن
-     * واحدٌ لا يمسكه البادئة) — مسحٌ كاملٌ أبطأ فلا يُستدعى إلا بعد
-     * فراغ الفهرس، وبنفس فلاتر الكتب والدرجة.
+     * الملتصقة بحروف الجر («بالكتاب» تحوي «كتاب» وهي توكن واحدٌ لا
+     * يمسكه البادئة) — مسحٌ كاملٌ أبطأ فلا يُستدعى إلا بعد فراغ الفهرس،
+     * وبنفس فلاتر الكتب والدرجة.
      */
     suspend fun fuzzySearch(
         tokens: List<String>,
@@ -143,25 +154,51 @@ class HadithRepository(context: Context) {
         offset: Int,
     ): List<HadithEntity> =
         dao.searchRaw(
-            RoomRawQuery(
-                buildFuzzySql(bookKeys, includeOrder = true),
-                buildFuzzyArgs(tokens, bookKeys, grade, limit, offset),
-            ),
+            RoomRawQuery(buildFuzzySql(tokens.size, bookKeys, withPaging = true)) { s ->
+                bindFuzzy(s, tokens, bookKeys, grade)
+                s.bindLong(fuzzyNextIndex(tokens.size, bookKeys), limit.toLong())
+                s.bindLong(fuzzyNextIndex(tokens.size, bookKeys) + 1, offset.toLong())
+            },
         )
 
     /** عدد نتائج البحث التقريبي — لعُدّاد النتائج ونهاية الترقيم */
-    suspend fun fuzzySearchCount(tokens: List<String>, bookKeys: List<String>, grade: String?): Int =
+    suspend fun fuzzySearchCount(
+        tokens: List<String>,
+        bookKeys: List<String>,
+        grade: String?,
+    ): Int =
         dao.countRaw(
-            RoomRawQuery(
-                buildFuzzySql(bookKeys, includeOrder = false),
-                buildFuzzyArgs(tokens, bookKeys, grade, null, null),
-            ),
+            RoomRawQuery(buildFuzzySql(tokens.size, bookKeys, withPaging = false)) { s ->
+                bindFuzzy(s, tokens, bookKeys, grade)
+            },
         )?.n ?: 0
 
-    private fun buildFuzzySql(bookKeys: List<String>, includeOrder: Boolean): String {
-        val sb = StringBuilder("SELECT h.* FROM hadiths h JOIN hadith_books b ON b.book_key = h.book_key WHERE (")
-        val likes = (0 until maxOf(1, tokens.size)).joinToString(" OR ") { "h.text_normalized LIKE ?" }
-        sb.append(likes)
+    private fun fuzzyNextIndex(tokenCount: Int, bookKeys: List<String>): Int =
+        tokenCount.coerceAtLeast(1) + bookKeys.size + 2
+
+    private fun androidx.sqlite.SQLiteStatement.bindFuzzy(
+        tokens: List<String>,
+        bookKeys: List<String>,
+        grade: String?,
+    ) {
+        var i = 1
+        (tokens.ifEmpty { listOf("") }).forEach { bindText(i++, "%$it%") }
+        bookKeys.forEach { bindText(i++, it) }
+        bindTextOrNull(i++, grade)
+        bindTextOrNull(i++, grade)
+    }
+
+    private fun buildFuzzySql(
+        tokenCount: Int,
+        bookKeys: List<String>,
+        withPaging: Boolean,
+    ): String {
+        val sb = StringBuilder(
+            "SELECT h.* FROM hadiths h JOIN hadith_books b ON b.book_key = h.book_key WHERE (",
+        )
+        sb.append((0 until tokenCount.coerceAtLeast(1)).joinToString(" OR ") {
+            "h.text_normalized LIKE ?"
+        })
         sb.append(") ")
         if (bookKeys.isNotEmpty()) {
             sb.append("AND h.book_key IN (")
@@ -169,26 +206,8 @@ class HadithRepository(context: Context) {
             sb.append(") ")
         }
         sb.append("AND (? IS NULL OR h.grade = ?) ")
-        if (includeOrder) sb.append("ORDER BY b.display_order, h.id LIMIT ? OFFSET ?")
+        if (withPaging) sb.append("ORDER BY b.display_order, h.id LIMIT ? OFFSET ?")
         return sb.toString()
-    }
-
-    private fun buildFuzzyArgs(
-        tokens: List<String>,
-        bookKeys: List<String>,
-        grade: String?,
-        limit: Int?,
-        offset: Int?,
-    ): List<Any?> = buildList {
-        val toks = tokens.ifEmpty { listOf("") }
-        toks.forEach { add("%$it%") }
-        addAll(bookKeys)
-        add(grade)
-        add(grade)
-        if (limit != null) {
-            add(limit)
-            add(offset)
-        }
     }
 
     /**
@@ -201,8 +220,13 @@ class HadithRepository(context: Context) {
                 "SELECT h.* FROM hadiths h JOIN hadith_books b ON b.book_key = h.book_key " +
                     "WHERE h.hadith_number = ? AND (? IS NULL OR h.book_key = ?) " +
                     "ORDER BY b.display_order, h.id LIMIT ? OFFSET ?",
-                listOf(number, bookKey, bookKey, limit, offset),
-            ),
+            ) { s ->
+                s.bindText(1, number)
+                s.bindTextOrNull(2, bookKey)
+                s.bindTextOrNull(3, bookKey)
+                s.bindLong(4, limit.toLong())
+                s.bindLong(5, offset.toLong())
+            },
         )
 
     /** عدد أحاديث الرقم الواحد — لإظهار «النتائج» وضبط نهاية الترقيم */
@@ -211,12 +235,15 @@ class HadithRepository(context: Context) {
             RoomRawQuery(
                 "SELECT COUNT(*) AS n FROM hadiths " +
                     "WHERE hadith_number = ? AND (? IS NULL OR book_key = ?)",
-                listOf(number, bookKey, bookKey),
-            ),
+            ) { s ->
+                s.bindText(1, number)
+                s.bindTextOrNull(2, bookKey)
+                s.bindTextOrNull(3, bookKey)
+            },
         )?.n ?: 0
 
     /**
-     * الأحاديث المحفوظة — [ids] معرفات بترتيب الحفظ (الأحدث أولاً) فتُعاد
+     * الأحداث المحفوظة — [ids] معرفات بترتيب الحفظ (الأحدث أولاً) فتُعاد
      * بترتيبها نفسه لا بترتيب المعرف. الدفعات تُقطَّع دون حدّ متغيرات
      * SQLite، وصفحات الترقيم تُمرَّر شريحةً جاهزة فلا تحميل كله دفعة.
      */
@@ -225,10 +252,9 @@ class HadithRepository(context: Context) {
         val rows = ids.chunked(500).flatMap { chunk ->
             val placeholders = chunk.joinToString(",") { "?" }
             dao.searchRaw(
-                RoomRawQuery(
-                    "SELECT * FROM hadiths WHERE id IN ($placeholders)",
-                    chunk,
-                ),
+                RoomRawQuery("SELECT * FROM hadiths WHERE id IN ($placeholders)") { s ->
+                    chunk.forEachIndexed { idx, id -> s.bindLong(idx + 1, id) }
+                },
             )
         }
         val byId = rows.associateBy { it.id }
