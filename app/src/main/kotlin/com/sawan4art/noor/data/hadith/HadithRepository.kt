@@ -93,7 +93,7 @@ class HadithRepository(context: Context) {
     ): List<HadithEntity> =
         dao.searchRaw(
             RoomRawQuery(buildSearchSql(bookKeys, withPaging = true)) { s ->
-                bindSearch(s, expr, bookKeys, grade)
+                s.bindSearch(expr, bookKeys, grade)
                 s.bindLong(nextIndex(bookKeys), limit.toLong())
                 s.bindLong(nextIndex(bookKeys) + 1, offset.toLong())
             },
@@ -103,7 +103,7 @@ class HadithRepository(context: Context) {
     suspend fun searchCount(expr: String, bookKeys: List<String>, grade: String?): Int =
         dao.countRaw(
             RoomRawQuery(buildSearchSql(bookKeys, withPaging = false)) { s ->
-                bindSearch(s, expr, bookKeys, grade)
+                s.bindSearch(expr, bookKeys, grade)
             },
         )?.n ?: 0
 
@@ -155,7 +155,7 @@ class HadithRepository(context: Context) {
     ): List<HadithEntity> =
         dao.searchRaw(
             RoomRawQuery(buildFuzzySql(tokens.size, bookKeys, withPaging = true)) { s ->
-                bindFuzzy(s, tokens, bookKeys, grade)
+                s.bindFuzzy(tokens, bookKeys, grade)
                 s.bindLong(fuzzyNextIndex(tokens.size, bookKeys), limit.toLong())
                 s.bindLong(fuzzyNextIndex(tokens.size, bookKeys) + 1, offset.toLong())
             },
@@ -169,7 +169,7 @@ class HadithRepository(context: Context) {
     ): Int =
         dao.countRaw(
             RoomRawQuery(buildFuzzySql(tokens.size, bookKeys, withPaging = false)) { s ->
-                bindFuzzy(s, tokens, bookKeys, grade)
+                s.bindFuzzy(tokens, bookKeys, grade)
             },
         )?.n ?: 0
 
