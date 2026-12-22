@@ -184,7 +184,7 @@ fun HadithScreen(viewModel: HadithViewModel = viewModel()) {
                 state.selectedBookKey != null ->
                     "ابحث داخل الكتاب برقم الحديث أو بكلمة من نصّه"
                 else ->
-                    "خمسة كتب من السنة الشريفة أوفلاين — «البخاري ١» يفتح الحديث مباشرة",
+                    "خمسة كتب من السنة الشريفة أوفلاين — «البخاري ١» يفتح الحديث مباشرة"
             },
             style = MaterialTheme.typography.labelMedium,
             color = scheme.onSurfaceVariant,
