@@ -81,8 +81,8 @@ object KhutbahAyahStyler {
                 isCombining(c) -> Unit
                 // الألف بأشكالها والهمزة المفردة — لا أثر لها في الهيكل
                 c == 'ا' || c == 'أ' || c == 'إ' || c == 'آ' || c == '\u0671' || c == 'ء' -> Unit
-                'ة' -> { sb.append('ه'); map[n++] = i }
-                'ى' -> {
+                c == 'ة' -> { sb.append('ه'); map[n++] = i }
+                c == 'ى' -> {
                     // المقصورة المتبوعة بألف عُلْوة تُجزَل معها — وإلا ياءً
                     val next = text.getOrNull(i + 1)
                     if (next != null && isCombining(next) && next != '\u0670') {
@@ -94,7 +94,7 @@ object KhutbahAyahStyler {
                     if (next == '\u0670') continue
                     sb.append('ي'); map[n++] = i
                 }
-                'و' -> {
+                c == 'و' -> {
                     // الواو المسبوقة بألف عُلْوة (صَلَوٰةِ) تُجزَل معها
                     val next = text.getOrNull(i + 1)
                     if (next != null && isCombining(next) && next != '\u0670') {
