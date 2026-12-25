@@ -55,14 +55,20 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.sawan4art.noor.data.mushaf.MushafDb
+import com.sawan4art.noor.domain.khutbah.KhutbahAyahStyler
 import com.sawan4art.noor.domain.khutbah.KhutbahLibrary
+import com.sawan4art.noor.domain.mushaf.MushafSearch
 import com.sawan4art.noor.domain.mushaf.MushafSurahs
+import com.sawan4art.noor.ui.theme.NoorUthmani
 import com.sawan4art.noor.util.CrashLog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -563,14 +569,20 @@ fun KhutbahEditorContent(
  * «شاشه عرض الخطبه في الرئيسيه جزء منها تحت شريط التنقل اجعل حدود
  * الشاشه مع اخر حدود شريط التنقل او الافضل اجعلها تفتح صفحه بكامل
  * الشاشه و بدون شريط التنقل و اضف في الصفحه ازرار تكبير و تصغير لحجم
- * الخط» — اتُّخذ الأفضل بأمره نفسه: نوافذ Dialog المستقلة تُعرض فوق
- * النافذة الأم كلها فتغطي الرئيسية **وشريط التنقل الزجاجي العائم
- * معاً** — فلا جزءٌ تحت أي شريطٍ قط، وحدود الصفحة حدود الشاشة نفسها.
+ * الخط» — نوافذ Dialog المستقلة تُعرض فوق النافذة الأم كلها فتغطي
+ * الرئيسية وشريط التنقل الزجاجي العائم معاً.
  *
- * الخطبة التي حُرِّرت واعتمدت من قسم «خطبة الجمعة» في الإعدادات تُقرأ
- * هنا كاملةً بعنوانها وصورها ونصها بلا حقول كتابةٍ إطلاقاً، وأزرار
- * «أ+» و«أ−» في الترويسة تكبّر وتصغّر نص الخطبة وعنوانها معاً
- * (١٫٠× حتى ٢٫٦× بخطوة ٠٫٢×) والقيمة تتذكر خلال الجلسة.
+ * **أمر المالك 2026-12-25 — تعديلان على هذه الشاشة وحدها**:
+ *  1. **الإطار ثابتٌ مستقلاً عن حجم النص**: متمركزٌ أفقياً بهوامشٍ
+ *     متساويةٍ يميناً ويساراً (صندوقٌ ممتدٌّ بحشوةٍ صريحةٍ لا تجميعاً
+ *     محتوى)، بحشوةٍ داخليةٍ متساويةٍ بين البرواز والنص، وارتفاعُه
+ *     المساحة المتبقية من الشاشة كلها — فلا يتغير بُعدٌ ولا موضعٌ عند
+ *     تكبير النص أو تصغيره، والـScroll يتحرك **داخل الإطار** لا الصفحة.
+ *  2. **الآيات بالخط العثماني المشكّل**: شرائح ﴿ ﴾ — والأقواس العادية
+ *     المطابقة للمصحف تُرقَّى إليها — تُعرض بخط KFGQPC Uthmanic Script
+ *     HAFS بخصائص OpenType كما في الأحاديث والأذكار، ونصُّها يُستبدل
+ *     بنصّ قاعدة الطبعة المرفقة (مصدر عثماني موثوق) عبر
+ *     [KhutbahAyahStyler] — فلا آية مكتوبةً يدوياً.
  */
 @Composable
 fun KhutbahDisplaySheet(
@@ -580,6 +592,7 @@ fun KhutbahDisplaySheet(
     onDismiss: () -> Unit,
 ) {
     val accent = MaterialTheme.colorScheme.primary
+    val context = LocalContext.current
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -590,6 +603,15 @@ fun KhutbahDisplaySheet(
     ) {
         // مقياس الخط — يتذكر خلال الجلسة (حفظ الجلسة rememberSaveable)
         var textScale by rememberSaveable { mutableFloatStateOf(1f) }
+
+        // نصوص الآيات العثمانية الموثوقة — قاعدة الطبعة المرفقة تُقرأ مرةً
+        // (كاش دائم داخل MushafDb) فلا آيةً معروضةً مكتوبةً يدوياً
+        var ayahs by remember { mutableStateOf<List<MushafSearch.Hit>?>(null) }
+        LaunchedEffect(Unit) {
+            ayahs = withContext(Dispatchers.IO) {
+                runCatching { MushafDb.allAyahs(context) }.getOrNull()
+            }
+        }
 
         Surface(
             modifier = Modifier
@@ -655,44 +677,19 @@ fun KhutbahDisplaySheet(
 
                 Spacer(Modifier.height(4.dp))
 
-                // المحتوى القابل للتمرير — النص بمقياس الزوم الحي
-                Column(
+                // **الإطار الثابت** — أمر المالك 2026-12-25: «يجب ألا يتأثر
+                // الإطار بحجم النص إطلاقاً؛ يبقى الإطار ثابت الأبعاد والموضع،
+                // ويتغير حجم النص فقط ويتحرك داخل الإطار مع الـScroll».
+                // صندوقٌ ممتدٌّ على المساحة المتبقية كاملةً (weight) بهوامشٍ
+                // متساويةٍ يميناً ويساراً وفوقها وتحتها — والإطار داخله
+                // fillMaxSize فبُعدُه وموضعُه لا يعرفان الزوم أصلاً،
+                // والـScroll صار **داخل** الإطار لا على الصفحة كلها.
+                Box(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp),
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
                 ) {
-                    if (savedTitle.isNotBlank()) {
-                        Text(
-                            text = savedTitle,
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontSize = MaterialTheme.typography.titleMedium.fontSize * textScale,
-                                lineHeight = MaterialTheme.typography.titleMedium.lineHeight * textScale,
-                            ),
-                            fontWeight = FontWeight.Bold,
-                            color = accent,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Spacer(Modifier.height(12.dp))
-                    }
-                    if (savedImages.isNotEmpty()) {
-                        KhutbahImagesRow(
-                            images = savedImages,
-                            editing = false,
-                            onAdd = {},
-                            onDelete = {},
-                        )
-                        Spacer(Modifier.height(12.dp))
-                    }
-                    val empty = savedTitle.isBlank() && savedText.isBlank() && savedImages.isEmpty()
-                    // **v2.1.4 — بلاغ المالك: «الإطار الملون حالياً متزحلق
-                    // لليمين وغير متزن، يجب ضبطه ليكون في منتصف الشاشة 100%
-                    // مع توحيد المسافات من اليمين والشمال … إضافة مسافات
-                    // أمان داخلية بين النص والإطار»** — حشوةٌ أفقيةٌ صريحةٌ
-                    // على الإطار نفسه (١٤dp فوق حشوة العمود ٢٠dp = ٣٤dp
-                    // متساويةٌ من الجهتين مهما حصل) ونصٌّ بحشوة أمان ٢٠dp
-                    // فلا يلتصق بحدود الإطار أبداً
                     Surface(
                         shape = RoundedCornerShape(18.dp),
                         color = MaterialTheme.colorScheme.surface,
@@ -701,33 +698,78 @@ fun KhutbahDisplaySheet(
                             // بلون الثيم — لا رمادي الحواف العام
                             MaterialTheme.colorScheme.primary,
                         ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp),
+                        modifier = Modifier.fillMaxSize(),
                     ) {
-                        Text(
-                            text = if (empty) {
-                                "لم تُجهَّز خطبة الجمعة بعد — جهّزها من الإعدادات" +
+                        // Scroll داخل الإطار — بحشوةٍ داخليةٍ متساويةٍ (٢٠dp)
+                        // من كل الجهات فلا يلتصق النص بالبرواز أبداً
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(20.dp),
+                        ) {
+                            if (savedTitle.isNotBlank()) {
+                                Text(
+                                    text = savedTitle,
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontSize = MaterialTheme.typography.titleMedium.fontSize * textScale,
+                                        lineHeight = MaterialTheme.typography.titleMedium.lineHeight * textScale,
+                                    ),
+                                    fontWeight = FontWeight.Bold,
+                                    color = accent,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Spacer(Modifier.height(12.dp))
+                            }
+                            if (savedImages.isNotEmpty()) {
+                                KhutbahImagesRow(
+                                    images = savedImages,
+                                    editing = false,
+                                    onAdd = {},
+                                    onDelete = {},
+                                )
+                                Spacer(Modifier.height(12.dp))
+                            }
+                            val empty = savedTitle.isBlank() && savedText.isBlank() && savedImages.isEmpty()
+                            val displayText = if (empty) {
+                                "لم تُجهَّز خطبة الجمعة بعد — جهّزها من الإعدادات.\n" +
                                     "خطبة الجمعة: اكتبها أو اعتمد خطبةً جاهزة، ثم تُعرض هنا يوم الجمعة."
                             } else {
                                 savedText.ifBlank { "الخطبة صورٌ فقط — انظر الصور أعلاه" }
-                            },
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontSize = MaterialTheme.typography.bodyMedium.fontSize * textScale,
-                                lineHeight = MaterialTheme.typography.bodyMedium.lineHeight * textScale,
-                            ),
-                            fontWeight = FontWeight.Bold,
-                            color = if (empty) {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            },
-                            // توسيط الشاشة — لا مرحلةً لليمين
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(20.dp),
-                        )
+                            }
+                            // الآيات من المصدر العثماني الموثوق: الشرائح تُقطع
+                            // وتُحسم من قاعدة الطبعة عبر KhutbahAyahStyler —
+                            // قبل اكتمال القراءة تُعرض كما كُتبت ثم تُرقَّى
+                            // لحظة الوصول (كاش دائم فلا قراءة ثانية)
+                            val segments = remember(displayText, ayahs) {
+                                KhutbahAyahStyler.stylize(displayText, ayahs)
+                            }
+                            val annotated = remember(segments, textScale) {
+                                khutbahAnnotated(segments, textScale)
+                            }
+                            Text(
+                                text = annotated,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontSize = MaterialTheme.typography.bodyMedium.fontSize * textScale,
+                                    // ارتفاعُ سطرٍ مُرحى كي لا تُقصّ الحركاتُ
+                                    // العثمانيةُ العاليةُ أسطرَ الآيات عند الزوم
+                                    lineHeight = (KHUTBAH_BODY_LINE_SP * textScale).sp,
+                                ),
+                                fontWeight = FontWeight.Bold,
+                                color = if (empty) {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                // ضبطُ الفقرات على الحدَّين معاً (RTL) — فلا
+                                // هامشٌ يغِبّ عن جهةٍ ولا نصٌّ يلاصق البرواز
+                                textAlign = TextAlign.Justify,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(Modifier.height(8.dp))
+                        }
                     }
-                    Spacer(Modifier.height(28.dp))
                 }
             }
         }
@@ -738,6 +780,39 @@ fun KhutbahDisplaySheet(
 private const val KHUTBAH_SCALE_MIN = 1f
 private const val KHUTBAH_SCALE_MAX = 2.6f
 private const val KHUTBAH_SCALE_STEP = 0.2f
+
+/** حجم خط الآية العثماني الأساسي — كما في بطاقات الأحاديث (١٩sp) */
+private const val KHUTBAH_VERSE_SP = 19f
+
+/** ارتفاع سطر نص الخطبة الأساسي — مُرحى كي لا تُقصّ حركات الآيات */
+private const val KHUTBAH_BODY_LINE_SP = 26f
+
+/**
+ * نص الخطبة المعروض — **آلية الأحاديث نفسها**: شرائح الآيات ﴿ ﴾ بالخط
+ * العثماني KFGQPC Uthmanic HAFS بخصائص OpenType الموحدة ([NoorUthmani])،
+ * وباقي النص بخط النسخ العادي — والنص العثماني نفسه هو نصّ قاعدة الطبعة
+ * كما عاد من [KhutbahAyahStyler.stylize] فلا حرفاً مكتوباً يدوياً،
+ * وحجمُ خط الآية يتكبّر ويصغُر مع الزوم كالنص كله.
+ */
+private fun khutbahAnnotated(
+    segments: List<KhutbahAyahStyler.Segment>,
+    textScale: Float,
+): AnnotatedString = buildAnnotatedString {
+    for (seg in segments) {
+        if (seg.isVerse) {
+            pushStyle(
+                SpanStyle(
+                    fontFamily = NoorUthmani.FAMILY,
+                    fontSize = (KHUTBAH_VERSE_SP * textScale).sp,
+                ),
+            )
+            append(seg.text)
+            pop()
+        } else {
+            append(seg.text)
+        }
+    }
+}
 
 /** زر دائرة صغير لتكبير/تصغير الخط — يخفت حين يبلغ السقف أو الأرضية */
 @Composable
