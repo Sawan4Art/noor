@@ -5,30 +5,38 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.nio.charset.StandardCharsets
+import java.util.zip.GZIPInputStream
 
 /**
- * عقد أصل قاعدة الأحداث — (**النسخة السابعة — isnady المفتوح مع FTS5**,
- * توجيه المالك 2026-12-21): الملف المرفق نفسه يُفحص: نسخته ٧ (فتحذف
- * الأجهزة نسخها القديمة وتعيد البناء)، رأسه SQLite سليمٌ، وهو فهرس
- * FTS5 خارجي المحتوى بالمشغّلات الثلاثة وجدولي الكتب والأحاديث —
- * فلا يُبَثَّ مرفقٌ أعمى أو فهرسٌ قديم.
+ * عقد أصل قاعدة الأحداث — (**النسخة الثامنة — isnady المفتوح مع FTS5
+ * والشحن المضغوط gz**, توجيه المالك 2026-12-25): الأصل المرفق نفسه يُفحص
+ * وقد فُكَّ ضغطه: نسخته ٨ (فتحذف الأجهزة نسخها القديمة وتعيد البناء)،
+ * رأسه SQLite سليمٌ، وهو فهرس FTS5 خارجي المحتوى بالمشغّلات الثلاثة
+ * وجدولي الكتب والأحاديث — فلا يُبَثَّ مرفقٌ أعمى أو فهرسٌ قديم،
+ * ولا قاعدةٌ خامٌ ترفع حجم الـAPK بلا داعٍ.
  */
 class HadithDbAssetTest {
 
-    private val dbFile: File = File(
+    private val gzFile: File = File(
         System.getProperty("user.dir") ?: ".",
     ).let { dir ->
         // مسارات الجدول: جذر الريبو أو مجلد app — كلٌّ يُجرب
         sequenceOf(
-            File(dir, "app/src/main/assets/databases/hadiths.db"),
-            File(dir, "src/main/assets/databases/hadiths.db"),
+            File(dir, "app/src/main/assets/databases/hadiths.data"),
+            File(dir, "src/main/assets/databases/hadiths.data"),
         ).firstOrNull { it.isFile }
             ?: sequenceOf(
-                File(dir.parentFile, "app/src/main/assets/databases/hadiths.db"),
-                File(dir.parentFile, "src/main/assets/databases/hadiths.db"),
+                File(dir.parentFile, "app/src/main/assets/databases/hadiths.data"),
+                File(dir.parentFile, "src/main/assets/databases/hadiths.data"),
             ).firstOrNull { it.isFile }
-            ?: error("أصل قاعدة الأحداث غير موجود")
+            ?: error("أصل قاعدة الأحداث المضغوط غير موجود")
     }
+
+    /** رأس القاعدة بعد فكّ الضغط — أول ١٠٠ بايت كافية للفحص */
+    private fun headBytes(count: Int = 100): ByteArray =
+        GZIPInputStream(gzFile.inputStream().buffered()).use { gz ->
+            gz.readNBytes(count)
+        }
 
     /** user_version في رأس SQLite — إزاحة 60 بأربعة بايتاتٍ بالترتيب الكبير */
     private fun userVersion(bytes: ByteArray): Int =
@@ -38,23 +46,26 @@ class HadithDbAssetTest {
             (bytes[63].toInt() and 0xFF)
 
     @Test
-    fun `الأصل موجودٌ وله رأس SQLite سليم`() {
-        assertTrue("ملف القاعدة فارغ", dbFile.length() > 20_000_000)
-        val head = dbFile.inputStream().use { it.readNBytes(100) }
+    fun `الأصل مضغوطٌ فعلاً وفكُّ ضغطه ينتج رأس SQLite سليماً`() {
+        // الحجم المضغوط أصغر بكثيرٍ من الخام — دليل الشحن المضغوط
+        assertTrue("الأصل المضغوط أصغر من المتوقع", gzFile.length() > 8_000_000)
+        assertTrue("الأصل المضغوط ينبغي أن يكون أصغر من ٥٠MB", gzFile.length() < 50_000_000)
+        val head = headBytes()
         assertEquals("SQLite format 3\u0000", String(head.copyOfRange(0, 16)))
     }
 
     @Test
-    fun `نسخة الأصل ٧ — مكتبة isnady الجديدة`() {
-        val bytes = dbFile.inputStream().use { it.readNBytes(100) }
-        assertEquals(7, userVersion(bytes))
+    fun `نسخة الأصل ٨ — ترتيب رقمي وصفر حذف`() {
+        assertEquals(8, userVersion(headBytes()))
     }
 
     @Test
     fun `الأصل يحوي فهرس FTS5 الخارجي المحتوى وجدولي الكتب والأحاديث`() {
-        // الفحص الثابت: أسماء الجداول والمشغّلات داخل الملف نفسه (SQL نصيٌّ
-        // مخزّن في sqlite_master) — فلا قاعدةً بلا فهرسٍ ولا مشغّلات مزامنة
-        val probe = dbFile.readBytes()
+        // الفحص الثابت على الملف المفكوك كاملاً: أسماء الجداول والمشغّلات
+        // (SQL نصيٌّ مخزّن في sqlite_master) — فلا قاعدةً بلا فهرسٍ ولا مشغّلات
+        val probe = GZIPInputStream(gzFile.inputStream().buffered()).use { gz ->
+            gz.readBytes()
+        }
         val ascii = String(probe, StandardCharsets.ISO_8859_1)
         assertTrue("جدول الفهرس fts_hadiths مفقود", ascii.contains("CREATE VIRTUAL TABLE fts_hadiths"))
         assertTrue("الجدول يجب أن يكون FTS5", ascii.contains("USING fts5"))

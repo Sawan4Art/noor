@@ -17,8 +17,10 @@ class DownloadDiagnosisTest {
         val msg = QuranAudioLibrary.failureWithDiagnosis(6, probes)
         assertTrue(msg.contains("تعذّر ٦ آية"))
         assertTrue(msg.contains("حالة EveryAyah"))
-        assertTrue(msg.contains("EveryAyah (اتصال التطبيق) ✓"))
-        assertTrue(msg.contains("EveryAyah (مدير التنزيل) ✗"))
+        // **كلماتٌ لا رموز** (توجيه المالك 2026-12-25: إزالة كل الإيموجي
+        // والرموز النصية من التطبيق) — الحالة تُروى «متاح/غير متاح»
+        assertTrue(msg.contains("EveryAyah (اتصال التطبيق) متاح"))
+        assertTrue(msg.contains("EveryAyah (مدير التنزيل) غير متاح"))
     }
 
     @Test

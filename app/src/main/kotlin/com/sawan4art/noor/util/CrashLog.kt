@@ -63,7 +63,7 @@ object CrashLog {
      * خللٍ ينبغي رؤيته في التقرير نفسه بلا انتظار انهيارٍ كامل.
      */
     fun note(tag: String, throwable: Throwable? = null) {
-        breadcrumb(if (throwable != null) "$tag ← ${throwable.javaClass.simpleName}: ${throwable.message}" else tag)
+        breadcrumb(if (throwable != null) "$tag ثم ${throwable.javaClass.simpleName}: ${throwable.message}" else tag)
         val context = appContext ?: return
         val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())
         val stack = throwable?.let {

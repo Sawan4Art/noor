@@ -2103,7 +2103,7 @@ private fun HifzPanel(
                         ) {
                             if (memorized) {
                                 Text(
-                                    text = "✓",
+                                    text = "تم",
                                     color = MaterialTheme.colorScheme.onPrimary,
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,

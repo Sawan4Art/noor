@@ -534,7 +534,7 @@ private fun GroupCard(
                 Text(
                     text = MisbahaMath.arabicNumber(progress.doneCount.toLong()) + "/" +
                         MisbahaMath.arabicNumber(progress.total.toLong()) +
-                        if (progress.allDone) " ✓" else "",
+                        if (progress.allDone) "" else "",
                     style = MaterialTheme.typography.labelSmall,
                     color = if (progress.allDone) scheme.primary else scheme.onSurfaceVariant,
                 )

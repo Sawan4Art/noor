@@ -1117,7 +1117,7 @@ internal fun ColorPanelChipInline(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    text = "✕",
+                                    text = "إغلاق",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = scheme.onSurface.copy(alpha = 0.6f),

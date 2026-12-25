@@ -217,7 +217,7 @@ object NoorCast {
             .filter { it.matchesSelector(selector) && !it.isDefault && it.isEnabled }
             .map { CastDeviceUi(it.id, it.name) }
         _devices.value = list
-        Log.d(TAG, "أجهزة الكاست المكتشفة: ${list.size} → ${list.joinToString { it.name }}")
+        Log.d(TAG, "أجهزة الكاست المكتشفة: ${list.size} ${list.joinToString { it.name }}")
     }
 
     /** ربط بجهازٍ مختار من قائمة التطبيق — اختيار المسار يفتح جلسة

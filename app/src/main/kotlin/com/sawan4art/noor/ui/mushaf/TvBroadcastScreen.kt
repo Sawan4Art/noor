@@ -251,7 +251,7 @@ fun TvBroadcastScreen(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                 ) {
-                    TvMenuChip("إغلاق ✕", Color(design.gold)) { onClose() }
+                    TvMenuChip("إغلاق", Color(design.gold)) { onClose() }
                     if (hasRealPlayer) {
                         TvMenuChip(
                             if (livePlaying) "إيقاف التلاوة" else "تشغيل التلاوة",

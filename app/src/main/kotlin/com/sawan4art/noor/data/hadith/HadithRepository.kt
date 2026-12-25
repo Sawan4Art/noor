@@ -53,13 +53,15 @@ class HadithRepository(context: Context) {
         if (value == null) bindNull(index) else bindText(index, value)
     }
 
-    /** صفحة تصفح — [bookKey] فارغ يعني كل الكتب — مرتبة كالرفّ لا كالإدخال */
+    /** صفحة تصفح — [bookKey] فارغ يعني كل الكتب — **الترتيب الرقمي الصارم**
+     *  بCAST على الرقم ثم id (أمر المالك 2026-12-25: الترتيب رقمي لا نصي؛
+     *  وid نفسه يتبع الترتيب الرقمي في مولّد v8 فالتسلسل مصان) */
     suspend fun browse(bookKey: String?, limit: Int, offset: Int): List<HadithEntity> =
         dao.searchRaw(
             RoomRawQuery(
                 "SELECT h.* FROM hadiths h JOIN hadith_books b ON b.book_key = h.book_key " +
                     "WHERE (? IS NULL OR h.book_key = ?) " +
-                    "ORDER BY b.display_order, h.id LIMIT ? OFFSET ?",
+                    "ORDER BY b.display_order, CAST(h.hadith_number AS REAL), h.id LIMIT ? OFFSET ?",
             ) { s ->
                 s.bindTextOrNull(1, bookKey)
                 s.bindTextOrNull(2, bookKey)

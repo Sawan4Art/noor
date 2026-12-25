@@ -88,7 +88,7 @@ object DownloadStack {
         if (!ok) {
             // v1.103 — تسجيل الفشل بالرابط الكامل وكود سبب النظام
             com.sawan4art.noor.util.CrashLog.breadcrumb(
-                "مدير النظام ✗ (سبب $lastStatus) $url",
+                "مدير النظام فشل (سبب $lastStatus) $url",
             )
         }
         ok
@@ -148,11 +148,11 @@ object DownloadStack {
                 conn.connect()
                 val code = conn.responseCode
                 if (code !in 200..299) {
-                    "تطبيق: ✗ كود $code"
+                    "تطبيق: فشل كود $code"
                 } else {
                     val contentType = (conn.contentType ?: "").lowercase()
                     if (contentType.contains("text/") || contentType.contains("application/json")) {
-                        "تطبيق: ✗ رد غير صوتي ($contentType)"
+                        "تطبيق: فشل رد غير صوتي ($contentType)"
                     } else {
                         val validPrefix = conn.inputStream.use { input ->
                             val prefix = ByteArray(4096)
@@ -162,13 +162,13 @@ object DownloadStack {
                                     (prefix[0] == 0xFF.toByte() && (prefix[1].toInt() and 0xE0) == 0xE0)
                                 )
                         }
-                        if (validPrefix) "تطبيق: ✓" else "تطبيق: ✗ محتوى غير صوتي"
+                        if (validPrefix) "تطبيق: سليم" else "تطبيق: فشل محتوى غير صوتي"
                     }
                 }
             } finally {
                 conn.disconnect()
             }
-        }.getOrElse { "تطبيق: ✗ ${it.javaClass.simpleName}" }
+        }.getOrElse { "تطبيق: فشل ${it.javaClass.simpleName}" }
         val managerOk = runCatching {
             val tmp = File.createTempFile("probe", ".probe", context.cacheDir)
             try {
@@ -177,6 +177,6 @@ object DownloadStack {
                 tmp.delete()
             }
         }.getOrDefault(false)
-        return "$appResult — النظام: ${if (managerOk) "✓" else "✗"}"
+        return "$appResult — النظام: ${if (managerOk) "متاح" else "غير متاح"}"
     }
 }

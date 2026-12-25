@@ -45,7 +45,7 @@ import kotlinx.coroutines.runBlocking
  */
 @Database(
     entities = [HadithBookEntity::class, HadithEntity::class],
-    version = 7,
+    version = 8,
     exportSchema = false,
 )
 abstract class HadithDatabase : RoomDatabase() {
@@ -54,10 +54,14 @@ abstract class HadithDatabase : RoomDatabase() {
 
     companion object {
         const val NAME = "hadiths.db"
-        const val VERSION = 7
+        const val VERSION = 8
         private const val PREFS = "noor_hadith_meta"
         private const val KEY_INSTALLED_VERSION = "installed_db_version"
-        private const val ASSET_PATH = "databases/$NAME"
+        // **الأصل الشاغل مضغوطٌ gz باسمٍ محايد** (توجيه المالك 2026-12-25:
+        // «الزيادة ~80MB غير مقبولة») — القاعدة الخام ٧٨MB لم تخزَّن بأصل
+        // الـAPK غير المضغوط بعد الآن؛ يُفكّ عند النسخ الأول في ensureFreshCopy.
+        // الامتداد محايدٌ (.data لا .gz) كي لا يفكّ AGP الضغط أثناء الدمج
+        private const val ASSET_PATH = "databases/hadiths.data"
 
         @Volatile
         private var instance: HadithDatabase? = null
@@ -153,8 +157,13 @@ abstract class HadithDatabase : RoomDatabase() {
             val tmp = File(file.parentFile, "$NAME.copying")
             runCatching {
                 file.parentFile?.mkdirs()
-                context.assets.open(ASSET_PATH).use { input ->
-                    tmp.outputStream().use { output -> input.copyTo(output) }
+                // **فكّ الضغط أثناء النسخ** — الأصل gz يُقرأ متدفقاً ويُكتب
+                // خاماً بلا حمولةٍ بالحجم كله (GZIPInputStream جافا قياسية
+                // تعمل من API 24)
+                context.assets.open(ASSET_PATH).use { raw ->
+                    java.util.zip.GZIPInputStream(raw).use { input ->
+                        tmp.outputStream().use { output -> input.copyTo(output) }
+                    }
                 }
                 if (!tmp.renameTo(file)) {
                     tmp.copyTo(file, overwrite = true)

@@ -202,11 +202,22 @@ class HadithViewModel(application: Application) : AndroidViewModel(application) 
         reload()
     }
 
-    /** الرجوع إلى بطاقات الكتب من قائمة كتاب — يفرغ الحقل والفلاتر */
+    /** الرجوع إلى بطاقات الكتب — **الرجوع دائماً إلى مكتبة الكتب النظيفة**
+     *  (بلاغ المالك 2026-12-25: «عند الرجوع من كتاب يرجع من صفحة الأحاديث
+     *  كلها — المفروض يرجع إلى صفحة الكتب»): البحث الداخلي وفلاتره ووضع
+     *  المفضلة تُمسح كلها فتظهر بطاقات الكتب الخمسة لا قائمة كل الأحاديث */
     fun onBackToBooks() {
         if (_state.value.selectedBookKey == null) return
+        queryFlow.value = ""
         _state.update {
-            it.copy(selectedBookKey = null, filterBookKeys = emptySet(), filterGrade = null)
+            it.copy(
+                selectedBookKey = null,
+                query = "",
+                filterBookKeys = emptySet(),
+                filterGrade = null,
+                favoritesMode = false,
+                isSearching = false,
+            )
         }
         reload()
     }

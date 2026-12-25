@@ -539,7 +539,7 @@ object QuranAudioLibrary {
             ?: return listOf("قاعدة القارئ (${reciter.dbKey})" to false)
         return listOf(
             "EveryAyah (اتصال التطبيق)" to probeSource(url),
-            "EveryAyah (مدير التنزيل)" to DownloadStack.probe(context, url).contains("النظام: ✓"),
+            "EveryAyah (مدير التنزيل)" to DownloadStack.probe(context, url).contains("النظام: متاح"),
         )
     }
 
@@ -549,7 +549,7 @@ object QuranAudioLibrary {
         probes: List<Pair<String, Boolean>>,
     ): String {
         val states = probes.joinToString(" • ") { (name, alive) ->
-            "$name ${if (alive) "✓" else "✗"}"
+            "$name ${if (alive) "متاح" else "غير متاح"}"
         }
         val aliveCount = probes.count { it.second }
         val advice = when {
@@ -627,7 +627,7 @@ object QuranAudioLibrary {
             false
         }
         if (!ok) {
-            com.sawan4art.noor.util.CrashLog.breadcrumb("مخّ التطبيق ✗ $failReason $url")
+            com.sawan4art.noor.util.CrashLog.breadcrumb("مخّ التطبيق فشل: $failReason $url")
         }
         return ok
     }

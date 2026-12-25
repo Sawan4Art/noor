@@ -156,7 +156,7 @@ fun WidgetSection(widgetId: Int = -1) {
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
-                text = "المعاينة الكاملة ←",
+                text = "المعاينة الكاملة",
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary,
@@ -180,7 +180,7 @@ fun WidgetSection(widgetId: Int = -1) {
                 onClick = { saveNow() },
             ) {
                 Text(
-                    text = if (savedFlash) "حُفظ ✓ وعلى الويدجت الآن" else "حفظ التعديلات",
+                    text = if (savedFlash) "حُفظ وعلى الويدجت الآن" else "حفظ التعديلات",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimary,
@@ -268,7 +268,7 @@ fun WidgetSection(widgetId: Int = -1) {
                     modifier = Modifier.weight(1f),
                 )
                 Text(
-                    text = "فتح ←",
+                    text = "فتح",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
@@ -413,7 +413,7 @@ fun WidgetSection(widgetId: Int = -1) {
                             .padding(horizontal = 16.dp, vertical = 10.dp),
                     ) {
                         Text(
-                            text = "رجوع ←",
+                            text = "رجوع",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
@@ -433,7 +433,7 @@ fun WidgetSection(widgetId: Int = -1) {
                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                         )
                         Text(
-                            text = if (savedFlash) "حُفظ ✓" else "حفظ",
+                            text = if (savedFlash) "حُفظ" else "حفظ",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onPrimary,
@@ -514,7 +514,7 @@ fun WidgetSection(widgetId: Int = -1) {
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "رجوع ←",
+                            text = "رجوع",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,

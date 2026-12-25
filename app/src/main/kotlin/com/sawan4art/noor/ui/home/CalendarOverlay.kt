@@ -162,7 +162,7 @@ fun CalendarOverlay(hijri: Boolean, onDismiss: () -> Unit) {
                         color = scheme.surfaceVariant,
                     ) {
                         Text(
-                            text = "→",
+                            text = "الشهر التالي",
                             style = MaterialTheme.typography.titleMedium,
                             color = scheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
@@ -184,7 +184,7 @@ fun CalendarOverlay(hijri: Boolean, onDismiss: () -> Unit) {
                         color = scheme.surfaceVariant,
                     ) {
                         Text(
-                            text = "←",
+                            text = "الشهر السابق",
                             style = MaterialTheme.typography.titleMedium,
                             color = scheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),

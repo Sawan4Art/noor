@@ -182,7 +182,7 @@ private fun ReciterGroup(
             ) {
                 if (selected) {
                     Text(
-                        text = "✓",
+                        text = "تم",
                         color = MaterialTheme.colorScheme.onPrimary,
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
@@ -434,7 +434,7 @@ private fun ReciterDownloadDialog(
                                                 "جارٍ: ${MushafSurahs.arabicDigits(state.done)}/" +
                                                     MushafSurahs.arabicDigits(state.total)
                                             }
-                                        complete -> "محمَّلة كاملة ✓"
+                                        complete -> "محمَّلة كاملة"
                                         downloaded > 0 -> "ناقصة: ${MushafSurahs.arabicDigits(downloaded)}/${MushafSurahs.arabicDigits(count)}"
                                         else -> "${MushafSurahs.arabicDigits(count)} آية"
                                     },

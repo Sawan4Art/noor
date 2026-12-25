@@ -207,8 +207,8 @@ fun TvDisplaySection() {
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
             ) {
                 Text(
-                    text = if (prefs.channelLogoUri.isBlank()) "🖼 اختر صورة الشعار من الهاتف"
-                    else "🖼 تم اختيار الشعار — اضغط للتغيير",
+                    text = if (prefs.channelLogoUri.isBlank()) "اختر صورة الشعار من الهاتف"
+                    else "تم اختيار الشعار — اضغط للتغيير",
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,

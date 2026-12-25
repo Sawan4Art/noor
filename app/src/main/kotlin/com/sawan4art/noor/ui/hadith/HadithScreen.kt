@@ -53,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -175,21 +176,13 @@ fun HadithScreen(viewModel: HadithViewModel = viewModel()) {
             .statusBarsPadding()
             .padding(horizontal = 20.dp),
     ) {
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(2.dp))
         // alpha39: العنوان داخل إطار NoorPageTitle (توجيه المالك)
         NoorPageTitle(text = "الأحاديث")
+        // **حُذف النص التوضيحي أسفل العنوان نهائياً** (توجيه المالك 2026-12-25:
+        // «حذف نهائيا النص التوضيحي... والاكتفاء بالعنوان + شريط البحث +
+        // أزرار الكل/المفضلة + العداد») — والعلوي صغُر قدر الإمكان
         Spacer(Modifier.height(6.dp))
-        Text(
-            text = when {
-                state.selectedBookKey != null ->
-                    "ابحث داخل الكتاب برقم الحديث أو بكلمة من نصّه"
-                else ->
-                    "خمسة كتب من السنة الشريفة أوفلاين — «البخاري ١» يفتح الحديث مباشرة"
-            },
-            style = MaterialTheme.typography.labelMedium,
-            color = scheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(12.dp))
 
         HadithSearchField(
             query = state.query,
@@ -206,7 +199,7 @@ fun HadithScreen(viewModel: HadithViewModel = viewModel()) {
                 onClear = viewModel::onHistoryClear,
             )
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
 
         if (state.selectedBookKey != null) {
             // رأس قائمة الكتاب — زر الرجوع واسم الكتاب وعدد أحاديثه
@@ -260,7 +253,7 @@ fun HadithScreen(viewModel: HadithViewModel = viewModel()) {
                 onClear = viewModel::onClearFilters,
             )
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
 
         InfoBanners(state)
 
@@ -658,7 +651,15 @@ private fun BooksCardList(
     }
 }
 
-/** داكنة لون الغلاف — أسفل التدرج (تعدیل الحروف السدسية) */
+/** فاتحة لون نحو الأبيض — أعلى التدرج الدافئ (خلطٌ نحو الأبيض بنسبة [factor]) */
+private fun Color.lightened(factor: Float): Color = Color(
+    red = red + (1f - red) * factor,
+    green = green + (1f - green) * factor,
+    blue = blue + (1f - blue) * factor,
+    alpha = alpha,
+)
+
+/** داكنة لون الغلاف — لنصٍّ مريح التباين فوق الخلفية الفاتحة */
 private fun Color.darkened(factor: Float): Color = Color(
     red = (red * factor).coerceIn(0f, 1f),
     green = (green * factor).coerceIn(0f, 1f),
@@ -667,10 +668,17 @@ private fun Color.darkened(factor: Float): Color = Color(
 )
 
 /**
- * بطاقة كتابٍ بغلافٍ مرسومٍ بالكود — **لا صور جاهزة** (توجيه المالك):
- * Canvas يرسم تدرّجاً عمودياً من لون الكتاب إلى داكنته، فوقه شبكة نجوم
- * ثمانيةٍ (مربعان متقاطعان) بشفافيةٍ خفيفةٍ كزخرفة إسلامية، وخطان
- * زخرفيان أعلى وأسفل، والاسم بالعربي وشارة العدد.
+ * بطاقة كتابٍ بغلافٍ مرسومٍ بالكود — **لا صور جاهزة** — **التصميم الدافئ
+ * الجديد** (توجيه المالك 2026-12-25: «دافئة وأنيقة بروح إسلامية — تدرجات
+ * ناعمة وأفتح، زخرفة رقيقة، لمسة ذهبية، تباين مريح، بدل الداكن ذات
+ * المعينات الحادة»):
+ * - خلفية تدرّج فاتح دافئ من لون الكتاب (فتّحنا أعلاه كثيراً وأسفله قليلاً).
+ * - زخرفة نجومٍ ثمانيةٍ **رقيقة** بلون ذهبيٍّ شفافٍ وبشبكةٍ متباعدةٍ —
+ *   بلا معيناتٍ حادةٍ ولا تعبئةٍ ثقيلة.
+ * - لمسة ذهبية: شريطٌ علويٌّ رفيع وحلقة ميداليةٌ وسطه، وشارة العدد بإطارٍ
+ *   ذهبيٍّ هادئ.
+ * - نصٌّ بلون الكتاب الداكن فوق الفاتح — تباينٌ مريحٌ للعين، والمؤلف
+ *   بسطرين كاملين بلا قصٍّ ولا «..».
  */
 @Composable
 private fun BookCoverCard(
@@ -678,67 +686,67 @@ private fun BookCoverCard(
     hadithCount: Int,
     onOpen: () -> Unit,
 ) {
-    val scheme = MaterialTheme.colorScheme
     val base = Color(book.cover_color)
+    val gold = Color(0xFFC8A24B)
+    val ink = base.darkened(0.42f)
     val shape = RoundedCornerShape(20.dp)
     Surface(
         shape = shape,
-        color = scheme.surface,
-        border = BorderStroke(1.dp, scheme.outline.copy(alpha = 0.3f)),
+        color = Color.Transparent,
+        border = BorderStroke(1.dp, gold.copy(alpha = 0.55f)),
         onClick = onOpen,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Box(modifier = Modifier.height(150.dp)) {
+        Box(modifier = Modifier.height(164.dp)) {
             Canvas(modifier = Modifier.matchParentSize()) {
                 val w = size.width
                 val h = size.height
-                // التدرّج العمودي — لون الكتاب فوق داكنته
-                drawRect(
+                // التدرّج الدافئ الفاتح — أعلاه فاتحٌ كثيراً وأسفله أدكن قليلاً
+                drawRoundRect(
                     brush = Brush.verticalGradient(
-                        colors = listOf(base, base.darkened(0.45f)),
+                        colors = listOf(base.lightened(0.62f), base.lightened(0.26f)),
                     ),
+                    cornerRadius = CornerRadius(20.dp.toPx(), 20.dp.toPx()),
                 )
-                // الزخرفة الهندسية: شبكة نجوم ثمانيةٍ (مربعان متقاطعان بزاوية ٤٥°)
-                val step = 46.dp.toPx()
-                val starR = 14.dp.toPx()
+                // الزخرفة الرقيقة: نجوم ثمانية (مربعان متقاطعان) بلون ذهبيٍّ
+                // شفافٍ وشبكةٍ متباعدةٍ وخطٍّ رفيعٍ — دون أي تعبئةٍ ثقيلة
+                val step = 64.dp.toPx()
+                val starR = 11.dp.toPx()
                 var row = 0
-                var y = 24.dp.toPx()
+                var y = 30.dp.toPx()
                 while (y < h) {
-                    var col = 0
-                    val x0 = if (row % 2 == 0) 24.dp.toPx() else 24.dp.toPx() + step / 2
-                    var x = x0
+                    var x = if (row % 2 == 0) 34.dp.toPx() else 34.dp.toPx() + step / 2
                     while (x < w) {
                         rotate(degrees = 45f, pivot = Offset(x, y)) {
                             drawRect(
-                                color = Color.White.copy(alpha = 0.10f),
+                                color = gold.copy(alpha = 0.30f),
                                 topLeft = Offset(x - starR, y - starR),
                                 size = androidx.compose.ui.geometry.Size(starR * 2, starR * 2),
-                                style = Stroke(width = 1.6.dp.toPx()),
-                            )
-                            drawRect(
-                                color = Color.White.copy(alpha = 0.08f),
-                                topLeft = Offset(x - starR, y - starR),
-                                size = androidx.compose.ui.geometry.Size(starR * 2, starR * 2),
+                                style = Stroke(width = 1.1.dp.toPx()),
                             )
                         }
                         x += step
-                        col++
                     }
-                    y += step * 0.72f
+                    y += step * 0.78f
                     row++
                 }
-                // خطان زخرفيان أعلى وأسفل الغلاف
+                // اللمسة الذهبية: شريطٌ علويٌّ رفيع وحلقة ميداليةٌ وسطه
                 drawLine(
-                    color = Color.White.copy(alpha = 0.32f),
-                    start = Offset(w * 0.08f, 14.dp.toPx()),
-                    end = Offset(w * 0.92f, 14.dp.toPx()),
-                    strokeWidth = 1.4.dp.toPx(),
+                    color = gold.copy(alpha = 0.75f),
+                    start = Offset(w * 0.10f, 12.dp.toPx()),
+                    end = Offset(w * 0.90f, 12.dp.toPx()),
+                    strokeWidth = 1.6.dp.toPx(),
+                )
+                drawCircle(
+                    color = gold.copy(alpha = 0.85f),
+                    radius = 3.2.dp.toPx(),
+                    center = Offset(w / 2f, 12.dp.toPx()),
                 )
                 drawLine(
-                    color = Color.White.copy(alpha = 0.32f),
-                    start = Offset(w * 0.08f, h - 14.dp.toPx()),
-                    end = Offset(w * 0.92f, h - 14.dp.toPx()),
-                    strokeWidth = 1.4.dp.toPx(),
+                    color = gold.copy(alpha = 0.45f),
+                    start = Offset(w * 0.30f, h - 12.dp.toPx()),
+                    end = Offset(w * 0.70f, h - 12.dp.toPx()),
+                    strokeWidth = 1.2.dp.toPx(),
                 )
             }
             Column(
@@ -746,40 +754,44 @@ private fun BookCoverCard(
                     .matchParentSize()
                     .padding(horizontal = 18.dp, vertical = 14.dp),
             ) {
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(
                     text = book.name_ar,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White,
+                    color = ink,
                 )
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(5.dp))
+                // المؤلف بسطرين كاملين بحجمٍ مريح — **بلا قصٍّ ولا «..»**
+                // (توجيه المالك 2026-12-25: «عدم قطع اسم المؤلف بكلمةٍ مقطوعة»)
                 Text(
                     text = book.author_ar,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color.White.copy(alpha = 0.86f),
-                    maxLines = 1,
+                    style = MaterialTheme.typography.labelLarge.copy(lineHeight = 17.sp),
+                    color = ink.copy(alpha = 0.82f),
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.weight(1f))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = Color.White.copy(alpha = 0.16f),
+                        color = gold.copy(alpha = 0.16f),
+                        border = BorderStroke(1.dp, gold.copy(alpha = 0.55f)),
                     ) {
                         Text(
                             text = MisbahaMath.arabicNumber(hadithCount.toLong()) + " حديثاً",
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.Bold,
-                            color = Color.White,
+                            color = ink,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         )
                     }
                     Spacer(Modifier.weight(1f))
                     Text(
-                        text = "فتح الكتاب ↖",
+                        text = "فتح الكتاب",
                         style = MaterialTheme.typography.labelMedium,
-                        color = Color.White.copy(alpha = 0.86f),
+                        fontWeight = FontWeight.SemiBold,
+                        color = ink.copy(alpha = 0.75f),
                     )
                 }
             }
@@ -946,7 +958,7 @@ private fun HadithCard(
             if (truncated && !expanded) {
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    text = "اضغط هنا لقراءة الحديث كاملاً ↗",
+                    text = "قراءة الحديث كاملاً",
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.Bold,
                     color = scheme.primary,
