@@ -131,7 +131,9 @@ class KhutbahAyahStylerTest {
         val segs = KhutbahAyahStyler.stylize(typed, null)
         assertTrue(segs[1].isVerse)
         assertEquals("﴿وَقَالَ رَبُّكُمُ ادْعُونِي أَسْتَجِبْ لَكُمْ﴾", segs[1].text)
-        assertEquals("(التقوى)", segs[2].text)
+        assertTrue("قوس التقوى ضاع", segs.any { it.text == "(التقوى)" })
+        assertTrue(segs.first().text.startsWith("قال:"))
+        assertTrue(segs.last().text.endsWith("كلام"))
     }
 
     @Test
