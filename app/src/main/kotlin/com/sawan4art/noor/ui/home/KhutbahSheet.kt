@@ -1,6 +1,7 @@
 package com.sawan4art.noor.ui.home
 
 import android.graphics.BitmapFactory
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -61,8 +62,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.sawan4art.noor.data.mushaf.MushafDb
 import com.sawan4art.noor.domain.khutbah.KhutbahAyahStyler
 import com.sawan4art.noor.domain.khutbah.KhutbahLibrary
@@ -594,181 +593,183 @@ fun KhutbahDisplaySheet(
     val accent = MaterialTheme.colorScheme.primary
     val context = LocalContext.current
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-        ),
-    ) {
-        // مقياس الخط — يتذكر خلال الجلسة (حفظ الجلسة rememberSaveable)
-        var textScale by rememberSaveable { mutableFloatStateOf(1f) }
+    // **v2.5.4 — إصلاح جذري لإزاحة الإطار (بلاغ المالك بلقطة الشاشة 2026-12-25)**:
+    // القياس البكسلي للقطة أثبت أن نافذة الـDialog المستقلة نفسها تُنسَق أعرضَ
+    // من الشاشة على جهاز المالك (زر الإكس عند x≈1049 بدل 995 المتوقع، وحدّ
+    // الإطار الأيمن عند x≈1097 خارج حافة 1080) رغم أن كل حشوات الكود متناظرة
+    // منذ v1.104 — علة منصةٍ معروفة في نوافذ Dialog المستقلة مع RTL و
+    // edge-to-edge، ولهذا لم تُجبْ إصلاحا الحشوات (v1.104 ثم v2.1.4).
+    // العلاج الجذري: لا نافذة مستقلة بعد اليوم — الشاشة تراكبٌ يُرسَمه NoorApp
+    // داخل نافذة التطبيق نفسها فوق شريط التنقل (كالمنبثقات التي لا تُزاح
+    // أبداً)، وزر الرجوع يغلقها بـBackHandler بدل onDismissRequest.
+    BackHandler(onBack = onDismiss)
+    // مقياس الخط — يتذكر خلال الجلسة (حفظ الجلسة rememberSaveable)
+    var textScale by rememberSaveable { mutableFloatStateOf(1f) }
 
-        // نصوص الآيات العثمانية الموثوقة — قاعدة الطبعة المرفقة تُقرأ مرةً
-        // (كاش دائم داخل MushafDb) فلا آيةً معروضةً مكتوبةً يدوياً
-        var ayahs by remember { mutableStateOf<List<MushafSearch.Hit>?>(null) }
-        LaunchedEffect(Unit) {
-            ayahs = withContext(Dispatchers.IO) {
-                runCatching { MushafDb.allAyahs(context) }.getOrNull()
-            }
+    // نصوص الآيات العثمانية الموثوقة — قاعدة الطبعة المرفقة تُقرأ مرةً
+    // (كاش دائم داخل MushafDb) فلا آيةً معروضةً مكتوبةً يدوياً
+    var ayahs by remember { mutableStateOf<List<MushafSearch.Hit>?>(null) }
+    LaunchedEffect(Unit) {
+        ayahs = withContext(Dispatchers.IO) {
+            runCatching { MushafDb.allAyahs(context) }.getOrNull()
         }
+    }
 
-        Surface(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding(),
-            color = MaterialTheme.colorScheme.background,
-        ) {
-            Column(Modifier.fillMaxSize()) {
-                // الترويسة: الإكس ثم العنوان ثم زرا التكبير والتصغير
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(30.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.14f))
-                            .clickable(onClick = onDismiss),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Close,
-                            contentDescription = "إغلاق",
-                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
-                            modifier = Modifier.size(16.dp),
-                        )
-                    }
-                    Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                        Text(
-                            text = "خطبة الجمعة",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = "كامل الشاشة — للعرض فقط",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    // زرا تكبير وتصغير حجم الخط — أمر المالك 2026-11-13
-                    KhutbahZoomChip(
-                        label = "أ−",
-                        enabled = textScale > KHUTBAH_SCALE_MIN,
-                        onClick = {
-                            textScale = (textScale - KHUTBAH_SCALE_STEP)
-                                .coerceAtLeast(KHUTBAH_SCALE_MIN)
-                        },
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    KhutbahZoomChip(
-                        label = "أ+",
-                        enabled = textScale < KHUTBAH_SCALE_MAX,
-                        onClick = {
-                            textScale = (textScale + KHUTBAH_SCALE_STEP)
-                                .coerceAtMost(KHUTBAH_SCALE_MAX)
-                        },
-                    )
-                }
-
-                Spacer(Modifier.height(4.dp))
-
-                // **الإطار الثابت** — أمر المالك 2026-12-25: «يجب ألا يتأثر
-                // الإطار بحجم النص إطلاقاً؛ يبقى الإطار ثابت الأبعاد والموضع،
-                // ويتغير حجم النص فقط ويتحرك داخل الإطار مع الـScroll».
-                // صندوقٌ ممتدٌّ على المساحة المتبقية كاملةً (weight) بهوامشٍ
-                // متساويةٍ يميناً ويساراً وفوقها وتحتها — والإطار داخله
-                // fillMaxSize فبُعدُه وموضعُه لا يعرفان الزوم أصلاً،
-                // والـScroll صار **داخل** الإطار لا على الصفحة كلها.
+    Surface(
+        modifier = Modifier
+            .fillMaxSize()
+            .statusBarsPadding()
+            .navigationBarsPadding(),
+        color = MaterialTheme.colorScheme.background,
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            // الترويسة: الإكس ثم العنوان ثم زرا التكبير والتصغير
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.14f))
+                        .clickable(onClick = onDismiss),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = androidx.compose.foundation.BorderStroke(
-                            1.5.dp,
-                            // بلون الثيم — لا رمادي الحواف العام
-                            MaterialTheme.colorScheme.primary,
-                        ),
-                        modifier = Modifier.fillMaxSize(),
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = "إغلاق",
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+                Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                    Text(
+                        text = "خطبة الجمعة",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = "كامل الشاشة — للعرض فقط",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                // زرا تكبير وتصغير حجم الخط — أمر المالك 2026-11-13
+                KhutbahZoomChip(
+                    label = "أ−",
+                    enabled = textScale > KHUTBAH_SCALE_MIN,
+                    onClick = {
+                        textScale = (textScale - KHUTBAH_SCALE_STEP)
+                            .coerceAtLeast(KHUTBAH_SCALE_MIN)
+                    },
+                )
+                Spacer(Modifier.width(8.dp))
+                KhutbahZoomChip(
+                    label = "أ+",
+                    enabled = textScale < KHUTBAH_SCALE_MAX,
+                    onClick = {
+                        textScale = (textScale + KHUTBAH_SCALE_STEP)
+                            .coerceAtMost(KHUTBAH_SCALE_MAX)
+                    },
+                )
+            }
+
+            Spacer(Modifier.height(4.dp))
+
+            // **الإطار الثابت** — أمر المالك 2026-12-25: «يجب ألا يتأثر
+            // الإطار بحجم النص إطلاقاً؛ يبقى الإطار ثابت الأبعاد والموضع،
+            // ويتغير حجم النص فقط ويتحرك داخل الإطار مع الـScroll».
+            // صندوقٌ ممتدٌّ على المساحة المتبقية كاملةً (weight) بهوامشٍ
+            // متساويةٍ يميناً ويساراً وفوقها وتحتها — والإطار داخله
+            // fillMaxSize فبُعدُه وموضعُه لا يعرفان الزوم أصلاً،
+            // والـScroll صار **داخل** الإطار لا على الصفحة كلها.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.5.dp,
+                        // بلون الثيم — لا رمادي الحواف العام
+                        MaterialTheme.colorScheme.primary,
+                    ),
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    // Scroll داخل الإطار — بحشوةٍ داخليةٍ متساويةٍ (٢٠dp)
+                    // من كل الجهات فلا يلتصق النص بالبرواز أبداً
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(20.dp),
                     ) {
-                        // Scroll داخل الإطار — بحشوةٍ داخليةٍ متساويةٍ (٢٠dp)
-                        // من كل الجهات فلا يلتصق النص بالبرواز أبداً
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
-                                .padding(20.dp),
-                        ) {
-                            if (savedTitle.isNotBlank()) {
-                                Text(
-                                    text = savedTitle,
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontSize = MaterialTheme.typography.titleMedium.fontSize * textScale,
-                                        lineHeight = MaterialTheme.typography.titleMedium.lineHeight * textScale,
-                                    ),
-                                    fontWeight = FontWeight.Bold,
-                                    color = accent,
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                                Spacer(Modifier.height(12.dp))
-                            }
-                            if (savedImages.isNotEmpty()) {
-                                KhutbahImagesRow(
-                                    images = savedImages,
-                                    editing = false,
-                                    onAdd = {},
-                                    onDelete = {},
-                                )
-                                Spacer(Modifier.height(12.dp))
-                            }
-                            val empty = savedTitle.isBlank() && savedText.isBlank() && savedImages.isEmpty()
-                            val displayText = if (empty) {
-                                "لم تُجهَّز خطبة الجمعة بعد — جهّزها من الإعدادات.\n" +
-                                    "خطبة الجمعة: اكتبها أو اعتمد خطبةً جاهزة، ثم تُعرض هنا يوم الجمعة."
-                            } else {
-                                savedText.ifBlank { "الخطبة صورٌ فقط — انظر الصور أعلاه" }
-                            }
-                            // الآيات من المصدر العثماني الموثوق: الشرائح تُقطع
-                            // وتُحسم من قاعدة الطبعة عبر KhutbahAyahStyler —
-                            // قبل اكتمال القراءة تُعرض كما كُتبت ثم تُرقَّى
-                            // لحظة الوصول (كاش دائم فلا قراءة ثانية)
-                            val segments = remember(displayText, ayahs) {
-                                KhutbahAyahStyler.stylize(displayText, ayahs)
-                            }
-                            val annotated = remember(segments, textScale) {
-                                khutbahAnnotated(segments, textScale)
-                            }
+                        if (savedTitle.isNotBlank()) {
                             Text(
-                                text = annotated,
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontSize = MaterialTheme.typography.bodyMedium.fontSize * textScale,
-                                    // ارتفاعُ سطرٍ مُرحى كي لا تُقصّ الحركاتُ
-                                    // العثمانيةُ العاليةُ أسطرَ الآيات عند الزوم
-                                    lineHeight = (KHUTBAH_BODY_LINE_SP * textScale).sp,
+                                text = savedTitle.trim(),
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontSize = MaterialTheme.typography.titleMedium.fontSize * textScale,
+                                    lineHeight = MaterialTheme.typography.titleMedium.lineHeight * textScale,
                                 ),
                                 fontWeight = FontWeight.Bold,
-                                color = if (empty) {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                                // ضبطُ الفقرات على الحدَّين معاً (RTL) — فلا
-                                // هامشٌ يغِبّ عن جهةٍ ولا نصٌّ يلاصق البرواز
-                                textAlign = TextAlign.Justify,
+                                color = accent,
+                                textAlign = TextAlign.Center,
                                 modifier = Modifier.fillMaxWidth(),
                             )
-                            Spacer(Modifier.height(8.dp))
+                            Spacer(Modifier.height(12.dp))
                         }
+                        if (savedImages.isNotEmpty()) {
+                            KhutbahImagesRow(
+                                images = savedImages,
+                                editing = false,
+                                onAdd = {},
+                                onDelete = {},
+                            )
+                            Spacer(Modifier.height(12.dp))
+                        }
+                        val empty = savedTitle.isBlank() && savedText.isBlank() && savedImages.isEmpty()
+                        val displayText = if (empty) {
+                            "لم تُجهَّز خطبة الجمعة بعد — جهّزها من الإعدادات.\n" +
+                                "خطبة الجمعة: اكتبها أو اعتمد خطبةً جاهزة، ثم تُعرض هنا يوم الجمعة."
+                        } else {
+                            savedText.trim().ifBlank { "الخطبة صورٌ فقط — انظر الصور أعلاه" }
+                        }
+                        // الآيات من المصدر العثماني الموثوق: الشرائح تُقطع
+                        // وتُحسم من قاعدة الطبعة عبر KhutbahAyahStyler —
+                        // قبل اكتمال القراءة تُعرض كما كُتبت ثم تُرقَّى
+                        // لحظة الوصول (كاش دائم فلا قراءة ثانية)
+                        val segments = remember(displayText, ayahs) {
+                            KhutbahAyahStyler.stylize(displayText, ayahs)
+                        }
+                        val annotated = remember(segments, textScale) {
+                            khutbahAnnotated(segments, textScale)
+                        }
+                        Text(
+                            text = annotated,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontSize = MaterialTheme.typography.bodyMedium.fontSize * textScale,
+                                // ارتفاعُ سطرٍ مُرحى كي لا تُقصّ الحركاتُ
+                                // العثمانيةُ العاليةُ أسطرَ الآيات عند الزوم
+                                lineHeight = (KHUTBAH_BODY_LINE_SP * textScale).sp,
+                            ),
+                            fontWeight = FontWeight.Bold,
+                            color = if (empty) {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                            // ضبطُ الفقرات على الحدَّين معاً (RTL) — فلا
+                            // هامشٌ يغِبّ عن جهةٍ ولا نصٌّ يلاصق البرواز
+                            textAlign = TextAlign.Justify,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(8.dp))
                     }
                 }
             }

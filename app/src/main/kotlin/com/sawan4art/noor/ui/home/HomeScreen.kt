@@ -114,12 +114,13 @@ fun HomeScreen(
     onDetectLocation: () -> Unit,
     /** الثيم المثبّت المُعاشُ حالياً — قلبه يحرّك دوران جمل التذكير */
     isDark: Boolean,
-    /** خطبة الجمعة المحفوظة — العنوان والنص والصور (alpha54) */
-    khutbahTitle: String,
-    khutbahText: String,
-    khutbahImages: List<String>,
     /** زر خطبة الجمعة في الرئيسية مفعّل؟ — قسم «خطبة الجمعة» (alpha56) */
     khutbahEnabled: Boolean,
+    /** عرض الخطبة بالشاشة الكاملة — الحالة مرفوعة إلى NoorApp لئلا يُرسَم
+     *  التراكب عبر نافذة Dialog مستقلة تُنسَق أعرض من الشاشة على بعض الأجهزة
+     *  (بلاغ المالك بلقطة الشاشة 2026-12-25) */
+    khutbahOpen: Boolean,
+    onKhutbahOpenChange: (Boolean) -> Unit,
 ) {
     val zone = remember { ZoneId.systemDefault() }
     val now: ZonedDateTime = remember(state.nowMillis) {
@@ -144,7 +145,6 @@ fun HomeScreen(
 
     // زر خطبة الجمعة — لا يظهر إلا يوم الجمعة ومع تفعيله من الإعدادات
     // (توجيه المالك alpha54 + قسم «خطبة الجمعة» alpha56)
-    var khutbahOpen by remember { mutableStateOf(false) }
     // v1.92 — بلاغ المالك: «عايز ايقونات عرض اوقات الصلاه تكون تفاعليه
     // عند الضغط عليها تعرض السنن الرواتب … و تصدر صوت فقاعه ماء عند
     // الضغط عليها» — صلاةُ المنبثق
@@ -195,7 +195,7 @@ fun HomeScreen(
             locationMessage = state.locationMessage,
             onDetectLocation = onDetectLocation,
             isFriday = khutbahVisible,
-            onKhutbahClick = { khutbahOpen = true },
+            onKhutbahClick = { onKhutbahOpenChange(true) },
             onHijriDateClick = { calHijri = true },
             onGregDateClick = { calGreg = true },
             modifier = Modifier
@@ -217,7 +217,7 @@ fun HomeScreen(
             },
             // v1.102 — زر خطبة الجمعة داخل بطاقة الجمعة نفسها
             onKhutbah = if (khutbahVisible) {
-                { khutbahOpen = true }
+                { onKhutbahOpenChange(true) }
             } else {
                 null
             },
@@ -270,18 +270,7 @@ fun HomeScreen(
     if (calHijri) CalendarOverlay(hijri = true, onDismiss = { calHijri = false })
     if (calGreg) CalendarOverlay(hijri = false, onDismiss = { calGreg = false })
 
-    // لوحة خطبة الجمعة — تنبثق فوق الرئيسية من زر يوم الجمعة
-    if (khutbahOpen) {
-        // alpha57 — زر الرئيسية للعرض فقط (بلاغ المالك: «زر الخطبه
-        // الموجود في الرئيسيه ده لعرض الخطبه فقط المراد عرضها»):
-        // الخطبة تُحرَّر من قسم «خطبة الجمعة» في الإعدادات وتُقرأ هنا
-        KhutbahDisplaySheet(
-            savedTitle = khutbahTitle,
-            savedText = khutbahText,
-            savedImages = khutbahImages,
-            onDismiss = { khutbahOpen = false },
-        )
-    }
+    // لوحة خطبة الجمعة — صارت تراكباً في جذر NoorApp فوق شريط التنقل (v2.5.4)
     } // Box
 }
 

@@ -50,6 +50,7 @@ import com.sawan4art.noor.data.update.UpdateManager
 import com.sawan4art.noor.data.update.UpdateUiState
 import com.sawan4art.noor.ui.home.HomeScreen
 import com.sawan4art.noor.ui.home.HomeViewModel
+import com.sawan4art.noor.ui.home.KhutbahDisplaySheet
 import com.sawan4art.noor.ui.azkar.AzkarScreen
 import com.sawan4art.noor.ui.hadith.HadithScreen
 import com.sawan4art.noor.ui.nav.LiquidNavScaffold
@@ -577,6 +578,10 @@ private fun NoorBody(
     // الغمر داخل المصحف — تحدَّث من شاشة المصحف نفسها وتُطفأ عند
     // تغيير التبويب كي لا يبقى الشريط مخفياً خارج القراءة
     var mushafImmersive by remember { mutableStateOf(false) }
+    // v2.5.4 — عرض خطبة الجمعة بالشاشة الكاملة: الحالة في الجذر كي يُرسَم
+    // التراكب فوق شريط التنقل نفسه — نافذة Dialog المستقلة أُلغيت لئلا
+    // تُنسَق أعرض من الشاشة على الأجهزة المصابة (بلاغ المالك 2026-12-25)
+    var khutbahOpen by remember { mutableStateOf(false) }
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
@@ -613,9 +618,8 @@ private fun NoorBody(
                         onDetectLocation = onDetectLocation,
                         isDark = isDark,
                         khutbahEnabled = khutbahEnabled,
-                        khutbahTitle = khutbahTitle,
-                        khutbahText = khutbahText,
-                        khutbahImages = khutbahImages,
+                        khutbahOpen = khutbahOpen,
+                        onKhutbahOpenChange = { khutbahOpen = it },
                     )
                     NoorTab.TASBIH -> MisbahaScreen()
                     NoorTab.ADHKAR -> AzkarScreen(onExitTab = { onTab(NoorTab.PRAYER) })
@@ -680,6 +684,18 @@ private fun NoorBody(
                     )
                 }
             }
+        }
+
+        // خطبة الجمعة بالشاشة الكاملة — تراكبٌ أخِر داخل الـSurface فيغطي
+        // شريط التنقل وكل ما عداه، داخل نافذة التطبيق نفسها لا نافذة مستقلة
+        // تُزاح (v2.5.4 — بلاغ المالك بلقطة الشاشة 2026-12-25)
+        if (khutbahOpen) {
+            KhutbahDisplaySheet(
+                savedTitle = khutbahTitle,
+                savedText = khutbahText,
+                savedImages = khutbahImages,
+                onDismiss = { khutbahOpen = false },
+            )
         }
     }
 }
