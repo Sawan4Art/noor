@@ -97,6 +97,8 @@ import com.sawan4art.noor.data.update.UpdateUiState
 import com.sawan4art.noor.data.update.UpdateNotifier
 import com.sawan4art.noor.domain.mushaf.QuranReciters
 import com.sawan4art.noor.domain.prayer.CalculationMethod
+import com.sawan4art.noor.domain.khutbah.KhutbahOutline
+import com.sawan4art.noor.domain.khutbah.KhutbahTemplate
 import com.sawan4art.noor.ui.home.KhutbahEditorContent
 import com.sawan4art.noor.ui.icons.NoorIcons
 import com.sawan4art.noor.ui.settings.adhan.AdhanActions
@@ -174,14 +176,20 @@ fun SettingsScreen(
     khutbahImages: List<String>,
     /** حفظ خطبة الجمعة المكتوبة */
     onSetKhutbah: (String, String) -> Unit,
-    /** المقدمة الجاهزة المعدّلة — فارغةٌ تعني القالب المعهد (بلاغ v1.71) */
-    khutbahIntroTemplate: String,
-    /** الخاتمة الجاهزة المعدّلة — فارغةٌ تعني القالب المعهد */
-    khutbahConclusionTemplate: String,
-    /** حفظ المقدمة الجاهزة المعدّلة */
-    onSetKhutbahIntroTemplate: (String) -> Unit,
-    /** حفظ الخاتمة الجاهزة المعدّلة */
-    onSetKhutbahConclusionTemplate: (String) -> Unit,
+    /** قوالب المقدمة — نظام القوالب (أمر المالك 2026-12-26) */
+    khutbahIntroTemplates: List<KhutbahTemplate>,
+    /** قوالب الخاتمة — بنفس مبدأ قوالب المقدمة */
+    khutbahConclusionTemplates: List<KhutbahTemplate>,
+    /** قوالب هياكل الخطبة — هياكل وليست خطباً جاهزة */
+    khutbahOutlineTemplates: List<KhutbahOutline>,
+    /** حفظ قوالب المقدمة */
+    onSetKhutbahIntroTemplates: (List<KhutbahTemplate>) -> Unit,
+    /** حفظ قوالب الخاتمة */
+    onSetKhutbahConclusionTemplates: (List<KhutbahTemplate>) -> Unit,
+    /** حفظ قوالب هياكل الخطبة */
+    onSetKhutbahOutlineTemplates: (List<KhutbahOutline>) -> Unit,
+    /** استيراد حزمة القوالب كاملة (تأكيدٌ قبلها) */
+    onImportKhutbahTemplates: (List<KhutbahTemplate>, List<KhutbahTemplate>, List<KhutbahOutline>) -> Unit,
     /** استيراد صورة إلى الخطبة */
     onImportKhutbahImage: (android.net.Uri) -> Unit,
     /** حذف صورة من الخطبة */
@@ -403,10 +411,13 @@ fun SettingsScreen(
                     savedText = khutbahText,
                     savedImages = khutbahImages,
                     onSetKhutbah = onSetKhutbah,
-                    introTemplate = khutbahIntroTemplate,
-                    conclusionTemplate = khutbahConclusionTemplate,
-                    onSetIntroTemplate = onSetKhutbahIntroTemplate,
-                    onSetConclusionTemplate = onSetKhutbahConclusionTemplate,
+                    introTemplates = khutbahIntroTemplates,
+                    conclusionTemplates = khutbahConclusionTemplates,
+                    outlineTemplates = khutbahOutlineTemplates,
+                    onSetIntroTemplates = onSetKhutbahIntroTemplates,
+                    onSetConclusionTemplates = onSetKhutbahConclusionTemplates,
+                    onSetOutlineTemplates = onSetKhutbahOutlineTemplates,
+                    onImportTemplates = onImportKhutbahTemplates,
                     onImportImage = onImportKhutbahImage,
                     onDeleteImage = onDeleteKhutbahImage,
                 )
@@ -2287,23 +2298,30 @@ private fun KhutbahSettingsSection(
     savedText: String,
     savedImages: List<String>,
     onSetKhutbah: (String, String) -> Unit,
-    /** المقدمة الجاهزة المعدّلة — الفارغة تعني القالب المعهد (بلاغ v1.71) */
-    introTemplate: String,
-    /** الخاتمة الجاهزة المعدّلة — الفارغة تعني القالب المعهد */
-    conclusionTemplate: String,
-    /** حفظ المقدمة الجاهزة المعدّلة */
-    onSetIntroTemplate: (String) -> Unit,
-    /** حفظ الخاتمة الجاهزة المعدّلة */
-    onSetConclusionTemplate: (String) -> Unit,
+    /** قوالب المقدمة — نظام القوالب (أمر المالك 2026-12-26) */
+    introTemplates: List<KhutbahTemplate>,
+    /** قوالب الخاتمة — بنفس مبدأ قوالب المقدمة */
+    conclusionTemplates: List<KhutbahTemplate>,
+    /** قوالب هياكل الخطبة */
+    outlineTemplates: List<KhutbahOutline>,
+    /** حفظ قوالب المقدمة */
+    onSetIntroTemplates: (List<KhutbahTemplate>) -> Unit,
+    /** حفظ قوالب الخاتمة */
+    onSetConclusionTemplates: (List<KhutbahTemplate>) -> Unit,
+    /** حفظ قوالب هياكل الخطبة */
+    onSetOutlineTemplates: (List<KhutbahOutline>) -> Unit,
+    /** استيراد حزمة القوالب كاملة */
+    onImportTemplates: (List<KhutbahTemplate>, List<KhutbahTemplate>, List<KhutbahOutline>) -> Unit,
     onImportImage: (android.net.Uri) -> Unit,
     onDeleteImage: (String) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     Column {
         Text(
-            text = "هنا مركز خطبة الجمعة: تكتبها أو تعتمد خطبةً جاهزة أو " +
-                "تحمّل صوراً — ويزر الرئيسية يوم الجمعة يعرضها للقراءة فقط " +
-                "كما جهّزتها هنا. ومن أراد إخفاء الزر عن الرئيسية يوقفه.",
+            text = "هنا مركز خطبة الجمعة: تكتب خطبة اليوم وتدير قوالب " +
+                "المقدمات والخواتم وقوالب هياكل الخطبة وتصدّرها وتستوردها " +
+                "وتحمّل صوراً — وزر الرئيسية يوم الجمعة يعرضها للقراءة " +
+                "فقط كما جهّزتها هنا. ومن أراد إخفاء الزر يوقفه.",
             style = MaterialTheme.typography.bodySmall,
             color = scheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 14.dp),
@@ -2348,98 +2366,23 @@ private fun KhutbahSettingsSection(
         }
 
         Spacer(Modifier.height(16.dp))
-        // ===== المقدمة والخاتمة الجاهزتان القابلتان للتعديل — بلاغ المالك
-        // v1.71: «اضف امكانيه تعديل مقدمه الخطبه الجاهزه و النهايه ايضا
-        // تكون قابله لتعديل ايضا» — نصُّ زرَّي الإدراج في شاشة الكتابة
-        // يُعدَّل من هنا، والفارغ يعود للقالب المعهد
-        SettingLabel("المقدمة والخاتمة الجاهزتان — قابلتان للتعديل")
-        Text(
-            text = "هما النصان اللذان يُدرجهما زرّا «إدراج مقدمة جاهزة» و«إدراج " +
-                "خاتمة جاهزة» في شاشة كتابة الخطبة — عدّلهما كما تحب، والفارغ " +
-                "يعود للنص الأصلي.",
-            style = MaterialTheme.typography.bodySmall,
-            color = scheme.onSurfaceVariant,
-            modifier = Modifier.padding(bottom = 8.dp),
-        )
-        var introDraft by remember(introTemplate) {
-            mutableStateOf(
-                introTemplate.ifBlank { com.sawan4art.noor.domain.khutbah.KhutbahLibrary.INTRO_TEMPLATE },
-            )
-        }
-        OutlinedTextField(
-            value = introDraft,
-            onValueChange = { introDraft = it },
-            label = { Text("المقدمة الجاهزة") },
-            minLines = 4,
-            maxLines = 10,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Text(
-            text = "حفظ المقدمة",
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            color = scheme.onPrimary,
-            modifier = Modifier
-                .padding(top = 6.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(scheme.primary)
-                .clickable {
-                    onSetIntroTemplate(
-                        if (introDraft.trim() ==
-                            com.sawan4art.noor.domain.khutbah.KhutbahLibrary.INTRO_TEMPLATE.trim()
-                        ) "" else introDraft.trim(),
-                    )
-                }
-                .padding(horizontal = 14.dp, vertical = 8.dp),
-        )
-        Spacer(Modifier.height(12.dp))
-        var conclusionDraft by remember(conclusionTemplate) {
-            mutableStateOf(
-                conclusionTemplate.ifBlank {
-                    com.sawan4art.noor.domain.khutbah.KhutbahLibrary.CONCLUSION_TEMPLATE
-                },
-            )
-        }
-        OutlinedTextField(
-            value = conclusionDraft,
-            onValueChange = { conclusionDraft = it },
-            label = { Text("الخاتمة الجاهزة") },
-            minLines = 4,
-            maxLines = 10,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Text(
-            text = "حفظ الخاتمة",
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Bold,
-            color = scheme.onPrimary,
-            modifier = Modifier
-                .padding(top = 6.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(scheme.primary)
-                .clickable {
-                    onSetConclusionTemplate(
-                        if (conclusionDraft.trim() ==
-                            com.sawan4art.noor.domain.khutbah.KhutbahLibrary.CONCLUSION_TEMPLATE.trim()
-                        ) "" else conclusionDraft.trim(),
-                    )
-                }
-                .padding(horizontal = 14.dp, vertical = 8.dp),
-        )
-
-        Spacer(Modifier.height(16.dp))
-        // مركز التعديل — الخطب الجاهزة والمكتوبة والصور (alpha57)
+        // ===== حقلا المقدمة والخاتمة الفرديان حُذفا — أمر المالك
+        // 2026-12-26: «بدلاً من مقدمة واحدة وخاتمة واحدة شاشة إدارة
+        // قوالب المقدمة وإدارة قوالب الخاتمة» — الإدارة كلها داخل
+        // مركز الخطبة أدناه (بطاقات القوالب الجديدة) وقالبا المالك
+        // القديمان محفوظان قالبين افتراضيين بالهجرة
         KhutbahEditorContent(
             savedTitle = savedTitle,
             savedText = savedText,
             savedImages = savedImages,
             onSetKhutbah = onSetKhutbah,
-            introTemplate = introTemplate.ifBlank {
-                com.sawan4art.noor.domain.khutbah.KhutbahLibrary.INTRO_TEMPLATE
-            },
-            conclusionTemplate = conclusionTemplate.ifBlank {
-                com.sawan4art.noor.domain.khutbah.KhutbahLibrary.CONCLUSION_TEMPLATE
-            },
+            introTemplates = introTemplates,
+            conclusionTemplates = conclusionTemplates,
+            outlineTemplates = outlineTemplates,
+            onSetIntroTemplates = onSetIntroTemplates,
+            onSetConclusionTemplates = onSetConclusionTemplates,
+            onSetOutlineTemplates = onSetOutlineTemplates,
+            onImportTemplates = onImportTemplates,
             onImportImage = onImportImage,
             onDeleteImage = onDeleteImage,
         )

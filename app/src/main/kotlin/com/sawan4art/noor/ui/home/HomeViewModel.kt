@@ -17,6 +17,8 @@ import com.sawan4art.noor.data.location.AutoLocationWorker
 import com.sawan4art.noor.domain.adhan.AdhanSoundKind
 import com.sawan4art.noor.domain.adhan.PrayerReminder
 import com.sawan4art.noor.domain.khutbah.KhutbahLibrary
+import com.sawan4art.noor.domain.khutbah.KhutbahOutline
+import com.sawan4art.noor.domain.khutbah.KhutbahTemplate
 import com.sawan4art.noor.domain.location.CityGeocoder
 import com.sawan4art.noor.domain.location.LocationGate
 import com.sawan4art.noor.domain.location.LocationGateChecker
@@ -251,13 +253,26 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), c
     fun setKhutbahButtonEnabled(on: Boolean) =
         viewModelScope.launch { repository.setKhutbahButtonEnabled(on) }
 
-    /** حفظ المقدمة الجاهزة المعدّلة — فارغٌ يعيد القالب المعهد (بلاغ v1.71) */
-    fun setKhutbahIntroTemplate(text: String) =
-        viewModelScope.launch { repository.setKhutbahIntroTemplate(text) }
+    /** حفظ قوالب المقدمة — نظام القوالب (أمر المالك 2026-12-26) */
+    fun setKhutbahIntroTemplates(templates: List<KhutbahTemplate>) =
+        viewModelScope.launch { repository.setKhutbahIntroTemplates(templates) }
 
-    /** حفظ الخاتمة الجاهزة المعدّلة — فارغٌ يعيد القالب المعهد (بلاغ v1.71) */
-    fun setKhutbahConclusionTemplate(text: String) =
-        viewModelScope.launch { repository.setKhutbahConclusionTemplate(text) }
+    /** حفظ قوالب الخاتمة — بنفس مبدأ قوالب المقدمة */
+    fun setKhutbahConclusionTemplates(templates: List<KhutbahTemplate>) =
+        viewModelScope.launch { repository.setKhutbahConclusionTemplates(templates) }
+
+    /** حفظ قوالب هياكل الخطبة */
+    fun setKhutbahOutlineTemplates(templates: List<KhutbahOutline>) =
+        viewModelScope.launch { repository.setKhutbahOutlineTemplates(templates) }
+
+    /** استيراد حزمة القوالب كاملة — يستبدل الثلاثة في كتابةٍ واحدةٍ ذرّية */
+    fun importKhutbahTemplates(
+        intros: List<KhutbahTemplate>,
+        conclusions: List<KhutbahTemplate>,
+        outlines: List<KhutbahOutline>,
+    ) = viewModelScope.launch {
+        repository.importKhutbahTemplates(intros, conclusions, outlines)
+    }
 
     /** إتمام شاشة الترحيب — أول تشغيل فقط (alpha56) */
     fun setOnboardingDone(done: Boolean) =

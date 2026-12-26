@@ -72,8 +72,12 @@ import com.sawan4art.noor.data.khutbah.KhutbahShortcutResolver
 import com.sawan4art.noor.data.mushaf.MushafDb
 import com.sawan4art.noor.domain.khutbah.KhutbahAyahStyler
 import com.sawan4art.noor.domain.khutbah.KhutbahLibrary
+import com.sawan4art.noor.domain.khutbah.KhutbahOutline
 import com.sawan4art.noor.domain.khutbah.KhutbahSectionMark
 import com.sawan4art.noor.domain.khutbah.KhutbahShortcut
+import com.sawan4art.noor.domain.khutbah.KhutbahTemplate
+import com.sawan4art.noor.domain.khutbah.KhutbahTemplates
+import com.sawan4art.noor.domain.khutbah.KhutbahTemplatesPack
 import com.sawan4art.noor.domain.mushaf.MushafSearch
 import com.sawan4art.noor.ui.theme.NoorUthmani
 import com.sawan4art.noor.util.CrashLog
@@ -114,7 +118,13 @@ private const val THUMBNAIL_TARGET_PX = 216
  * الأعطال مع فتات طريق آخر خطواتٍ — فلو عاد الجلتشُ جاء التقريرُ حاملاً
  * مكانَه بالضبط.
  */
-private enum class KhutbahView { MENU, DAY, READING }
+/**
+ * شاشات مركز الخطبة — نظام القوالب (أمر المالك 2026-12-26): القائمة
+ * أولًا، وكل شاشةٍ ثقيلةٍ لا تُركَّب إلا بضغطةٍ عليها:
+ * كتابة خطبة اليوم وعرضها، وإدارة قوالب المقدمة والخاتمة، وقوالب
+ * هياكل الخطبة، وتصدير واستيراد القوالب — لا نافذة Dialog بعد اليوم.
+ */
+private enum class KhutbahView { MENU, DAY, READING, INTROS, CONCLUSIONS, OUTLINES, BACKUP }
 
 /** سقف نص الخطبة المحفوظ — نصٌّ هائلٌ يخنق حقلَ الكتابة فيُقصّ عند الحفظ */
 private const val MAX_KHUTBAH_CHARS = 60_000
@@ -165,10 +175,20 @@ fun KhutbahEditorContent(
     savedText: String,
     savedImages: List<String>,
     onSetKhutbah: (String, String) -> Unit,
-    /** المقدمة الجاهزة الفعّالة — المعدّلة أو القالب المعهد (بلاغ v1.71) */
-    introTemplate: String = KhutbahLibrary.INTRO_TEMPLATE,
-    /** الخاتمة الجاهزة الفعّالة — المعدّلة أو القالب المعهد */
-    conclusionTemplate: String = KhutbahLibrary.CONCLUSION_TEMPLATE,
+    /** قوالب المقدمة — نظام القوالب (أمر المالك 2026-12-26) */
+    introTemplates: List<KhutbahTemplate>,
+    /** قوالب الخاتمة — بنفس مبدأ قوالب المقدمة */
+    conclusionTemplates: List<KhutbahTemplate>,
+    /** قوالب هياكل الخطبة — هياكل وليست خطباً جاهزة */
+    outlineTemplates: List<KhutbahOutline>,
+    /** حفظ قوالب المقدمة */
+    onSetIntroTemplates: (List<KhutbahTemplate>) -> Unit,
+    /** حفظ قوالب الخاتمة */
+    onSetConclusionTemplates: (List<KhutbahTemplate>) -> Unit,
+    /** حفظ قوالب هياكل الخطبة */
+    onSetOutlineTemplates: (List<KhutbahOutline>) -> Unit,
+    /** استيراد حزمة القوالب كاملة — يستبدل الثلاثة (تأكيدٌ قبلها) */
+    onImportTemplates: (List<KhutbahTemplate>, List<KhutbahTemplate>, List<KhutbahOutline>) -> Unit,
     onImportImage: (android.net.Uri) -> Unit,
     onDeleteImage: (String) -> Unit,
 ) {
@@ -206,9 +226,72 @@ fun KhutbahEditorContent(
     val scope = rememberCoroutineScope()
     var formatNotice by remember { mutableStateOf<String?>(null) }
 
+    // ===== نظام قوالب الخطبة — أمر المالك 2026-12-26 =====
+    // لوحة اختيار القالب عند الإدراج (البند ١) وتأكيد استخدام الهيكل
+    // (البند ٢) وحالة الاستيراد (البند ٣) — وكلٌّ مضمّنٌ بلا نوافذ
+    var introChooser by remember { mutableStateOf(false) }
+    var conclusionChooser by remember { mutableStateOf(false) }
+    var pendingOutline by remember { mutableStateOf<KhutbahOutline?>(null) }
+    var pendingImport by remember { mutableStateOf<KhutbahTemplatesPack?>(null) }
+    var importNotice by remember { mutableStateOf<String?>(null) }
+
+    // منتقيات ملف التصدير/الاستيراد (البند ٣) — مسجّلةٌ دائمًا أعلى
+    // الشاشة كي لا تفقد نتيجتها على أي حالٍ من حالات دورة الحياة
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        if (uri != null) {
+            CrashLog.breadcrumb("خطبة: تصدير ملف القوالب")
+            scope.launch(Dispatchers.IO) {
+                runCatching {
+                    val json = KhutbahTemplates.packToJson(
+                        KhutbahTemplatesPack(intros = introTemplates, conclusions = conclusionTemplates, outlines = outlineTemplates),
+                    )
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(json.toByteArray(Charsets.UTF_8))
+                    } ?: throw IllegalStateException("openOutputStream فارغ")
+                }.onFailure { CrashLog.note("خطبة: فشل تصدير القوالب", it) }
+            }
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            CrashLog.breadcrumb("خطبة: قراءة ملف القوالب")
+            scope.launch(Dispatchers.IO) {
+                val pack = runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        KhutbahTemplates.packFromJson(input.readBytes().toString(Charsets.UTF_8))
+                    }
+                }.getOrNull()
+                withContext(Dispatchers.Main) {
+                    pendingImport = pack
+                    importNotice = if (pack == null) {
+                        "تعذّر قراءة الملف — تأكد أنه ملف تصدير قوالب صالح (JSON)"
+                    } else {
+                        null
+                    }
+                }
+            }
+        }
+    }
+
+    // استخدام قالب هيكل — يفتح محرر خطبةٍ جديدًا معبّأً بالهيكل (البند ٢)
+    val applyOutline: (KhutbahOutline) -> Unit = { outline ->
+        CrashLog.breadcrumb("خطبة: ملء المحرر من قالب الهيكل")
+        title = outline.title
+        text = KhutbahTemplates.outlineToSermonText(outline)
+        pendingOutline = null
+        introChooser = false
+        conclusionChooser = false
+        view = KhutbahView.DAY
+    }
+
     Column(Modifier.fillMaxWidth()) {
         when (view) {
-            // ===== القائمة — ثلاث بطاقاتٍ هادئةٍ لا تحمل ثقيلاً =====
+            // ===== القائمة — بطاقاتٌ هادئةٌ لا تحمل ثقيلاً (الشاشة
+            // الثقيلة لا تُركَّب إلا بضغطةٍ عليها) =====
             KhutbahView.MENU -> {
                 KhutbahMenuCard(
                     title = "كتابة خطبة اليوم",
@@ -226,6 +309,50 @@ fun KhutbahEditorContent(
                 ) {
                     CrashLog.breadcrumb("خطبة: فتح شاشة العرض")
                     view = KhutbahView.READING
+                }
+                // ===== شاشات نظام القوالب — أمر المالك 2026-12-26 =====
+                Spacer(Modifier.height(8.dp))
+                KhutbahMenuCard(
+                    title = "إدارة قوالب المقدمة",
+                    subtitle = "قوالب صدر الخطبة: إضافة وتعديل وحذف وترتيب وافتراضي",
+                    accent = accent,
+                ) {
+                    CrashLog.breadcrumb("خطبة: فتح إدارة قوالب المقدمة")
+                    introChooser = false
+                    conclusionChooser = false
+                    view = KhutbahView.INTROS
+                }
+                Spacer(Modifier.height(8.dp))
+                KhutbahMenuCard(
+                    title = "إدارة قوالب الخاتمة",
+                    subtitle = "قوالب ذيل الخطبة: إضافة وتعديل وحذف وترتيب وافتراضي",
+                    accent = accent,
+                ) {
+                    CrashLog.breadcrumb("خطبة: فتح إدارة قوالب الخاتمة")
+                    introChooser = false
+                    conclusionChooser = false
+                    view = KhutbahView.CONCLUSIONS
+                }
+                Spacer(Modifier.height(8.dp))
+                KhutbahMenuCard(
+                    title = "قوالب الخطبة — الهياكل",
+                    subtitle = "هياكل بعناوينها ليست خطباً جاهزة — تفتح محرراً معبّأً",
+                    accent = accent,
+                ) {
+                    CrashLog.breadcrumb("خطبة: فتح قوالب هياكل الخطبة")
+                    pendingOutline = null
+                    view = KhutbahView.OUTLINES
+                }
+                Spacer(Modifier.height(8.dp))
+                KhutbahMenuCard(
+                    title = "تصدير واستيراد القوالب",
+                    subtitle = "نسخة احتياطية JSON من كل القوالب واستعادتها",
+                    accent = accent,
+                ) {
+                    CrashLog.breadcrumb("خطبة: فتح تصدير واستيراد القوالب")
+                    pendingImport = null
+                    importNotice = null
+                    view = KhutbahView.BACKUP
                 }
             }
 
@@ -316,11 +443,10 @@ fun KhutbahEditorContent(
                         minLines = 6,
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    // ===== زرا المقدمة والخاتمة الجاهزتان — بلاغ المالك
-                    // 2026-11-11: «زر كتابه الخطبه يكون داخله زر كتابه
-                    // مقدمه للخطب لتسهيل الكتابه و البدأ فور الضغط على
-                    // الزر بنسخ نص المقدمه الجاهزه ونفس المبدأ لزر آخر
-                    // لنهايه الخطبه» — ضغطةٌ تُدرج النص فوراً
+                    // ===== زرا المقدمة والخاتمة — نظام القوالب (أمر المالك
+                    // 2026-12-26): «عند الإدراج قائمة بكل القوالب لاختيار
+                    // أحدها مع معاينة قبل الإدراج» — الضغطة تفتح لوحة
+                    // الاختيار بدل الإدراج المباشر بالقالب الفردي القديم
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SheetChip(
@@ -329,12 +455,9 @@ fun KhutbahEditorContent(
                             accent = accent,
                             modifier = Modifier.weight(1f),
                             onClick = {
-                                CrashLog.breadcrumb("خطبة: إدراج المقدمة الجاهزة")
-                                // النص الفعّال: المعدّل من قسم «خطبة الجمعة»
-                                // أو القالب المعهد (بلاغ v1.71) — تُدرج في
-                                // الصدر فوقها «المقدمة» وفاصلٌ بلون الإطار
-                                // ما لم تكن الخانة فارغة (أمر المالك 2026-12-26)
-                                text = KhutbahSectionMark.insertIntro(text, introTemplate)
+                                CrashLog.breadcrumb("خطبة: فتح قائمة قوالب المقدمة")
+                                introChooser = !introChooser
+                                conclusionChooser = false
                             },
                         )
                         SheetChip(
@@ -343,10 +466,36 @@ fun KhutbahEditorContent(
                             accent = accent,
                             modifier = Modifier.weight(1f),
                             onClick = {
-                                CrashLog.breadcrumb("خطبة: إدراج الخاتمة الجاهزة")
-                                // وفي الذيل «الخاتمة» وفاصلها بنفس التنسيق
-                                text = KhutbahSectionMark.insertConclusion(text, conclusionTemplate)
+                                CrashLog.breadcrumb("خطبة: فتح قائمة قوالب الخاتمة")
+                                conclusionChooser = !conclusionChooser
+                                introChooser = false
                             },
+                        )
+                    }
+                    if (introChooser) {
+                        Spacer(Modifier.height(8.dp))
+                        KhutbahTemplateChooserPanel(
+                            accent = accent,
+                            title = "اختر مقدمة تُدرج في صدر الخطبة",
+                            templates = introTemplates,
+                            onPick = { tpl ->
+                                text = KhutbahSectionMark.insertIntro(text, tpl.text)
+                                introChooser = false
+                            },
+                            onDismiss = { introChooser = false },
+                        )
+                    }
+                    if (conclusionChooser) {
+                        Spacer(Modifier.height(8.dp))
+                        KhutbahTemplateChooserPanel(
+                            accent = accent,
+                            title = "اختر خاتمة تُدرج في ذيل الخطبة",
+                            templates = conclusionTemplates,
+                            onPick = { tpl ->
+                                text = KhutbahSectionMark.insertConclusion(text, tpl.text)
+                                conclusionChooser = false
+                            },
+                            onDismiss = { conclusionChooser = false },
                         )
                     }
                     Spacer(Modifier.height(8.dp))
@@ -500,6 +649,110 @@ fun KhutbahEditorContent(
                     }
                     Spacer(Modifier.height(28.dp))
                 }
+            }
+
+            // ===== إدارة قوالب المقدمة — البند ١ من أمر المالك 2026-12-26 =====
+            KhutbahView.INTROS -> {
+                SheetChip(
+                    text = "رجوع إلى القائمة",
+                    accent = accent,
+                    filled = false,
+                    modifier = Modifier,
+                    onClick = { view = KhutbahView.MENU },
+                )
+                Spacer(Modifier.height(10.dp))
+                KhutbahSimpleTemplatesView(
+                    accent = accent,
+                    kindLabel = "المقدمة",
+                    hint = "كل قالبٍ اسمٌ ونصٌّ ووصفٌ اختياري — عند الإدراج يوضع نصه في صدر الخطبة، وفوقه عنوان «المقدمة» وفاصلٌ بصريّ ما لم تكن الخانة فارغة.",
+                    templates = introTemplates,
+                    onSaveList = onSetIntroTemplates,
+                )
+                Spacer(Modifier.height(20.dp))
+            }
+
+            // ===== إدارة قوالب الخاتمة — البند ١ من أمر المالك 2026-12-26 =====
+            KhutbahView.CONCLUSIONS -> {
+                SheetChip(
+                    text = "رجوع إلى القائمة",
+                    accent = accent,
+                    filled = false,
+                    modifier = Modifier,
+                    onClick = { view = KhutbahView.MENU },
+                )
+                Spacer(Modifier.height(10.dp))
+                KhutbahSimpleTemplatesView(
+                    accent = accent,
+                    kindLabel = "الخاتمة",
+                    hint = "كل قالبٍ اسمٌ ونصٌّ ووصفٌ اختياري — عند الإدراج يوضع نصه في ذيل الخطبة، وفوقه عنوان «الخاتمة» وفاصلٌ بصريّ ما لم تكن الخانة فارغة.",
+                    templates = conclusionTemplates,
+                    onSaveList = onSetConclusionTemplates,
+                )
+                Spacer(Modifier.height(20.dp))
+            }
+
+            // ===== قوالب الخطبة — الهياكل — البند ٢ من أمر المالك 2026-12-26 =====
+            KhutbahView.OUTLINES -> {
+                SheetChip(
+                    text = "رجوع إلى القائمة",
+                    accent = accent,
+                    filled = false,
+                    modifier = Modifier,
+                    onClick = { view = KhutbahView.MENU; pendingOutline = null },
+                )
+                Spacer(Modifier.height(10.dp))
+                KhutbahOutlinesView(
+                    accent = accent,
+                    outlines = outlineTemplates,
+                    onSaveList = onSetOutlineTemplates,
+                    onUse = { outline ->
+                        // النص الفارغ يفتح المحرر المعبّأ فورًا، وغير الفارغ
+                        // يطلب التأكيد أولًا فلا يُضيع ما كتبه الإمام
+                        if (text.isBlank()) applyOutline(outline) else pendingOutline = outline
+                    },
+                    confirmOutline = pendingOutline,
+                    onConfirmUse = { pendingOutline?.let { applyOutline(it) } },
+                    onCancelUse = { pendingOutline = null },
+                )
+                Spacer(Modifier.height(20.dp))
+            }
+
+            // ===== تصدير واستيراد القوالب — البند ٣ من أمر المالك 2026-12-26 =====
+            KhutbahView.BACKUP -> {
+                SheetChip(
+                    text = "رجوع إلى القائمة",
+                    accent = accent,
+                    filled = false,
+                    modifier = Modifier,
+                    onClick = { view = KhutbahView.MENU; pendingImport = null; importNotice = null },
+                )
+                Spacer(Modifier.height(10.dp))
+                KhutbahBackupView(
+                    accent = accent,
+                    intros = introTemplates,
+                    conclusions = conclusionTemplates,
+                    outlines = outlineTemplates,
+                    onExport = {
+                        CrashLog.breadcrumb("خطبة: فتح منتقي حفظ الملف")
+                        exportLauncher.launch(KhutbahTemplates.EXPORT_FILENAME)
+                    },
+                    onImportPick = {
+                        CrashLog.breadcrumb("خطبة: فتح منتقي فتح الملف")
+                        importLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain"))
+                    },
+                    pendingImport = pendingImport,
+                    importNotice = importNotice,
+                    onConfirmImport = {
+                        CrashLog.breadcrumb("خطبة: تأكيد استيراد القوالب")
+                        pendingImport?.let { pack ->
+                            onImportTemplates(pack.intros, pack.conclusions, pack.outlines)
+                        }
+                        pendingImport = null
+                        importNotice = null
+                    },
+                    onCancelImport = { pendingImport = null; importNotice = null },
+                )
+                Spacer(Modifier.height(20.dp))
             }
         }
     }

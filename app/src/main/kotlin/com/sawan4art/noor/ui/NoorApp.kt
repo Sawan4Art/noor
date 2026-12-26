@@ -67,6 +67,8 @@ import com.sawan4art.noor.ui.theme.ThemeDialOverlay
 import com.sawan4art.noor.ui.theme.ThemeDialState
 import com.sawan4art.noor.ui.settings.adhan.AdhanActions
 import com.sawan4art.noor.domain.location.LocationGate
+import com.sawan4art.noor.domain.khutbah.KhutbahOutline
+import com.sawan4art.noor.domain.khutbah.KhutbahTemplate
 import com.sawan4art.noor.ui.notice.NoorNoticeDialog
 import com.sawan4art.noor.ui.update.UpdateDialog
 
@@ -241,10 +243,13 @@ private fun NoorRoot(
                     khutbahOpen = khutbahOpen,
                     onKhutbahOpenChange = { khutbahOpen = it },
                     onSetKhutbah = viewModel::setKhutbah,
-                    khutbahIntroTemplate = uiState.settings.khutbahIntroTemplate,
-                    khutbahConclusionTemplate = uiState.settings.khutbahConclusionTemplate,
-                    onSetKhutbahIntroTemplate = viewModel::setKhutbahIntroTemplate,
-                    onSetKhutbahConclusionTemplate = viewModel::setKhutbahConclusionTemplate,
+                    khutbahIntroTemplates = uiState.settings.khutbahIntroTemplates,
+                    khutbahConclusionTemplates = uiState.settings.khutbahConclusionTemplates,
+                    khutbahOutlineTemplates = uiState.settings.khutbahOutlineTemplates,
+                    onSetKhutbahIntroTemplates = viewModel::setKhutbahIntroTemplates,
+                    onSetKhutbahConclusionTemplates = viewModel::setKhutbahConclusionTemplates,
+                    onSetKhutbahOutlineTemplates = viewModel::setKhutbahOutlineTemplates,
+                    onImportKhutbahTemplates = viewModel::importKhutbahTemplates,
                     onImportKhutbahImage = viewModel::importKhutbahImage,
                     onDeleteKhutbahImage = viewModel::deleteKhutbahImage,
                     khutbahEnabled = uiState.settings.khutbahButtonEnabled,
@@ -361,10 +366,13 @@ private fun NoorRoot(
                             khutbahOpen = khutbahOpen,
                             onKhutbahOpenChange = { khutbahOpen = it },
                             onSetKhutbah = viewModel::setKhutbah,
-                            khutbahIntroTemplate = uiState.settings.khutbahIntroTemplate,
-                            khutbahConclusionTemplate = uiState.settings.khutbahConclusionTemplate,
-                            onSetKhutbahIntroTemplate = viewModel::setKhutbahIntroTemplate,
-                            onSetKhutbahConclusionTemplate = viewModel::setKhutbahConclusionTemplate,
+                            khutbahIntroTemplates = uiState.settings.khutbahIntroTemplates,
+                            khutbahConclusionTemplates = uiState.settings.khutbahConclusionTemplates,
+                            khutbahOutlineTemplates = uiState.settings.khutbahOutlineTemplates,
+                            onSetKhutbahIntroTemplates = viewModel::setKhutbahIntroTemplates,
+                            onSetKhutbahConclusionTemplates = viewModel::setKhutbahConclusionTemplates,
+                            onSetKhutbahOutlineTemplates = viewModel::setKhutbahOutlineTemplates,
+                            onImportKhutbahTemplates = viewModel::importKhutbahTemplates,
                             onImportKhutbahImage = viewModel::importKhutbahImage,
                             onDeleteKhutbahImage = viewModel::deleteKhutbahImage,
                             khutbahEnabled = uiState.settings.khutbahButtonEnabled,
@@ -575,11 +583,14 @@ private fun NoorBody(
     downloadState: DownloadState,
     onCheckUpdates: () -> Unit,
     onDownloadUpdate: () -> Unit,
-    /** المقدمة والخاتمة الجاهزتان القابلتان للتعديل (بلاغ v1.71) */
-    khutbahIntroTemplate: String,
-    khutbahConclusionTemplate: String,
-    onSetKhutbahIntroTemplate: (String) -> Unit,
-    onSetKhutbahConclusionTemplate: (String) -> Unit,
+    /** نظام قوالب الخطبة (أمر المالك 2026-12-26): قوالب المقدمة والخاتمة والهياكل */
+    khutbahIntroTemplates: List<KhutbahTemplate>,
+    khutbahConclusionTemplates: List<KhutbahTemplate>,
+    khutbahOutlineTemplates: List<KhutbahOutline>,
+    onSetKhutbahIntroTemplates: (List<KhutbahTemplate>) -> Unit,
+    onSetKhutbahConclusionTemplates: (List<KhutbahTemplate>) -> Unit,
+    onSetKhutbahOutlineTemplates: (List<KhutbahOutline>) -> Unit,
+    onImportKhutbahTemplates: (List<KhutbahTemplate>, List<KhutbahTemplate>, List<KhutbahOutline>) -> Unit,
 ) {
 
     // v1.89 — تفضيلات التحديث التلقائي (مفعّل؟ وشبكته: وايفاي فقط/أي شبكة)
@@ -660,10 +671,13 @@ private fun NoorBody(
                         onSetAutoUpdate = { enabled, wifiOnly ->
                             updatePrefsScope.launch { updateRepo.setAutoUpdate(enabled, wifiOnly) }
                         },
-                        khutbahIntroTemplate = khutbahIntroTemplate,
-                        khutbahConclusionTemplate = khutbahConclusionTemplate,
-                        onSetKhutbahIntroTemplate = onSetKhutbahIntroTemplate,
-                        onSetKhutbahConclusionTemplate = onSetKhutbahConclusionTemplate,
+                        khutbahIntroTemplates = khutbahIntroTemplates,
+                        khutbahConclusionTemplates = khutbahConclusionTemplates,
+                        khutbahOutlineTemplates = khutbahOutlineTemplates,
+                        onSetKhutbahIntroTemplates = onSetKhutbahIntroTemplates,
+                        onSetKhutbahConclusionTemplates = onSetKhutbahConclusionTemplates,
+                        onSetKhutbahOutlineTemplates = onSetKhutbahOutlineTemplates,
+                        onImportKhutbahTemplates = onImportKhutbahTemplates,
                         reciterId = reciterId,
                         onSetReciter = onSetReciter,
                         khutbahEnabled = khutbahEnabled,

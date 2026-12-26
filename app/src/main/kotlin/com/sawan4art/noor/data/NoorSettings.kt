@@ -14,6 +14,9 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.sawan4art.noor.domain.adhan.AdhanGaps
 import com.sawan4art.noor.domain.adhan.PrayerReminder
 import com.sawan4art.noor.domain.adhan.PrayerVoiceMaps
+import com.sawan4art.noor.domain.khutbah.KhutbahOutline
+import com.sawan4art.noor.domain.khutbah.KhutbahTemplate
+import com.sawan4art.noor.domain.khutbah.KhutbahTemplates
 import com.sawan4art.noor.domain.mushaf.MushafPages
 import com.sawan4art.noor.domain.prayer.CalculationMethod
 import com.sawan4art.noor.domain.prayer.PrayerTimeKey
@@ -255,16 +258,22 @@ data class NoorSettingsState(
     /** خطبة الجمعة — أسماء ملفات الصور المرفقة (alpha54) */
     val khutbahImages: List<String> = emptyList(),
     /**
-     * **المقدمة الجاهزة القابلة للتعديل** (بلاغ المالك v1.71: «اضف امكانيه
-     * تعديل مقدمه الخطبه الجاهزه») — نصٌّ يُدرجه زر «إدراج مقدمة جاهزة»؛
-     * الفارغ يعود للقالب المعهد [KhutbahLibrary.INTRO_TEMPLATE].
+     * **قوالب المقدمة** — أمر المالك 2026-12-26: «بدلاً من مقدمة واحدة
+     * وخاتمة واحدة شاشة إدارة قوالب المقدمة وإدارة قوالب الخاتمة» —
+     * قائمةٌ يضيفها الإمام بنفسه (اسم + نص + وصف اختياري) مع ترتيبٍ
+     * وتحديدٍ لافتراضي، والهجرة من القالب الفردي القديم قالباً
+     * افتراضياً أولًا حتى لا يضيع تعديلُ المالك السابق.
      */
-    val khutbahIntroTemplate: String = "",
+    val khutbahIntroTemplates: List<KhutbahTemplate> = emptyList(),
+    /** **قوالب الخاتمة** — بنفس مبدأ قوالب المقدمة */
+    val khutbahConclusionTemplates: List<KhutbahTemplate> = emptyList(),
     /**
-     * **الخاتمة الجاهزة القابلة للتعديل** — بنفس المبدأ: «و النهايه ايضا
-     * تكون قابله لتعديل ايضا» — الفارغ يعود للقالب المعهد.
+     * **قوالب هياكل الخطبة** — أمر المالك 2026-12-26: «شاشة قوالب
+     * الخطبة — كل قالب هيكل/ملاحظات (ليس نص خطبة جاهز): عنوان
+     * الخطبة وعناصر/ملاحظات» — اختيار القالب يفتح محرر خطبةٍ
+     * جديداً معبّأً بالهيكل فيكتب الإمام بقية المحتوى.
      */
-    val khutbahConclusionTemplate: String = "",
+    val khutbahOutlineTemplates: List<KhutbahOutline> = emptyList(),
     /**
      * زر خطبة الجمعة في الرئيسية مفعّل؟ (alpha56) — قسم «خطبة الجمعة»
      * في الإعدادات: من أراد إخفاء الزر عن الرئيسية يطفئه من هنا.
@@ -366,9 +375,13 @@ class SettingsRepository(private val context: Context) {
         val KHUTBAH_TITLE = stringPreferencesKey("khutbah_title")
         val KHUTBAH_TEXT = stringPreferencesKey("khutbah_text")
         val KHUTBAH_IMAGES = stringPreferencesKey("khutbah_images")
-        // المقدمة والخاتمة الجاهزتان القابلتان للتعديل (بلاغ v1.71)
+        // المقدمة والخاتمة الجاهزتان الفرديتان القديمتان — مصدر الهجرة فقط (أمر المالك 2026-12-26)
         val KHUTBAH_INTRO_TEMPLATE = stringPreferencesKey("khutbah_intro_template")
         val KHUTBAH_CONCLUSION_TEMPLATE = stringPreferencesKey("khutbah_conclusion_template")
+        // **نظام قوالب الخطبة** (أمر المالك 2026-12-26): صفوف JSON للقوالب الثلاثة
+        val KHUTBAH_INTRO_TEMPLATES = stringPreferencesKey("khutbah_intro_templates")
+        val KHUTBAH_CONCLUSION_TEMPLATES = stringPreferencesKey("khutbah_conclusion_templates")
+        val KHUTBAH_OUTLINE_TEMPLATES = stringPreferencesKey("khutbah_outline_templates")
         // زر خطبة الجمعة وشاشة الترحيب (alpha56)
         val KHUTBAH_BUTTON_ENABLED = booleanPreferencesKey("khutbah_button_enabled")
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
@@ -478,8 +491,17 @@ class SettingsRepository(private val context: Context) {
             khutbahText = p[Keys.KHUTBAH_TEXT] ?: "",
             khutbahImages = p[Keys.KHUTBAH_IMAGES]
                 ?.split(',')?.filter { it.isNotBlank() } ?: emptyList(),
-            khutbahIntroTemplate = p[Keys.KHUTBAH_INTRO_TEMPLATE] ?: "",
-            khutbahConclusionTemplate = p[Keys.KHUTBAH_CONCLUSION_TEMPLATE] ?: "",
+            khutbahIntroTemplates = KhutbahTemplates.loadIntroTemplates(
+                p[Keys.KHUTBAH_INTRO_TEMPLATES],
+                p[Keys.KHUTBAH_INTRO_TEMPLATE],
+            ),
+            khutbahConclusionTemplates = KhutbahTemplates.loadConclusionTemplates(
+                p[Keys.KHUTBAH_CONCLUSION_TEMPLATES],
+                p[Keys.KHUTBAH_CONCLUSION_TEMPLATE],
+            ),
+            khutbahOutlineTemplates = KhutbahTemplates.loadOutlineTemplates(
+                p[Keys.KHUTBAH_OUTLINE_TEMPLATES],
+            ),
             khutbahButtonEnabled = p[Keys.KHUTBAH_BUTTON_ENABLED] ?: true,
             onboardingDone = p[Keys.ONBOARDING_DONE] ?: false,
             whatsNewSeen = p[Keys.WHATS_NEW_SEEN] ?: 0,
@@ -919,16 +941,80 @@ class SettingsRepository(private val context: Context) {
     }
 
     /**
-     * حفظ المقدمة الجاهزة المعدّلة — بلاغ المالك v1.71: «اضف امكانيه
-     * تعديل مقدمه الخطبه الجاهزه» — نصٌّ فارغٌ يعيد القالب المعهد.
+     * حفظ قوالب المقدمة — نظام القوالب (أمر المالك 2026-12-26)،
+     * والافتراضي الواحد مُثبَّتٌ قبل الكتابة.
      */
-    suspend fun setKhutbahIntroTemplate(text: String) {
-        context.noorDataStore.edit { it[Keys.KHUTBAH_INTRO_TEMPLATE] = text.trim() }
+    suspend fun setKhutbahIntroTemplates(templates: List<KhutbahTemplate>) {
+        context.noorDataStore.edit {
+            it[Keys.KHUTBAH_INTRO_TEMPLATES] = KhutbahTemplates.templatesArrayToJson(
+                KhutbahTemplates.withSingleDefault(
+                    templates,
+                    { it.isDefault },
+                    { t, d -> t.copy(isDefault = d) },
+                ),
+            ).toString()
+        }
     }
 
-    /** حفظ الخاتمة الجاهزة المعدّلة — «و النهايه ايضا تكون قابله لتعديل ايضا» */
-    suspend fun setKhutbahConclusionTemplate(text: String) {
-        context.noorDataStore.edit { it[Keys.KHUTBAH_CONCLUSION_TEMPLATE] = text.trim() }
+    /** حفظ قوالب الخاتمة — بنفس مبدأ قوالب المقدمة */
+    suspend fun setKhutbahConclusionTemplates(templates: List<KhutbahTemplate>) {
+        context.noorDataStore.edit {
+            it[Keys.KHUTBAH_CONCLUSION_TEMPLATES] = KhutbahTemplates.templatesArrayToJson(
+                KhutbahTemplates.withSingleDefault(
+                    templates,
+                    { it.isDefault },
+                    { t, d -> t.copy(isDefault = d) },
+                ),
+            ).toString()
+        }
+    }
+
+    /** حفظ قوالب هياكل الخطبة */
+    suspend fun setKhutbahOutlineTemplates(templates: List<KhutbahOutline>) {
+        context.noorDataStore.edit {
+            it[Keys.KHUTBAH_OUTLINE_TEMPLATES] = KhutbahTemplates.outlinesArrayToJson(
+                KhutbahTemplates.withSingleDefault(
+                    templates,
+                    { it.isDefault },
+                    { t, d -> t.copy(isDefault = d) },
+                ),
+            ).toString()
+        }
+    }
+
+    /**
+     * **استيراد الحزمة كاملة** — البند 3 من أمر المالك 2026-12-26:
+     * الاستيراد يستبدل القوالب الثلاثة كلها في كتابةٍ واحدةٍ ذرّية
+     * (edit واحد) — التأكيد قبلها من الواجهة.
+     */
+    suspend fun importKhutbahTemplates(
+        intros: List<KhutbahTemplate>,
+        conclusions: List<KhutbahTemplate>,
+        outlines: List<KhutbahOutline>,
+    ) {
+        context.noorDataStore.edit {
+            it[Keys.KHUTBAH_INTRO_TEMPLATES] = KhutbahTemplates.templatesArrayToJson(
+                KhutbahTemplates.withSingleDefault(
+                    intros,
+                    { it.isDefault },
+                    { t, d -> t.copy(isDefault = d) },
+                ),
+            ).toString()
+            it[Keys.KHUTBAH_CONCLUSION_TEMPLATES] = KhutbahTemplates.templatesArrayToJson(
+                KhutbahTemplates.withSingleDefault(
+                    conclusions,
+                    { it.isDefault },
+                    { t, d -> t.copy(isDefault = d) },
+                ),
+            ).toString()
+            it[Keys.KHUTBAH_OUTLINE_TEMPLATES] = KhutbahTemplates.outlinesArrayToJson(
+                KhutbahTemplates.withSingleDefault(
+                    outlines,
+                    { it.isDefault },
+                    { t, d -> t.copy(isDefault = d) },
+                ),
+            ).toString()
+        }
     }
 
     /** حفظ قائمة صور الخطبة — أسماء الملفات داخل مجلد صور الخطبة */
