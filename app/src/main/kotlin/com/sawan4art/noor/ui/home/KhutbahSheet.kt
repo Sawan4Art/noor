@@ -22,8 +22,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -69,8 +67,8 @@ import androidx.compose.ui.unit.sp
 import com.sawan4art.noor.data.mushaf.MushafDb
 import com.sawan4art.noor.domain.khutbah.KhutbahAyahStyler
 import com.sawan4art.noor.domain.khutbah.KhutbahLibrary
+import com.sawan4art.noor.domain.khutbah.KhutbahSectionMark
 import com.sawan4art.noor.domain.mushaf.MushafSearch
-import com.sawan4art.noor.domain.mushaf.MushafSurahs
 import com.sawan4art.noor.ui.theme.NoorUthmani
 import com.sawan4art.noor.util.CrashLog
 import kotlinx.coroutines.Dispatchers
@@ -86,8 +84,8 @@ import java.io.File
  *
  * - **[KhutbahEditorContent]** — مركز التعديل داخل قسم «خطبة الجمعة»
  *   في الإعدادات: تبويب «خطبة اليوم» (عنوان ونص وصور تُنسخ إلى ملفات
- *   التطبيق فتبقى) وتبويب «خطب جاهزة» (أربعٌ وعشرون خطبةً مرتَّبة
- *   موثَّقة الشواهد تُعتمد خطبةَ اليوم بضغطة).
+ *   التطبيق فتبقى) — **تبويب الخطب الجاهزة أُزيل نهائياً بأمر المالك
+ *   2026-12-26**: حُذفت الخطب الجاهزة الخمسون من القائمة ومن البيانات.
  * - **[KhutbahDisplaySheet]** — زر الرئيسية صار للعرض فقط: يعرض
  *   الخطبة المعتمدة كما حُرِّرت في الإعدادات، بلا حقول كتابةٍ إطلاقاً.
  */
@@ -109,7 +107,7 @@ private const val THUMBNAIL_TARGET_PX = 216
  * الأعطال مع فتات طريق آخر خطواتٍ — فلو عاد الجلتشُ جاء التقريرُ حاملاً
  * مكانَه بالضبط.
  */
-private enum class KhutbahView { MENU, DAY, PRESETS, READING }
+private enum class KhutbahView { MENU, DAY, READING }
 
 /** سقف نص الخطبة المحفوظ — نصٌّ هائلٌ يخنق حقلَ الكتابة فيُقصّ عند الحفظ */
 private const val MAX_KHUTBAH_CHARS = 60_000
@@ -172,7 +170,6 @@ fun KhutbahEditorContent(
 
     // شاشة المركز الحالية — القائمة أولًا (alpha62) ففتحُ القسم خفيفٌ
     var view by remember { mutableStateOf(KhutbahView.MENU) }
-    var openPreset by remember { mutableStateOf<KhutbahLibrary.Khutbah?>(null) }
 
     // نصوص التحرير — تبدأ بما هو محفوظ
     var title by remember { mutableStateOf(savedTitle) }
@@ -204,16 +201,6 @@ fun KhutbahEditorContent(
                 ) {
                     CrashLog.breadcrumb("خطبة: فتح شاشة الكتابة")
                     view = KhutbahView.DAY
-                }
-                Spacer(Modifier.height(8.dp))
-                KhutbahMenuCard(
-                    title = "الخطب الجاهزة " +
-                        "(${MushafSurahs.arabicDigits(KhutbahLibrary.ORDERED.size)})",
-                    subtitle = "اعتمد خطبةً معدةً كخطبة اليوم بضغطة",
-                    accent = accent,
-                ) {
-                    CrashLog.breadcrumb("خطبة: فتح الخطب الجاهزة")
-                    view = KhutbahView.PRESETS
                 }
                 Spacer(Modifier.height(8.dp))
                 KhutbahMenuCard(
@@ -303,12 +290,10 @@ fun KhutbahEditorContent(
                             onClick = {
                                 CrashLog.breadcrumb("خطبة: إدراج المقدمة الجاهزة")
                                 // النص الفعّال: المعدّل من قسم «خطبة الجمعة»
-                                // أو القالب المعهد (بلاغ v1.71)
-                                text = if (text.isBlank()) {
-                                    introTemplate
-                                } else {
-                                    introTemplate + "\n\n" + text
-                                }
+                                // أو القالب المعهد (بلاغ v1.71) — تُدرج في
+                                // الصدر فوقها «المقدمة» وفاصلٌ بلون الإطار
+                                // ما لم تكن الخانة فارغة (أمر المالك 2026-12-26)
+                                text = KhutbahSectionMark.insertIntro(text, introTemplate)
                             },
                         )
                         SheetChip(
@@ -318,11 +303,8 @@ fun KhutbahEditorContent(
                             modifier = Modifier.weight(1f),
                             onClick = {
                                 CrashLog.breadcrumb("خطبة: إدراج الخاتمة الجاهزة")
-                                text = if (text.isBlank()) {
-                                    conclusionTemplate
-                                } else {
-                                    text + "\n\n" + conclusionTemplate
-                                }
+                                // وفي الذيل «الخاتمة» وفاصلها بنفس التنسيق
+                                text = KhutbahSectionMark.insertConclusion(text, conclusionTemplate)
                             },
                         )
                     }
@@ -372,144 +354,6 @@ fun KhutbahEditorContent(
                 }
             }
 
-            // ===== الخطب الجاهزة — القائمة أو تفاصيل خطبةٍ منها =====
-            KhutbahView.PRESETS -> {
-                val preset = openPreset
-                if (preset != null) {
-                    SheetChip(
-                        text = "رجوع إلى القائمة",
-                        accent = accent,
-                        filled = false,
-                        modifier = Modifier,
-                        onClick = { openPreset = null },
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            text = preset.title,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = accent,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        // v1.102 — النص داخل **إطارٍ** بحدٍّ واضحٍ وحشوةٍ من
-                        // كل الجهات وبخطٍ **عريض** (بلاغ المالك: «خلي الصفحه
-                        // ليها اطار و في داخلها النص و خلي النص فيها نص بخط
-                        // عريض») — فلا جزءاً متأكلاً من النص على اليمين
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.surface,
-                            border = androidx.compose.foundation.BorderStroke(
-                                1.dp,
-                                MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-                            ),
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(
-                                text = KhutbahLibrary.fullText(preset),
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                lineHeight = MaterialTheme.typography.bodySmall.lineHeight,
-                                modifier = Modifier.padding(12.dp),
-                            )
-                        }
-                        Spacer(Modifier.height(14.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SheetChip(
-                                text = "اعتماد كخطبة اليوم",
-                                filled = true,
-                                accent = accent,
-                                modifier = Modifier.weight(1f),
-                                onClick = {
-                                    CrashLog.breadcrumb("خطبة: اعتماد جاهزة")
-                                    title = preset.title
-                                    text = KhutbahLibrary.fullText(preset)
-                                    runCatching {
-                                        onSetKhutbah(preset.title, KhutbahLibrary.fullText(preset))
-                                    }.onFailure {
-                                        CrashLog.note("خطبة: فشل اعتماد جاهزة", it)
-                                    }
-                                    view = KhutbahView.DAY
-                                    openPreset = null
-                                },
-                            )
-                            SheetChip(
-                                text = "نسخ النص",
-                                filled = false,
-                                accent = accent,
-                                modifier = Modifier.weight(1f),
-                                onClick = {
-                                    clipboard.setText(AnnotatedString(KhutbahLibrary.fullText(preset)))
-                                },
-                            )
-                        }
-                        Spacer(Modifier.height(28.dp))
-                    }
-                } else {
-                    SheetChip(
-                        text = "رجوع إلى القائمة",
-                        accent = accent,
-                        filled = false,
-                        modifier = Modifier,
-                        onClick = { view = KhutbahView.MENU },
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    LazyColumn(
-                        modifier = Modifier.fillMaxWidth().height(420.dp),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 8.dp),
-                    ) {
-                        items(KhutbahLibrary.ORDERED) { khutbah ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .clickable {
-                                        CrashLog.breadcrumb("خطبة: فتح جاهزة")
-                                        openPreset = khutbah
-                                    }
-                                    .padding(horizontal = 10.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(34.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(accent.copy(alpha = 0.13f)),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = MushafSurahs.arabicDigits(khutbah.id),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = accent,
-                                    )
-                                }
-                                Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                                    Text(
-                                        text = khutbah.title,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        fontWeight = FontWeight.Medium,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                    Text(
-                                        text = (khutbah.body.firstOrNull() ?: "").take(64) + "…",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                    )
-                                }
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(0.5.dp)
-                                    .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.16f)),
-                            )
-                        }
-                    }
-                }
-            }
 
             // ===== عرض خطبة اليوم — كما ستُقرأ من زر الرئيسية =====
             KhutbahView.READING -> {
@@ -725,8 +569,8 @@ fun KhutbahDisplaySheet(
                             val segments = remember(displayText, ayahs) {
                                 KhutbahAyahStyler.stylize(displayText, ayahs)
                             }
-                            val annotated = remember(segments, textScale) {
-                                khutbahAnnotated(segments, textScale)
+                            val annotated = remember(segments, textScale, accent) {
+                                khutbahAnnotated(segments, textScale, accent)
                             }
                             Text(
                                 text = annotated,
@@ -799,6 +643,9 @@ private const val KHUTBAH_SCALE_STEP = 0.2f
 /** حجم خط الآية العثماني الأساسي — كما في بطاقات الأحاديث (١٩sp) */
 private const val KHUTBAH_VERSE_SP = 19f
 
+/** حجم خط عنوان «المقدمة/الخاتمة» — أوضحَ من المتن قليلًا (١٦sp) */
+private const val KHUTBAH_SECTION_TITLE_SP = 16f
+
 /** ارتفاع سطر نص الخطبة الأساسي — مُرحى كي لا تُقصّ حركات الآيات */
 private const val KHUTBAH_BODY_LINE_SP = 26f
 
@@ -812,8 +659,10 @@ private const val KHUTBAH_BODY_LINE_SP = 26f
 private fun khutbahAnnotated(
     segments: List<KhutbahAyahStyler.Segment>,
     textScale: Float,
+    frameColor: Color,
 ): AnnotatedString = buildAnnotatedString {
     for (seg in segments) {
+        val segStart = length
         if (seg.isVerse) {
             pushStyle(
                 SpanStyle(
@@ -825,6 +674,32 @@ private fun khutbahAnnotated(
             pop()
         } else {
             append(seg.text)
+            // عنوانا «المقدمة/الخاتمة» والفاصل المرسوم (سطر المدّ) يتلوّنان
+            // بلون الإطار/الثيم ويتبعان الزوم مع النص كله، وهامشهما عن
+            // حواف الإطار مضمونٌ بحشوة النص الداخلية (أمر المالك 2026-12-26)
+            var lineStart = 0
+            for (line in seg.text.split('\n')) {
+                val trimmed = line.trim()
+                val isTitle = KhutbahSectionMark.isSectionTitle(trimmed)
+                val isLine = KhutbahSectionMark.isSeparatorLine(trimmed)
+                if (trimmed.isNotEmpty() && (isTitle || isLine)) {
+                    val s = segStart + lineStart + line.indexOf(trimmed)
+                    addStyle(
+                        if (isTitle) {
+                            SpanStyle(
+                                color = frameColor,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = (KHUTBAH_SECTION_TITLE_SP * textScale).sp,
+                            )
+                        } else {
+                            SpanStyle(color = frameColor)
+                        },
+                        s,
+                        s + trimmed.length,
+                    )
+                }
+                lineStart += line.length + 1
+            }
         }
     }
 }

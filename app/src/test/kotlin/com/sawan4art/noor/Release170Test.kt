@@ -154,7 +154,7 @@ class Release170Test {
     fun `قالبا المقدمة والخاتمة جاهزان غير فارغين وموثقان`() {
         assertTrue(KhutbahLibrary.INTRO_TEMPLATE.contains("﴿"))
         assertTrue(KhutbahLibrary.CONCLUSION_TEMPLATE.isNotBlank())
-        assertTrue(KhutbahLibrary.ORDERED.size == 50)
+        // الخطب الجاهزة حُذفت نهائياً بأمر المالك 2026-12-26 فلا عدّاً لها
     }
 
     // ===== اختيار ملف التحديث — القناة العادية الواحدة =====

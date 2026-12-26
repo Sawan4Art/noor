@@ -1,0 +1,41 @@
+package com.sawan4art.noor.domain.khutbah
+
+/**
+ * عنوانا أقسام الخطبة والفاصل البصري وإدراجُهما — أمر المالك 2026-12-26:
+ * «عند الضغط على إدراج مقدمة جاهزة تُدرج المقدمة في بداية نص الخطبة
+ * فوقها عنوان «المقدمة» وبعدها فاصل بصري خط أفقي بلون الثيم/الإطار
+ * غير ملاصق لحواف الإطار، وبنفس المبدأ للخاتمة في الذيل».
+ *
+ * العنوان والفاصل **نصٌّ عادي** داخل خانة الخطبة فتُعدَّل وتُحذف حرّة،
+ * ولا يُضافان إذا كانت الخانة فارغة قبل الإدراج. والفاصل سطرُ مدٍّ
+ * (تطويل) يُرسَم خطاً أفقياً متصلاً ويتلوّن بلون الإطار في العرض
+ * الكامل، والهامش عن حواف الإطار مضمونٌ بحشوة النص الداخلية.
+ */
+object KhutbahSectionMark {
+
+    /** الفاصل البصري — سطرُ مدٍّ خالص يُرسَم خطاً أفقياً متصلاً */
+    const val SEPARATOR = "ــــــــــــــــــــــــ"
+
+    /** سطر عنوان قسم — «المقدمة» أو «الخاتمة» وحدهما */
+    fun isSectionTitle(line: String): Boolean = line == "المقدمة" || line == "الخاتمة"
+
+    /** سطر فاصل بصري — مدٌّ خالص بلا أي حرفٍ آخر */
+    fun isSeparatorLine(line: String): Boolean = line.isNotEmpty() && line.all { it == 'ـ' }
+
+    /**
+     * إدراج المقدمة في صدر النص: فوقها العنوان وبعدها الفاصل — والخانة
+     * الفارغة تأخذ المقدمة وحدها بلا عنوانٍ ولا فاصل.
+     */
+    fun insertIntro(current: String, template: String): String {
+        val intro = template.trim()
+        if (current.isBlank()) return intro
+        return "المقدمة\n$SEPARATOR\n$intro\n\n${current.trimEnd()}"
+    }
+
+    /** إدراج الخاتمة في ذيل النص بنفس المبدأ — والخانة الفارغة تأخذها وحدها */
+    fun insertConclusion(current: String, template: String): String {
+        val closing = template.trim()
+        if (current.isBlank()) return closing
+        return "${current.trimEnd()}\n\nالخاتمة\n$SEPARATOR\n$closing"
+    }
+}
