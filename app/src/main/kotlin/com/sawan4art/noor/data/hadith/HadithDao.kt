@@ -24,6 +24,18 @@ interface HadithDao {
     suspend fun byId(id: Long): HadithEntity?
 
     /**
+     * الحديث برقمه في كتابه — باب ميزة «تنسيق النص» في كتابة الخطبة
+     * (أمر المالك 2026-12-26): الاختصار (البخاري:1) يجلب نصه من هنا —
+     * الترقيم نصّ في القاعدة فيُستعلم بوصفه نصاً مطوَّعاً.
+     */
+    @Query("SELECT * FROM hadiths WHERE book_key = :bookKey AND hadith_number = :number LIMIT 1")
+    suspend fun byBookAndNumber(bookKey: String, number: String): HadithEntity?
+
+    /** أكبر ترقيمٍ عدديٍّ في كتاب — حدُّ الاختصار الصحيح في نفس الميزة */
+    @Query("SELECT MAX(CAST(hadith_number AS INTEGER)) FROM hadiths WHERE book_key = :bookKey")
+    suspend fun maxHadithNumber(bookKey: String): Int?
+
+    /**
      * البحث والتصفح عبر SQL يُبنى في [HadithRepository] — استعلامات
      * fts_hadiths (فهرس FTS5 خارجي المحتوى داخل ملف الـ assets، محرك
      * SQLite المدمج يفتحه من API 24) لا يعرفها Room لأنه لا يملك كياناً

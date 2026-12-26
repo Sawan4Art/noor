@@ -42,6 +42,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -61,17 +62,23 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sawan4art.noor.data.khutbah.KhutbahShortcutResolver
 import com.sawan4art.noor.data.mushaf.MushafDb
 import com.sawan4art.noor.domain.khutbah.KhutbahAyahStyler
 import com.sawan4art.noor.domain.khutbah.KhutbahLibrary
 import com.sawan4art.noor.domain.khutbah.KhutbahSectionMark
+import com.sawan4art.noor.domain.khutbah.KhutbahShortcut
 import com.sawan4art.noor.domain.mushaf.MushafSearch
 import com.sawan4art.noor.ui.theme.NoorUthmani
 import com.sawan4art.noor.util.CrashLog
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -190,6 +197,15 @@ fun KhutbahEditorContent(
         CrashLog.breadcrumb("خطبة: فتح مركز الخطبة")
     }
 
+    // اللون الرمادي الخفيف لمرجع الناتج […] في الحقل وفي العرض معاً
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+
+    // ميزة «تنسيق النص» — أمر المالك 2026-12-26: زرٌ واحدٌ يحوّل
+    // اختصارات الآيات/الأحاديث دفعةً واحدة (لا تحويلٌ تلقائي أثناء
+    // الكتابة) وأخطاؤه تنبيهٌ تحت الأدوات لا تحويلٌ ناقص
+    val scope = rememberCoroutineScope()
+    var formatNotice by remember { mutableStateOf<String?>(null) }
+
     Column(Modifier.fillMaxWidth()) {
         when (view) {
             // ===== القائمة — ثلاث بطاقاتٍ هادئةٍ لا تحمل ثقيلاً =====
@@ -256,7 +272,10 @@ fun KhutbahEditorContent(
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = text,
-                        onValueChange = { text = it },
+                        onValueChange = {
+                            text = it
+                            formatNotice = null
+                        },
                         placeholder = {
                             Text(
                                 text = "نص الخطبة…\n\nابدأ بالحمد والصلاة على النبي ﷺ ثم الموضوع ثم الخاتمة",
@@ -271,6 +290,28 @@ fun KhutbahEditorContent(
                             unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
                             cursorColor = accent,
                         ),
+                        // تلوين الاختصارات أثناء الكتابة (أمر المالك):
+                        // ما بعد «(» حتى إغلاق «)» أو نهاية النص بلون الثيم،
+                        // ومرجع الناتج […] رماديٌّ خفيف — عرضٌ بصريٌّ خالصٌ
+                        // عبر visualTransformation فلا يتغيّر حرفٌ واحد
+                        visualTransformation = VisualTransformation { an ->
+                            val b = AnnotatedString.Builder(an.text)
+                            for ((s, e, mark) in KhutbahShortcut.marks(an.text)) {
+                                when (mark) {
+                                    KhutbahShortcut.Mark.BRACKET -> b.addStyle(
+                                        SpanStyle(color = accent, fontWeight = FontWeight.Medium),
+                                        s,
+                                        e,
+                                    )
+                                    KhutbahShortcut.Mark.REF -> b.addStyle(
+                                        SpanStyle(color = muted),
+                                        s,
+                                        e,
+                                    )
+                                }
+                            }
+                            TransformedText(b.toAnnotatedString(), OffsetMapping.Identity)
+                        },
                         textStyle = MaterialTheme.typography.bodySmall,
                         minLines = 6,
                         modifier = Modifier.fillMaxWidth(),
@@ -306,6 +347,59 @@ fun KhutbahEditorContent(
                                 // وفي الذيل «الخاتمة» وفاصلها بنفس التنسيق
                                 text = KhutbahSectionMark.insertConclusion(text, conclusionTemplate)
                             },
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SheetChip(
+                            text = "تنسيق النص",
+                            filled = false,
+                            accent = accent,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                CrashLog.breadcrumb("خطبة: تنسيق النص")
+                                formatNotice = null
+                                val raw = text
+                                scope.launch(Dispatchers.IO) {
+                                    // التحصين: قاعدةٌ غائبةٌ أو عطلٌ يُنَبَّه
+                                    // بلا انهيارٍ وبلا تغييرٍ في النص
+                                    runCatching {
+                                        val bookIndex = KhutbahShortcutResolver.bookIndex(context)
+                                        // الأحاديث تُحمَّل مسبقاً — وصولُ Room
+                                        // كلّه معلّقٌ فلا نداً متزامناً له
+                                        val hadiths = KhutbahShortcutResolver.loadHadiths(
+                                            context,
+                                            KhutbahShortcut.parse(raw, bookIndex),
+                                        )
+                                        val result = KhutbahShortcut.transform(
+                                            raw,
+                                            KhutbahShortcutResolver.AyahSource(context),
+                                            hadiths,
+                                            bookIndex,
+                                        )
+                                        withContext(Dispatchers.Main) {
+                                            text = result.replacedText
+                                            formatNotice = result.errors
+                                                .take(4)
+                                                .joinToString("\n")
+                                                .ifEmpty { null }
+                                        }
+                                    }.onFailure {
+                                        CrashLog.note("خطبة: فشل تنسيق النص", it)
+                                        withContext(Dispatchers.Main) {
+                                            formatNotice = "تعذّر التحويل الآن — حاول مجدداً"
+                                        }
+                                    }
+                                }
+                            },
+                        )
+                    }
+                    formatNotice?.let { notice ->
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = notice,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
                         )
                     }
                     Spacer(Modifier.height(10.dp))
@@ -440,6 +534,8 @@ fun KhutbahDisplaySheet(
 ) {
     val accent = MaterialTheme.colorScheme.primary
     val context = LocalContext.current
+    // اللون الرمادي الخفيف لمرجع التحويل […] — تنسيقٌ موحّد مع حقل الكتابة
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
 
     // **v2.5.4 — إصلاح جذري لإزاحة الإطار (بلاغ المالك بلقطة الشاشة 2026-12-25)**:
     // القياس البكسلي للقطة أثبت أن نافذة الـDialog المستقلة نفسها تُنسَق أعرضَ
@@ -569,8 +665,8 @@ fun KhutbahDisplaySheet(
                             val segments = remember(displayText, ayahs) {
                                 KhutbahAyahStyler.stylize(displayText, ayahs)
                             }
-                            val annotated = remember(segments, textScale, accent) {
-                                khutbahAnnotated(segments, textScale, accent)
+                            val annotated = remember(segments, textScale, accent, muted) {
+                                khutbahAnnotated(segments, textScale, accent, muted)
                             }
                             Text(
                                 text = annotated,
@@ -660,6 +756,7 @@ private fun khutbahAnnotated(
     segments: List<KhutbahAyahStyler.Segment>,
     textScale: Float,
     frameColor: Color,
+    mutedColor: Color,
 ): AnnotatedString = buildAnnotatedString {
     for (seg in segments) {
         val segStart = length
@@ -699,6 +796,15 @@ private fun khutbahAnnotated(
                     )
                 }
                 lineStart += line.length + 1
+            }
+            // مرجع التحويل […] رماديٌّ خفيفٌ في العرض أيضًا — تنسيقٌ موحّد
+            // مع حقل الكتابة (أمر المالك 2026-12-26)
+            for (ref in Regex("\\[[^\\]\\n]*\\]").findAll(seg.text)) {
+                addStyle(
+                    SpanStyle(color = mutedColor),
+                    segStart + ref.range.first,
+                    segStart + ref.range.last + 1,
+                )
             }
         }
     }
