@@ -51,7 +51,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -623,11 +627,13 @@ fun KhutbahDisplaySheet(
         color = MaterialTheme.colorScheme.background,
     ) {
         Column(Modifier.fillMaxSize()) {
-            // الترويسة: الإكس ثم العنوان ثم زرا التكبير والتصغير
+            // الترويسة: زر الإغلاق فقط (أمر المالك 2026-12-26) — النصان
+            // التوضيحيان حُذفا وزرا الزوم نُقلا إلى أسفل الإطار، فتُستغَل
+            // المساحة العلوية المتحررة كلها لتكبير الإطار لأعلى
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
@@ -645,36 +651,6 @@ fun KhutbahDisplaySheet(
                         modifier = Modifier.size(16.dp),
                     )
                 }
-                Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                    Text(
-                        text = "خطبة الجمعة",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = "كامل الشاشة — للعرض فقط",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                // زرا تكبير وتصغير حجم الخط — أمر المالك 2026-11-13
-                KhutbahZoomChip(
-                    label = "أ−",
-                    enabled = textScale > KHUTBAH_SCALE_MIN,
-                    onClick = {
-                        textScale = (textScale - KHUTBAH_SCALE_STEP)
-                            .coerceAtLeast(KHUTBAH_SCALE_MIN)
-                    },
-                )
-                Spacer(Modifier.width(8.dp))
-                KhutbahZoomChip(
-                    label = "أ+",
-                    enabled = textScale < KHUTBAH_SCALE_MAX,
-                    onClick = {
-                        textScale = (textScale + KHUTBAH_SCALE_STEP)
-                            .coerceAtMost(KHUTBAH_SCALE_MAX)
-                    },
-                )
             }
 
             Spacer(Modifier.height(4.dp))
@@ -702,74 +678,112 @@ fun KhutbahDisplaySheet(
                     ),
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    // Scroll داخل الإطار — بحشوةٍ داخليةٍ متساويةٍ (٢٠dp)
-                    // من كل الجهات فلا يلتصق النص بالبرواز أبداً
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
-                            .padding(20.dp),
-                    ) {
-                        if (savedTitle.isNotBlank()) {
+                    Column(Modifier.fillMaxSize()) {
+                        // Scroll داخل الإطار — بحشوةٍ داخليةٍ متساويةٍ (٢٠dp)
+                        // من كل الجهات فلا يلتصق النص بالبرواز أبداً
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .verticalScroll(rememberScrollState())
+                                .padding(20.dp),
+                        ) {
+                            if (savedTitle.isNotBlank()) {
+                                Text(
+                                    text = savedTitle.trim(),
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontSize = MaterialTheme.typography.titleMedium.fontSize * textScale,
+                                        lineHeight = MaterialTheme.typography.titleMedium.lineHeight * textScale,
+                                    ),
+                                    fontWeight = FontWeight.Bold,
+                                    color = accent,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Spacer(Modifier.height(12.dp))
+                            }
+                            if (savedImages.isNotEmpty()) {
+                                KhutbahImagesRow(
+                                    images = savedImages,
+                                    editing = false,
+                                    onAdd = {},
+                                    onDelete = {},
+                                )
+                                Spacer(Modifier.height(12.dp))
+                            }
+                            val empty = savedTitle.isBlank() && savedText.isBlank() && savedImages.isEmpty()
+                            val displayText = if (empty) {
+                                "لم تُجهَّز خطبة الجمعة بعد — جهّزها من الإعدادات.\n" +
+                                    "خطبة الجمعة: اكتبها أو اعتمد خطبةً جاهزة، ثم تُعرض هنا يوم الجمعة."
+                            } else {
+                                savedText.trim().ifBlank { "الخطبة صورٌ فقط — انظر الصور أعلاه" }
+                            }
+                            // الآيات من المصدر العثماني الموثوق: الشرائح تُقطع
+                            // وتُحسم من قاعدة الطبعة عبر KhutbahAyahStyler —
+                            // قبل اكتمال القراءة تُعرض كما كُتبت ثم تُرقَّى
+                            // لحظة الوصول (كاش دائم فلا قراءة ثانية)
+                            val segments = remember(displayText, ayahs) {
+                                KhutbahAyahStyler.stylize(displayText, ayahs)
+                            }
+                            val annotated = remember(segments, textScale) {
+                                khutbahAnnotated(segments, textScale)
+                            }
                             Text(
-                                text = savedTitle.trim(),
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontSize = MaterialTheme.typography.titleMedium.fontSize * textScale,
-                                    lineHeight = MaterialTheme.typography.titleMedium.lineHeight * textScale,
+                                text = annotated,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    fontSize = MaterialTheme.typography.bodyMedium.fontSize * textScale,
+                                    // ارتفاعُ سطرٍ مُرحى كي لا تُقصّ الحركاتُ
+                                    // العثمانيةُ العاليةُ أسطرَ الآيات عند الزوم
+                                    lineHeight = (KHUTBAH_BODY_LINE_SP * textScale).sp,
                                 ),
                                 fontWeight = FontWeight.Bold,
-                                color = accent,
-                                textAlign = TextAlign.Center,
+                                color = if (empty) {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                },
+                                // ضبطُ الفقرات على الحدَّين معاً (RTL) — فلا
+                                // هامشٌ يغِبّ عن جهةٍ ولا نصٌّ يلاصق البرواز
+                                textAlign = TextAlign.Justify,
                                 modifier = Modifier.fillMaxWidth(),
                             )
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(8.dp))
                         }
-                        if (savedImages.isNotEmpty()) {
-                            KhutbahImagesRow(
-                                images = savedImages,
-                                editing = false,
-                                onAdd = {},
-                                onDelete = {},
-                            )
-                            Spacer(Modifier.height(12.dp))
-                        }
-                        val empty = savedTitle.isBlank() && savedText.isBlank() && savedImages.isEmpty()
-                        val displayText = if (empty) {
-                            "لم تُجهَّز خطبة الجمعة بعد — جهّزها من الإعدادات.\n" +
-                                "خطبة الجمعة: اكتبها أو اعتمد خطبةً جاهزة، ثم تُعرض هنا يوم الجمعة."
-                        } else {
-                            savedText.trim().ifBlank { "الخطبة صورٌ فقط — انظر الصور أعلاه" }
-                        }
-                        // الآيات من المصدر العثماني الموثوق: الشرائح تُقطع
-                        // وتُحسم من قاعدة الطبعة عبر KhutbahAyahStyler —
-                        // قبل اكتمال القراءة تُعرض كما كُتبت ثم تُرقَّى
-                        // لحظة الوصول (كاش دائم فلا قراءة ثانية)
-                        val segments = remember(displayText, ayahs) {
-                            KhutbahAyahStyler.stylize(displayText, ayahs)
-                        }
-                        val annotated = remember(segments, textScale) {
-                            khutbahAnnotated(segments, textScale)
-                        }
-                        Text(
-                            text = annotated,
-                            style = MaterialTheme.typography.bodyMedium.copy(
-                                fontSize = MaterialTheme.typography.bodyMedium.fontSize * textScale,
-                                // ارتفاعُ سطرٍ مُرحى كي لا تُقصّ الحركاتُ
-                                // العثمانيةُ العاليةُ أسطرَ الآيات عند الزوم
-                                lineHeight = (KHUTBAH_BODY_LINE_SP * textScale).sp,
-                            ),
-                            fontWeight = FontWeight.Bold,
-                            color = if (empty) {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            },
-                            // ضبطُ الفقرات على الحدَّين معاً (RTL) — فلا
-                            // هامشٌ يغِبّ عن جهةٍ ولا نصٌّ يلاصق البرواز
-                            textAlign = TextAlign.Justify,
-                            modifier = Modifier.fillMaxWidth(),
+                        // شريط زوم الخط — أسفل الإطار من الداخل (أمر المالك 2026-12-26):
+                        // أيقونتا عدسة مكبرة مرسومتان متجهياً بلا حرف «أ» وبلا إيموجي
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(1.dp)
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
                         )
-                        Spacer(Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            KhutbahZoomIconButton(
+                                icon = KhutbahZoomOutIcon,
+                                contentDescription = "تصغير الخط",
+                                enabled = textScale > KHUTBAH_SCALE_MIN,
+                                onClick = {
+                                    textScale = (textScale - KHUTBAH_SCALE_STEP)
+                                        .coerceAtLeast(KHUTBAH_SCALE_MIN)
+                                },
+                            )
+                            Spacer(Modifier.width(16.dp))
+                            KhutbahZoomIconButton(
+                                icon = KhutbahZoomInIcon,
+                                contentDescription = "تكبير الخط",
+                                enabled = textScale < KHUTBAH_SCALE_MAX,
+                                onClick = {
+                                    textScale = (textScale + KHUTBAH_SCALE_STEP)
+                                        .coerceAtMost(KHUTBAH_SCALE_MAX)
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -815,36 +829,85 @@ private fun khutbahAnnotated(
     }
 }
 
-/** زر دائرة صغير لتكبير/تصغير الخط — يخفت حين يبلغ السقف أو الأرضية */
+/**
+ * أيقونتا عدسة المكبرة مرسومتان متجهياً محلياً (أمر المالك 2026-12-26: «استبدل
+ * النص برمز/أيقونة بصرية تعبّر عن التكبير والتصغير بوضوح… بدون استخدام إيموجي»)
+ * — دائرةٌ بذراعٍ وعلامة زائد/ناقص، بلا أي اعتمادية أيقوناتٍ جديدة.
+ */
+private fun khutbahZoomIcon(withPlus: Boolean, name: String): ImageVector =
+    ImageVector.Builder(
+        name = name,
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(
+            fill = null,
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 1.9f,
+            strokeLineCap = StrokeCap.Round,
+        ) {
+            // العدسة — دائرة كاملة بذراعٍ سفلية
+            moveTo(17f, 10.5f)
+            arcTo(6.5f, 6.5f, 0f, false, false, 4f, 10.5f)
+            arcTo(6.5f, 6.5f, 0f, false, false, 17f, 10.5f)
+            moveTo(15.3f, 15.3f)
+            lineTo(20f, 20f)
+            if (withPlus) {
+                // علامة الزائد الرأسية
+                moveTo(10.5f, 7.7f)
+                lineTo(10.5f, 13.3f)
+            }
+            // الشريط الأفقي — زائدٌ مع الرأسية، ناقصٌ وحده
+            moveTo(7.7f, 10.5f)
+            lineTo(13.3f, 10.5f)
+        }
+    }.build()
+
+/** تكبير الخط — عدسة مكبرة بعلامة زائد */
+private val KhutbahZoomInIcon: ImageVector = khutbahZoomIcon(withPlus = true, name = "KhutbahZoomIn")
+
+/** تصغير الخط — عدسة مكبرة بعلامة ناقص */
+private val KhutbahZoomOutIcon: ImageVector = khutbahZoomIcon(withPlus = false, name = "KhutbahZoomOut")
+
+/**
+ * زر دائري أنيق لتكبير/تصغير الخط بهوية الثيم — أيقونة متجهية بدل النص،
+ * ويخفت الحدّ والرمز معاً حين يبلغ المقياس سقفَه أو أرضيّتَه.
+ */
 @Composable
-private fun KhutbahZoomChip(
-    label: String,
+private fun KhutbahZoomIconButton(
+    icon: ImageVector,
+    contentDescription: String,
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
     Box(
         modifier = Modifier
-            .size(34.dp)
+            .size(42.dp)
             .clip(CircleShape)
             .background(
                 if (enabled) {
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
                 } else {
-                    MaterialTheme.colorScheme.outline.copy(alpha = 0.08f)
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.04f)
                 },
+            )
+            .border(
+                1.dp,
+                MaterialTheme.colorScheme.primary.copy(
+                    alpha = if (enabled) 0.28f else 0.12f,
+                ),
+                CircleShape,
             )
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-            color = if (enabled) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.28f)
-            },
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 1f else 0.35f),
+            modifier = Modifier.size(22.dp),
         )
     }
 }

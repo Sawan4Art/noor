@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
@@ -620,6 +621,25 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), c
         // أول تشغيل: بناء منبهات الأذان للأيام القادمة فوراً
         viewModelScope.launch {
             runCatching { AlarmScheduler.reschedule(getApplication()) }
+        }
+        // v2.5.4 — تصحيح «سَرُّ» إلى «سِرُّ» في الخطبة المحفوظة (أمر المالك
+        // 2026-12-26): ترحيلٌ موجَّهٌ يُجرى مرةً عند الإقلاع — إن ضمّ العنوان
+        // أو النص الصيغةَ الخاطئة صُححت وقُرئت في المخزن فتظهر صحيحةً في
+        // العرض الكامل وفي محرر الإعدادات معاً
+        viewModelScope.launch {
+            runCatching {
+                // شرطٌ ينتظر وصول بيانات المخزن الحقيقية (لا الافتراضية) —
+                // وإن لم يجهّز المالك خطبةً يبقى الانتظار معلقاً بلا عملٍ
+                // ويلغى مع نطاق العمر بلا أي أثر
+                val s = repository.settings.first {
+                    it.khutbahTitle.isNotBlank() || it.khutbahText.isNotBlank()
+                }
+                val t = com.sawan4art.noor.domain.khutbah.KhutbahSirrFix.fix(s.khutbahTitle)
+                val x = com.sawan4art.noor.domain.khutbah.KhutbahSirrFix.fix(s.khutbahText)
+                if (t != s.khutbahTitle || x != s.khutbahText) {
+                    repository.setKhutbah(t, x)
+                }
+            }
         }
         // الويدجتات تُصحى مع فتح التطبيق — تخصيصٌ ومواقيت اليوم
         viewModelScope.launch {

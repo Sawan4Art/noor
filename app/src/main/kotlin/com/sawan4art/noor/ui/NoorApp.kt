@@ -176,6 +176,10 @@ private fun NoorRoot(
     // (الطبقتان في الرئيسية فقط — بطلب المالك: الأيقونة لا تظهر في كل الصفحات)
     val onHome = tab == NoorTab.PRAYER
     val dial = remember { ThemeDialState() }
+    // v2.5.4 — عرض خطبة الجمعة بالشاشة الكاملة: الحالة هنا في الجذر كي يُخفى
+    // مزلاج الثيم (أيقونة الشمس) ما دامت الشاشة مفتوحة — كان يُرسم بعد
+    // NoorBody فوق التراكب متداخلاً مع العنوان (أمر المالك 2026-12-26)
+    var khutbahOpen by remember { mutableStateOf(false) }
     val commitThemeFromDial: (Boolean) -> Unit = { light ->
         viewModel.setThemeMode(if (light) ThemeMode.LIGHT else ThemeMode.DARK)
     }
@@ -234,6 +238,8 @@ private fun NoorRoot(
                     khutbahTitle = uiState.settings.khutbahTitle,
                     khutbahText = uiState.settings.khutbahText,
                     khutbahImages = uiState.settings.khutbahImages,
+                    khutbahOpen = khutbahOpen,
+                    onKhutbahOpenChange = { khutbahOpen = it },
                     onSetKhutbah = viewModel::setKhutbah,
                     khutbahIntroTemplate = uiState.settings.khutbahIntroTemplate,
                     khutbahConclusionTemplate = uiState.settings.khutbahConclusionTemplate,
@@ -352,6 +358,8 @@ private fun NoorRoot(
                             khutbahTitle = uiState.settings.khutbahTitle,
                             khutbahText = uiState.settings.khutbahText,
                             khutbahImages = uiState.settings.khutbahImages,
+                            khutbahOpen = khutbahOpen,
+                            onKhutbahOpenChange = { khutbahOpen = it },
                             onSetKhutbah = viewModel::setKhutbah,
                             khutbahIntroTemplate = uiState.settings.khutbahIntroTemplate,
                             khutbahConclusionTemplate = uiState.settings.khutbahConclusionTemplate,
@@ -367,8 +375,10 @@ private fun NoorRoot(
             }
 
             // ===== المزلاج فوق كل شيء — السائل والتوهج الخافت والأيقونة والإيماءة =====
-            // في الرئيسية فقط (بطلب المالك) — بقية الصفحات بلا أيقونة ولا طبقة
-            if (onHome) {
+            // في الرئيسية فقط (بطلب المالك) — بقية الصفحات بلا أيقونة ولا طبقة،
+            // **ويُخفى كلياً ما دامت شاشة الخطبة الكاملة مفتوحة** — لا يظهر
+            // ولا يأخذ مساحة ولا يتداخل مع العنوان (أمر المالك 2026-12-26)
+            if (onHome && !khutbahOpen) {
                 NoorTheme(
                     themeMode = uiState.settings.themeMode,
                     accent = accent,
@@ -551,6 +561,9 @@ private fun NoorBody(
     khutbahEnabled: Boolean,
     /** تفعيل/إيقاف زر خطبة الجمعة */
     onSetKhutbahEnabled: (Boolean) -> Unit,
+    /** عرض الخطبة بالشاشة الكاملة — الحالة مرفوعة إلى الجذر كي يُخفى مزلاج الثيم أثناءها */
+    khutbahOpen: Boolean,
+    onKhutbahOpenChange: (Boolean) -> Unit,
     /** معرّف الشيخ المختار — قسم «أصوات الشيخ» في الإعدادات */
     reciterId: String,
     /** تغيير الشيخ المختار */
@@ -578,10 +591,7 @@ private fun NoorBody(
     // الغمر داخل المصحف — تحدَّث من شاشة المصحف نفسها وتُطفأ عند
     // تغيير التبويب كي لا يبقى الشريط مخفياً خارج القراءة
     var mushafImmersive by remember { mutableStateOf(false) }
-    // v2.5.4 — عرض خطبة الجمعة بالشاشة الكاملة: الحالة في الجذر كي يُرسَم
-    // التراكب فوق شريط التنقل نفسه — نافذة Dialog المستقلة أُلغيت لئلا
-    // تُنسَق أعرض من الشاشة على الأجهزة المصابة (بلاغ المالك 2026-12-25)
-    var khutbahOpen by remember { mutableStateOf(false) }
+    // khutbahOpen معلَمٌ مرفوعٌ من الجذر كي يُخفى مزلاج الثيم أثناء العرض (v2.5.4)
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
@@ -619,7 +629,7 @@ private fun NoorBody(
                         isDark = isDark,
                         khutbahEnabled = khutbahEnabled,
                         khutbahOpen = khutbahOpen,
-                        onKhutbahOpenChange = { khutbahOpen = it },
+                        onKhutbahOpenChange = onKhutbahOpenChange,
                     )
                     NoorTab.TASBIH -> MisbahaScreen()
                     NoorTab.ADHKAR -> AzkarScreen(onExitTab = { onTab(NoorTab.PRAYER) })
@@ -694,7 +704,7 @@ private fun NoorBody(
                 savedTitle = khutbahTitle,
                 savedText = khutbahText,
                 savedImages = khutbahImages,
-                onDismiss = { khutbahOpen = false },
+                onDismiss = { onKhutbahOpenChange(false) },
             )
         }
     }
