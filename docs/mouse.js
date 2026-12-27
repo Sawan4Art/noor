@@ -224,7 +224,7 @@ bar = document.createElement('div'); bar.dir = ARABIC ? 'rtl' : 'ltr'; bar.style
 const b = document.createElement('button'); b.type = 'button'; b.textContent = ARABIC ? 'تخطّي' : 'Skip'; b.style.cssText = 'all:unset;cursor:pointer;background:linear-gradient(180deg,#E2C67F,#B8943F);color:#17251F;border:1px solid rgba(255,255,255,.28);box-shadow:0 3px 12px rgba(184,148,63,.28);font-weight:800;border-radius:9px;padding:8px 14px'; b.onclick = stop; bar.append(b); bar.firstChild.textContent = '…';
 addEventListener('visibilitychange', resumeWakeLock); holdScreenAwake();
 const bg = [getComputedStyle(document.body).backgroundColor, getComputedStyle(document.documentElement).backgroundColor].find(solid) || 'rgb(255,255,255)'; const m = (bg.match(/[\d.]+/g) || [255, 255, 255]).map(Number); light = /^rgb/.test(bg) ? m[0] * 0.3 + m[1] * 0.59 + m[2] * 0.11 > 128 : m[0] > 0.6;
-scan(); if (tasks.length < 3) return stop();
+scan(); // Keep the animation alive even on pages with fewer than three detectable elements.
 hidden = supportsHighlights ? new Highlight() : null; if (hidden) CSS.highlights.set('mouse-js', hidden); layer.append(canvas, bar); document.body.append(layer);
 for (const t of tasks) { if (t.chars) cover(t, 0); if (t.hides) css(t.el, 'visibility', 'hidden'); }
 agents = Array.from({ length: CURSORS }, (_, i) => { const g = Math.floor(i / 5) * 1.7 + (i % 5) * 0.16; return { i, x: vw / 2 + Math.cos(g) * 90, y: vh / 2 + Math.sin(g) * 90, vx: 0, vy: 0, wide: Math.random(), color: COLOR, icon: 'arrow', press: 0, turn: 0, trail: [] }; });
