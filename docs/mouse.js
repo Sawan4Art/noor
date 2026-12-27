@@ -224,7 +224,7 @@ try { sessionStorage.setItem('mouse-js', '1'); } catch { /* private window */ }
 try {
 window.scrollTo(0, 0);
 vw = document.documentElement.clientWidth; vh = innerHeight; dpr = Math.min(2, devicePixelRatio || 1); maxY = Math.max(0, document.documentElement.scrollHeight - vh);
-style = document.createElement('style'); style.textContent = `::highlight(mouse-js){color:transparent;-webkit-text-fill-color:transparent;text-shadow:none}html{scroll-behavior:auto!important}body *{transition:none!important}`; document.head.append(style);
+style = document.createElement('style'); style.textContent = `::highlight(mouse-js){color:transparent;-webkit-text-fill-color:transparent;text-shadow:none}html{scroll-behavior:auto!important;cursor:none!important}html *,body,body *{cursor:none!important;transition:none!important}`; document.head.append(style);
 layer = document.createElement('div'); layer.setAttribute('aria-hidden', 'true'); layer.style.cssText = `position:fixed;inset:0;z-index:${TOP};pointer-events:none`;
 canvas = document.createElement('canvas'); canvas.width = vw * dpr; canvas.height = vh * dpr; canvas.style.cssText = `position:absolute;left:0;top:0;width:${vw}px;height:${vh}px`; ctx = canvas.getContext('2d');
 bar = document.createElement('div'); bar.dir = ARABIC ? 'rtl' : 'ltr'; bar.style.cssText = 'position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;gap:14px;align-items:center;height:44px;padding:0 16px;border-radius:14px;background:linear-gradient(135deg,#1B3A32,#0C1512);color:#F2EDE0;border:1px solid rgba(184,148,63,.55);box-shadow:0 8px 28px rgba(0,0,0,.28);font:600 14px/1 system-ui,sans-serif;white-space:nowrap;pointer-events:auto'; bar.append(document.createElement('span'));
