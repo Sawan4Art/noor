@@ -17,7 +17,7 @@ const able = typeof Highlight === 'function' && window.CSS && CSS.highlights && 
 if (!able || window.mouseJs || (!forced && ((seen && opt.repeat !== 'always') || location.hash))) return;
 window.mouseJs = { state: 'waiting' };
 const CURSORS = Math.min(40, Math.max(3, parseInt(opt.cursors, 10) || 18)), COLOR = opt.color || '#2A44E0';
-const STEP = 1 / 120, SIZE = 1.25, TOP = 2147483000;
+const STEP = 1 / 120, TIME_SCALE = 0.55, SIZE = 1.25, TOP = 2147483000;
 const COLORS = ['#8C9BFF', '#7BE0C3', '#FFB38A', '#FFE08A', '#F59BC1', '#9AD8FF', '#C7A6FF', '#B8F08C'];
 const MEDIA = 'img,video,canvas,iframe,input,textarea,select,picture,object,embed,audio,progress,meter';
 const ARABIC = (document.documentElement.lang || '').startsWith('ar') || document.documentElement.dir === 'rtl';
@@ -145,14 +145,14 @@ const u = Math.hypot(ux, uy) || 1, v = (330 + 60 * Math.sin(now * 0.9 + a.i * 0.
 a.vx += ((ux / u) * v - a.vx) * k; a.vy += ((uy / u) * v - a.vy) * k; a.x += a.vx * STEP; a.y += a.vy * STEP; a.turn = Math.atan2(a.vy, a.vx);
 }
 function step() {
-now += STEP;
+now += STEP * TIME_SCALE;
 if (mode === 'idle') { for (const a of agents) orbit(a, vw / 2, vh / 2, Math.min(104, vw / 4), 9); if (now > 1.1) { mode = 'build'; builtAt = now; for (const a of agents) { a.vx = a.vy = 0; run(work(a)); } } }
 if (mode === 'build') {
 const open = tasks.filter((t) => t.state !== 'done');
 if (FULL) { const top = open.filter((t) => !t.fixed && t.r.y < scroll + vh * 0.6).length, target = !speed && (now - builtAt < 2.6 || top > 2) ? 0 : top > 9 ? 30 : top > 4 ? 72 : 120; speed += (target - speed) * STEP * 1.8; if (speed < 0.5 && !target) speed = 0; scroll = Math.min(maxY, scroll + speed * STEP); }
 if (!open.length && (!FULL || scroll >= maxY - 0.5)) { mode = 'end'; endAt = now; giveBack(); bar.remove(); for (const a of agents) { a.vx = Math.cos(a.i) * 160; a.vy = Math.sin(a.i) * 160; } }
 }
-if (mode === 'end') { const c = pointer || { x: vw / 2, y: vh / 2 }; for (const a of agents) orbit(a, c.x, c.y, Math.min(92, vw / 5), 3); if (now - endAt > (FULL ? 9 : 6)) return stop(); }
+if (mode === 'end') { const target = document.querySelector('.btn-big.js-dl, .js-dl'); const r = target && target.getBoundingClientRect(); const c = r && r.width && r.height ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : (pointer || { x: vw / 2, y: vh / 2 }); for (const a of agents) { orbit(a, c.x, c.y, Math.min(58, vw / 7), 3); a.turn = Math.atan2(c.y - a.y, c.x - a.x) - Math.PI * 0.75; } if (now - endAt > (FULL ? 12 : 8)) return stop(); }
 for (const p of procs) p.dead = p.gen.next().done; procs = procs.filter((p) => !p.dead); fx = fx.filter((f) => !f.dead);
 for (const a of agents) { a.trail.push(a.x, a.y); if (a.trail.length > 12) a.trail.splice(0, 2); }
 }
@@ -169,7 +169,7 @@ if (s.handles) { ctx.fillStyle = '#fff'; for (const [i, j] of [[x, y], [x + s.w,
 if (s.badge && s.w > 14) { const text = `${Math.round(s.w)} × ${Math.round(s.h)}`, m = clamp(x + s.w / 2, 46, vw - 46), b = Math.min(y + s.h + 8, vh - 24); ctx.font = '600 11px ui-monospace, Menlo, Consolas, monospace'; ctx.direction = 'ltr'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const w = ctx.measureText(text).width + 12; ctx.fillStyle = COLOR; rr(m - w / 2, b, w, 18, 4); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(text, m, b + 9.5); }
 }
 function icon(a, x, y, alpha) {
-ctx.save(); ctx.globalAlpha = alpha * (mode === 'end' ? clamp((FULL ? 9 : 6) - (now - endAt), 0, 1) : 1); ctx.translate(x, y); const k = SIZE * (a.press ? 0.84 : 1); ctx.scale(k, k); ctx.lineJoin = ctx.lineCap = 'round'; ctx.fillStyle = a.color; const edge = light ? '#1B1D2A' : '#fff'; ctx.strokeStyle = edge;
+ctx.save(); ctx.globalAlpha = alpha * (mode === 'end' ? clamp((FULL ? 12 : 8) - (now - endAt), 0, 1) : 1); ctx.translate(x, y); const k = SIZE * (a.press ? 0.84 : 1); ctx.scale(k, k); ctx.lineJoin = ctx.lineCap = 'round'; ctx.fillStyle = a.color; const edge = light ? '#1B1D2A' : '#fff'; ctx.strokeStyle = edge;
 const poly = (pts) => { ctx.beginPath(); for (const p of pts) ctx.lineTo(...p); ctx.closePath(); ctx.lineWidth = light ? 2.4 : 3; ctx.stroke(); ctx.fill(); }, lines = (l) => { for (const [w, c] of [[5, edge], [2.2, a.color]]) { ctx.lineWidth = w; ctx.strokeStyle = c; ctx.beginPath(); for (const [i, j, m, n] of l) { ctx.moveTo(i, j); ctx.lineTo(m, n); } ctx.stroke(); } };
 if (a.icon === 'cross') lines([[-9, 0, 9, 0], [0, -9, 0, 9]]); else if (a.icon === 'text') lines([[-4, -9, 4, -9], [0, -9, 0, 9], [-4, 9, 4, 9]]); else if (a.icon === 'pen') poly([[0, 0], [3, -11], [9, -16], [15, -10], [10, -4]]);
 else { if (mode !== 'build') ctx.rotate(a.turn + Math.PI * 0.75); poly([[0, 0], [4.6, 16.4], [8.2, 9.4], [15.6, 6.4]]); }
@@ -210,7 +210,7 @@ hidden = new Highlight(); CSS.highlights.set('mouse-js', hidden); layer.append(c
 for (const t of tasks) { if (t.chars) cover(t, 0); if (t.hides) css(t.el, 'visibility', 'hidden'); }
 agents = Array.from({ length: CURSORS }, (_, i) => { const g = Math.floor(i / 5) * 1.7 + (i % 5) * 0.16; return { i, x: vw / 2 + Math.cos(g) * 90, y: vh / 2 + Math.sin(g) * 90, vx: 0, vy: 0, wide: Math.random(), color: COLORS[i % COLORS.length], icon: 'arrow', press: 0, turn: 0, trail: [] }; });
 for (const e of EVENTS) addEventListener(e, skip, { capture: true, passive: true }); addEventListener('pointermove', move, { passive: true }); addEventListener('resize', stop);
-guard = setTimeout(stop, FULL ? 180000 : 25000); // whatever happens, the page comes back
+guard = setTimeout(stop, FULL ? 240000 : 90000); // whatever happens, the page comes back
 mode = 'idle'; window.mouseJs = { state: 'playing', stop, get mode() { return mode; }, get parts() { return tasks.length; }, get left() { return tasks.filter((t) => t.state !== 'done').length; }, get took() { return (mode === 'end' ? endAt : now) - builtAt; } };
 let last = 0, owed = 0; const loop = (t) => { if (over) return; try { owed += last ? Math.min((t - last) / 1000, 0.1) : 0; last = t; while (owed >= STEP && !over) { owed -= STEP; step(); } if (!over) draw(); } catch (e) { stop(); console.warn('mouse.js stopped:', e); return; } requestAnimationFrame(loop); }; requestAnimationFrame(loop);
 } catch (e) { stop(); console.warn('mouse.js stopped:', e); }
