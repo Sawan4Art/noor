@@ -160,7 +160,7 @@ now += STEP * TIME_SCALE;
 if (mode === 'idle') { for (const a of agents) orbit(a, vw / 2, vh / 2, Math.min(104, vw / 4), 9); if (now > 1.1) { mode = 'build'; builtAt = now; for (const a of agents) { a.vx = a.vy = 0; run(work(a)); } } }
 if (mode === 'build') {
 const open = tasks.filter((t) => t.state !== 'done');
-if (FULL) { const pending = open.some((t) => !t.fixed && t.r.y < scroll + vh * 0.72 && t.r.y + t.r.h > scroll - vh * 0.1), target = pending || now - builtAt < 2.6 ? 0 : 42; speed += (target - speed) * STEP * 2.4; if (speed < 0.5 && !target) speed = 0; scroll = Math.min(maxY, scroll + speed * STEP); }
+if (FULL) { const top = open.filter((t) => !t.fixed && t.r.y < scroll + vh * 0.6).length, target = !speed && (now - builtAt < 2.6 || top > 2) ? 0 : top > 9 ? 30 : top > 4 ? 72 : 120; speed += (target - speed) * STEP * 1.8; if (speed < 0.5 && !target) speed = 0; scroll = Math.min(maxY, scroll + speed * STEP); }
 if (!open.length && (!FULL || scroll >= maxY - 0.5)) { mode = 'end'; endAt = now; giveBack(); bar.remove(); for (const a of agents) { a.vx = Math.cos(a.i) * 160; a.vy = Math.sin(a.i) * 160; } }
 }
 if (mode === 'end') { const target = document.querySelector('.btn-big.js-dl, .js-dl'); const r = target && target.getBoundingClientRect(); const c = r && r.width && r.height ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : (pointer || { x: vw / 2, y: vh / 2 }); for (const a of agents) { orbit(a, c.x, c.y, Math.min(58, vw / 7), 3); a.turn = Math.atan2(c.y - a.y, c.x - a.x) - Math.PI * 0.75; } if (now - endAt > (FULL ? 12 : 8)) return stop(); }
