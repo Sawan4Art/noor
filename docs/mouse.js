@@ -195,10 +195,10 @@ if (over) return; over = true; clearTimeout(guard); giveBack(); if (layer) layer
 for (const e of EVENTS) removeEventListener(e, skip, true); removeEventListener('pointermove', move); removeEventListener('resize', stop); window.mouseJs.state = 'finished';
 }
 function begin() {
-if (!forced && scrollY > 10) return; // the visitor already started reading
+// FULL mode always starts at the top, even when the browser restores a previous scroll position.
 try { sessionStorage.setItem('mouse-js', '1'); } catch { /* private window */ }
 try {
-if (forced) scrollTo({ top: 0, behavior: 'instant' });
+scrollTo({ top: 0, behavior: 'instant' });
 vw = document.documentElement.clientWidth; vh = innerHeight; dpr = Math.min(2, devicePixelRatio || 1); maxY = Math.max(0, document.documentElement.scrollHeight - vh);
 style = document.createElement('style'); style.textContent = `::highlight(mouse-js){color:transparent;-webkit-text-fill-color:transparent;text-shadow:none}html{scroll-behavior:auto!important}body *{transition:none!important}`; document.head.append(style);
 layer = document.createElement('div'); layer.setAttribute('aria-hidden', 'true'); layer.style.cssText = `position:fixed;inset:0;z-index:${TOP};pointer-events:none`;
