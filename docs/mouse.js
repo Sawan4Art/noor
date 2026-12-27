@@ -210,7 +210,16 @@ scan(); if (tasks.length < 3) return stop();
 hidden = supportsHighlights ? new Highlight() : null; if (hidden) CSS.highlights.set('mouse-js', hidden); layer.append(canvas, bar); document.body.append(layer);
 for (const t of tasks) { if (t.chars) cover(t, 0); if (t.hides) css(t.el, 'visibility', 'hidden'); }
 agents = Array.from({ length: CURSORS }, (_, i) => { const g = Math.floor(i / 5) * 1.7 + (i % 5) * 0.16; return { i, x: vw / 2 + Math.cos(g) * 90, y: vh / 2 + Math.sin(g) * 90, vx: 0, vy: 0, wide: Math.random(), color: COLORS[i % COLORS.length], icon: 'arrow', press: 0, turn: 0, trail: [] }; });
-for (const e of EVENTS) addEventListener(e, skip, { capture: true, passive: true }); addEventListener('pointermove', move, { passive: true }); addEventListener('resize', stop);
+for (const e of EVENTS) addEventListener(e, skip, { capture: true, passive: true }); addEventListener('pointermove', move, { passive: true });
+addEventListener('resize', () => {
+if (over || !canvas || !ctx) return;
+const oldY = scroll;
+vw = document.documentElement.clientWidth; vh = innerHeight; dpr = Math.min(2, devicePixelRatio || 1);
+maxY = Math.max(0, document.documentElement.scrollHeight - vh);
+scroll = clamp(oldY, 0, maxY);
+canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr);
+canvas.style.width = vw + 'px'; canvas.style.height = vh + 'px';
+}, { passive: true });
 guard = setTimeout(stop, FULL ? 240000 : 90000); // whatever happens, the page comes back
 mode = 'idle'; window.mouseJs = { state: 'playing', stop, get mode() { return mode; }, get parts() { return tasks.length; }, get left() { return tasks.filter((t) => t.state !== 'done').length; }, get took() { return (mode === 'end' ? endAt : now) - builtAt; } };
 let last = 0, owed = 0; const loop = (t) => { if (over) return; try { owed += last ? Math.min((t - last) / 1000, 0.1) : 0; last = t; while (owed >= STEP && !over) { owed -= STEP; step(); } if (!over) draw(); } catch (e) { stop(); console.warn('mouse.js stopped:', e); return; } requestAnimationFrame(loop); }; requestAnimationFrame(loop);
