@@ -11,21 +11,20 @@
 (() => {
 'use strict';
 const me = document.currentScript, opt = (me && me.dataset) || {};
-const query = new URLSearchParams(location.search), forced = query.has('mouse'), FULL = true;
+const query = new URLSearchParams(location.search), forced = query.has('mouse'), FULL = true; // always draw the full page with automatic scrolling
 let seen = false; try { seen = !!sessionStorage.getItem('mouse-js'); } catch { /* private window */ }
-const HAS_HIGHLIGHT = typeof Highlight === 'function' && !!(window.CSS && CSS.highlights);
-const able = true;
-if (window.mouseJs || (!forced && seen && opt.repeat !== 'always')) return;
+const supportsHighlights = typeof Highlight === 'function' && !!(window.CSS && CSS.highlights);
+const reducedMotion = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+if (window.mouseJs || (!forced && ((seen && opt.repeat !== 'always') || location.hash))) return;
 window.mouseJs = { state: 'waiting' };
 const CURSORS = 10, COLOR = '#D7A83E';
-const STEP = 1 / 120, SIZE = 1.25, TOP = 2147483000;
-const COLORS = [COLOR];
+const STEP = 1 / 120, TIME_SCALE = 0.55, SIZE = 1.25, TOP = 2147483000;
 const MEDIA = 'img,video,canvas,iframe,input,textarea,select,picture,object,embed,audio,progress,meter';
 const ARABIC = (document.documentElement.lang || '').startsWith('ar') || document.documentElement.dir === 'rtl';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), out = (t) => 1 - (1 - t) ** 3, inOut = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 const rand = (a, b) => a + Math.random() * (b - a);
 let vw, vh, dpr, maxY, mode, now = 0, builtAt = 0, endAt = 0, scroll = 0, speed = 0, light = false, pointer = null, over = false;
-let tasks = [], agents = [], fx = [], procs = [], layer, canvas, ctx, bar, style, hidden, guard;
+let tasks = [], agents = [], fx = [], procs = [], layer, canvas, ctx, bar, style, hidden, guard, wakeLock = null;
 const saved = new Map(); // element -> its own inline values, put back at the end
 // ---------------------------------------------------------------- read the finished page
 const solid = (v) => v && v !== 'transparent' && !/rgba\([^)]*,\s*0\)$|\/\s*0\)$/.test(v);
@@ -63,7 +62,7 @@ if (big && !backdrop && s.display !== 'contents' && paints(s)) p = push({ kind: 
 if (words(el)) {
 const chars = letters(el, fixed);
 if (chars.length) { const xs = chars.map((c) => c.x), top = Math.min(...chars.map((c) => c.y)), x = Math.min(...xs) - 6;
-p = push({ kind: 'text', el, r: { x, y: top, w: Math.max(...xs) - x + 8, h: Math.max(...chars.map((c) => c.y + c.h)) - top }, parent: p, fixed, chars, hides: !HAS_HIGHLIGHT || (!(p && p.el === el) && !backdrop), ink: s.color }); }
+p = push({ kind: 'text', el, r: { x, y: top, w: Math.max(...xs) - x + 8, h: Math.max(...chars.map((c) => c.y + c.h)) - top }, parent: p, fixed, chars, hides: !(p && p.el === el) && !backdrop, ink: s.color }); }
 for (const c of el.children) inner(c, p, fixed);
 } else for (const c of el.children) visit(c, p, fixed);
 };
@@ -78,7 +77,7 @@ tasks.sort((a, b) => Math.round(a.r.y / 36) - Math.round(b.r.y / 36) || (ARABIC 
 }
 // ---------------------------------------------------------------- hide and show, always reversible
 const css = (el, k, v) => { if (!saved.has(el)) saved.set(el, { style: el.getAttribute('style') }); el.style.setProperty(k, v, 'important'); };
-const cover = (t, from) => { if (t.range) hidden.delete(t.range); t.range = null; const c = t.chars[from]; if (!c) return; const last = t.chars[t.chars.length - 1], g = document.createRange(); g.setStart(c.n, c.i); g.setEnd(last.n, last.i + 1); t.range = g; hidden.add(g); };
+const cover = (t, from) => { if (!hidden) return; if (t.range) hidden.delete(t.range); t.range = null; const c = t.chars[from]; if (!c) return; const last = t.chars[t.chars.length - 1], g = document.createRange(); g.setStart(c.n, c.i); g.setEnd(last.n, last.i + 1); t.range = g; hidden.add(g); };
 const reveal = (t) => { if (t.hides) css(t.el, 'visibility', 'visible'); };
 const done = (t) => { t.state = 'done'; if (t.chars) cover(t, Infinity); if (t.cut) { css(t.el, 'clip-path', t.clip); t.cut = false; } reveal(t); };
 const cut = (t, v) => { if (!t.cut) { t.clip = getComputedStyle(t.el).clipPath; t.cut = true; } css(t.el, 'clip-path', v); };
@@ -115,7 +114,7 @@ done(t); fade(s, 0.15);
 },
 *text(a, t) {
 const c = t.chars, n = c.length, f = c[0], dy = () => (t.fixed ? 0 : scroll);
-yield* go(a, () => f.x + (f.rtl ? 10 : -10), () => f.y - dy() + f.h * 0.6); a.icon = 'text'; cover(t, 0); if (HAS_HIGHLIGHT) reveal(t);
+yield* go(a, () => f.x + (f.rtl ? 10 : -10), () => f.y - dy() + f.h * 0.6); a.icon = 'text'; cover(t, 0); reveal(t);
 const s = { t, w: t.r.w, h: t.r.h, right: true, a: 1, grey: 0 }, caret = { caret: true, color: t.ink, x: 0, y: 0, h: 0 }; fx.push(s, caret); let shown = 0;
 yield* tween(clamp(n / 62, 0.22, 1.5), (k) => { const m = Math.min(n, Math.ceil(k * n)); if (m !== shown) cover(t, (shown = m)); const l = c[Math.max(0, m - 1)]; caret.x = l.x; caret.y = l.y - dy(); caret.h = l.h; a.x += (l.x + (l.rtl ? -12 : 12) - a.x) * 0.35; a.y += (l.y - dy() + l.h * 0.75 - a.y) * 0.35; });
 done(t); s.handles = true; s.badge = n > 12; run((function* () { yield* wait(0.16); caret.dead = true; fade(s, 0.2); })());
@@ -130,11 +129,22 @@ a.press = 0; done(t); run((function* () { yield* tween(0.35, (k) => { s.a = 1 - 
 const front = () => scroll + vh * 0.9;
 const ready = (t) => t.state === 'wait' && (!t.parent || t.parent.state === 'done') && !(t.kind === 'copy' && t.from.state !== 'done') && (!FULL || t.fixed || t.r.y < front() || scroll >= maxY - 1);
 function pick(a) { let best = null, cost = Infinity, rank = 0; for (const t of tasks) { if (!ready(t)) continue; const c = Math.hypot(X(t) + t.r.w * 0.8 - a.x, Y(t) - a.y) / 1000 + rank * 0.1; if (c < cost) { cost = c; best = t; } if (++rank > 14) break; } return best; }
+function* strike(a, t) {
+const tx = () => X(t) + Math.min(t.r.w * 0.5, Math.max(18, t.r.w * 0.22));
+const ty = () => Y(t) + Math.min(t.r.h * 0.28, 34);
+ a.swing = -0.9; yield* go(a, tx, ty);
+ for (let n = 0; n < 2; n++) {
+   yield* tween(0.18, k => { a.swing = -0.95 + 1.75 * out(k); a.press = k > 0.72 ? 1 : 0; });
+   a.press = 0; yield* wait(0.07);
+   yield* tween(0.13, k => { a.swing = 0.8 - 1.75 * out(k); });
+ }
+ a.swing = 0;
+}
 function* work(a) {
 yield* wait(a.i * 0.018);
 while (mode === 'build') {
 const t = pick(a); a.icon = 'arrow';
-if (t) { t.state = 'busy'; yield* MOVES[t.kind](a, t); a.icon = 'arrow'; continue; }
+if (t) { t.state = 'busy'; yield* strike(a, t); yield* MOVES[t.kind](a, t); a.icon = 'arrow'; continue; }
 const x = rand(vw * 0.08, vw * 0.92), y = rand(vh * 0.3, vh - 90); yield* go(a, () => x, () => y, rand(0.6, 1.2)); yield* wait(rand(0.05, 0.25));
 }
 }
@@ -146,19 +156,19 @@ const u = Math.hypot(ux, uy) || 1, v = (330 + 60 * Math.sin(now * 0.9 + a.i * 0.
 a.vx += ((ux / u) * v - a.vx) * k; a.vy += ((uy / u) * v - a.vy) * k; a.x += a.vx * STEP; a.y += a.vy * STEP; a.turn = Math.atan2(a.vy, a.vx);
 }
 function step() {
-now += STEP;
+now += STEP * TIME_SCALE;
 if (mode === 'idle') { for (const a of agents) orbit(a, vw / 2, vh / 2, Math.min(104, vw / 4), 9); if (now > 1.1) { mode = 'build'; builtAt = now; for (const a of agents) { a.vx = a.vy = 0; run(work(a)); } } }
 if (mode === 'build') {
 const open = tasks.filter((t) => t.state !== 'done');
-if (FULL) { const top = open.filter((t) => !t.fixed && t.r.y < scroll + vh * 0.6).length; const target = !speed && (now - builtAt < 2.6 || top > 2) ? 0 : top > 9 ? 30 : top > 4 ? 72 : 120; speed += (target - speed) * STEP * 1.8; if (speed < 0.5 && !target) speed = 0; scroll = Math.min(maxY, scroll + speed * STEP); }
+if (FULL) { const top = open.filter((t) => !t.fixed && t.r.y < scroll + vh * 0.6).length, target = !speed && (now - builtAt < 2.6 || top > 2) ? 0 : top > 9 ? 30 : top > 4 ? 72 : 120; speed += (target - speed) * STEP * 1.8; if (speed < 0.5 && !target) speed = 0; scroll = Math.min(maxY, scroll + speed * STEP); }
 if (!open.length && (!FULL || scroll >= maxY - 0.5)) { mode = 'end'; endAt = now; giveBack(); bar.remove(); for (const a of agents) { a.vx = Math.cos(a.i) * 160; a.vy = Math.sin(a.i) * 160; } }
 }
-if (mode === 'end') { const c = pointer || { x: vw / 2, y: vh / 2 }; for (const a of agents) orbit(a, c.x, c.y, Math.min(92, vw / 5), 3); if (now - endAt > (FULL ? 9 : 6)) return stop(); }
+if (mode === 'end') { const target = document.querySelector('.btn-big.js-dl, .js-dl'); const r = target && target.getBoundingClientRect(); const c = r && r.width && r.height ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : (pointer || { x: vw / 2, y: vh / 2 }); for (const a of agents) { orbit(a, c.x, c.y, Math.min(58, vw / 7), 3); a.turn = Math.atan2(c.y - a.y, c.x - a.x) - Math.PI * 0.75; } if (now - endAt > (FULL ? 12 : 8)) return stop(); }
 for (const p of procs) p.dead = p.gen.next().done; procs = procs.filter((p) => !p.dead); fx = fx.filter((f) => !f.dead);
 for (const a of agents) { a.trail.push(a.x, a.y); if (a.trail.length > 12) a.trail.splice(0, 2); }
 }
 // ---------------------------------------------------------------- drawing
-const rr = (x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, Math.max(0, w), Math.max(0, h), Math.max(0, Math.min(r || 0, w / 2, h / 2))); };
+const rr = (x, y, w, h, r) => { w=Math.max(0,w); h=Math.max(0,h); r=Math.max(0,Math.min(r||0,w/2,h/2)); ctx.beginPath(); ctx.moveTo(x+r,y); ctx.lineTo(x+w-r,y); ctx.quadraticCurveTo(x+w,y,x+w,y+r); ctx.lineTo(x+w,y+h-r); ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h); ctx.lineTo(x+r,y+h); ctx.quadraticCurveTo(x,y+h,x,y+h-r); ctx.lineTo(x,y+r); ctx.quadraticCurveTo(x,y,x+r,y); ctx.closePath(); };
 function drawFx(s) {
 if (s.caret) { ctx.globalAlpha = 1; ctx.fillStyle = s.color; ctx.fillRect(s.x - 1, s.y + s.h * 0.1, 2, s.h * 0.8); return; }
 if (s.copy) { const { w, h } = s.f.r; ctx.globalAlpha = s.a * 0.35; ctx.fillStyle = light ? '#D5D8E4' : '#565967'; rr(s.x, s.y, w, h, s.f.round); ctx.fill(); ctx.globalAlpha = s.a; ctx.strokeStyle = '#FF7A59'; ctx.lineWidth = 2; ctx.stroke(); rr(X(s.f), Y(s.f), w, h, s.f.round); ctx.stroke(); return; }
@@ -170,7 +180,7 @@ if (s.handles) { ctx.fillStyle = '#fff'; for (const [i, j] of [[x, y], [x + s.w,
 if (s.badge && s.w > 14) { const text = `${Math.round(s.w)} × ${Math.round(s.h)}`, m = clamp(x + s.w / 2, 46, vw - 46), b = Math.min(y + s.h + 8, vh - 24); ctx.font = '600 11px ui-monospace, Menlo, Consolas, monospace'; ctx.direction = 'ltr'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const w = ctx.measureText(text).width + 12; ctx.fillStyle = COLOR; rr(m - w / 2, b, w, 18, 4); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(text, m, b + 9.5); }
 }
 function icon(a, x, y, alpha) {
-ctx.save(); ctx.globalAlpha = alpha * (mode === 'end' ? clamp((FULL ? 9 : 6) - (now - endAt), 0, 1) : 1); ctx.translate(x, y); const k = SIZE * (a.press ? 0.84 : 1); ctx.scale(k, k); ctx.lineJoin = ctx.lineCap = 'round'; ctx.fillStyle = a.color; const edge = light ? '#1B1D2A' : '#fff'; ctx.strokeStyle = edge;
+ctx.save(); ctx.globalAlpha = alpha * (mode === 'end' ? clamp((FULL ? 12 : 8) - (now - endAt), 0, 1) : 1); ctx.translate(x, y); const k = SIZE * (a.press ? 0.84 : 1); ctx.scale(k, k); ctx.lineJoin = ctx.lineCap = 'round'; ctx.fillStyle = a.color; const edge = light ? '#1B1D2A' : '#fff'; ctx.strokeStyle = edge;
 const poly = (pts) => { ctx.beginPath(); for (const p of pts) ctx.lineTo(...p); ctx.closePath(); ctx.lineWidth = light ? 2.4 : 3; ctx.stroke(); ctx.fill(); }, lines = (l) => { for (const [w, c] of [[5, edge], [2.2, a.color]]) { ctx.lineWidth = w; ctx.strokeStyle = c; ctx.beginPath(); for (const [i, j, m, n] of l) { ctx.moveTo(i, j); ctx.lineTo(m, n); } ctx.stroke(); } };
 if (a.icon === 'cross') lines([[-9, 0, 9, 0], [0, -9, 0, 9]]); else if (a.icon === 'text') lines([[-4, -9, 4, -9], [0, -9, 0, 9], [-4, 9, 4, 9]]); else if (a.icon === 'pen') poly([[0, 0], [3, -11], [9, -16], [15, -10], [10, -4]]);
 else { if (mode !== 'build') ctx.rotate(a.turn + Math.PI * 0.75); poly([[0, 0], [4.6, 16.4], [8.2, 9.4], [15.6, 6.4]]); }
@@ -179,46 +189,56 @@ ctx.restore();
 function draw() {
 ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, vw, vh); for (const f of fx) drawFx(f);
 for (const a of agents) { const n = a.trail; if (mode === 'build' && n.length >= 12 && Math.hypot(a.x - n[0], a.y - n[1]) > 26) { icon(a, n[2], n[3], 0.14); icon(a, n[6], n[7], 0.28); } icon(a, a.x, a.y, 1); }
-if (mode === 'build') { bar.firstChild.textContent = ARABIC ? `${CURSORS} ماوس بيرسموا الصفحة` : `${CURSORS} cursors are drawing this page`; if (FULL) scrollTo(0, scroll); }
+if (mode === 'build') { bar.firstChild.textContent = ARABIC ? 'جاري بناء الصفحة بالماوسات الذهبية' : 'Building the page with golden cursors'; if (FULL) scrollTo(0, scroll); }
 }
 // ---------------------------------------------------------------- give the page back exactly as it was
 function giveBack() {
-if (hidden) hidden.clear(); if (HAS_HIGHLIGHT) CSS.highlights.delete('mouse-js');
+if (hidden) hidden.clear(); if (supportsHighlights) CSS.highlights.delete('mouse-js');
 for (const [el, s] of saved) { if (s.style === null) { el.setAttribute('style', ''); el.removeAttribute('style'); } else el.setAttribute('style', s.style); } saved.clear();
 if (style) style.remove();
 }
-const blockScroll = (e) => { if (mode === 'build' && !(bar && bar.contains(e.target))) e.preventDefault(); };
+const EVENTS = []; // لا يتوقف التاثير بسبب اللمس أو الضغط أو التمرير؛ زر تخطي وحده يوقفه.
+const skip = () => { if (mode !== 'end') stop(); };
 const move = (e) => { if (e.pointerType !== 'touch') pointer = { x: e.clientX, y: e.clientY }; };
+async function holdScreenAwake() {
+  if (!('wakeLock' in navigator) || document.visibilityState !== 'visible' || over) return;
+  try { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } catch (_) { /* unsupported or denied */ }
+}
+const resumeWakeLock = () => { if (document.visibilityState === 'visible' && !over) holdScreenAwake(); };
 function stop() {
 if (over) return; over = true; clearTimeout(guard); giveBack(); if (layer) layer.remove();
-removeEventListener('wheel', blockScroll, true); removeEventListener('touchmove', blockScroll, true); removeEventListener('pointermove', move); removeEventListener('resize', stop); window.mouseJs.state = 'finished';
+if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+removeEventListener('visibilitychange', resumeWakeLock);
+for (const e of EVENTS) removeEventListener(e, skip, true); removeEventListener('pointermove', move); removeEventListener('resize', stop); window.mouseJs.state = 'finished';
 }
 function begin() {
-try { scrollTo(0, 0); } catch { /* ignore */ }
-scroll = 0;
+// FULL mode always starts at the top, even when the browser restores a previous scroll position.
 try { sessionStorage.setItem('mouse-js', '1'); } catch { /* private window */ }
 try {
-if (forced) scrollTo({ top: 0, behavior: 'instant' });
+window.scrollTo(0, 0);
 vw = document.documentElement.clientWidth; vh = innerHeight; dpr = Math.min(2, devicePixelRatio || 1); maxY = Math.max(0, document.documentElement.scrollHeight - vh);
-style = document.createElement('style'); style.textContent = `::highlight(mouse-js){color:transparent;-webkit-text-fill-color:transparent;text-shadow:none}html{scroll-behavior:auto!important}body *{transition:none!important}`; document.head.append(style);
+style = document.createElement('style'); style.textContent = `::highlight(mouse-js){color:transparent;-webkit-text-fill-color:transparent;text-shadow:none}html{scroll-behavior:auto!important;cursor:none!important}html *,body,body *{cursor:none!important;transition:none!important}`; document.head.append(style);
 layer = document.createElement('div'); layer.setAttribute('aria-hidden', 'true'); layer.style.cssText = `position:fixed;inset:0;z-index:${TOP};pointer-events:none`;
 canvas = document.createElement('canvas'); canvas.width = vw * dpr; canvas.height = vh * dpr; canvas.style.cssText = `position:absolute;left:0;top:0;width:${vw}px;height:${vh}px`; ctx = canvas.getContext('2d');
-bar = document.createElement('div'); bar.dir = ARABIC ? 'rtl' : 'ltr'; bar.style.cssText = 'position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;gap:14px;align-items:center;height:44px;padding:0 16px;border-radius:14px;background:#181818;color:#fff;font:500 14px/1 system-ui,sans-serif;white-space:nowrap;pointer-events:auto'; bar.append(document.createElement('span'));
-const b = document.createElement('button'); b.type = 'button'; b.textContent = ARABIC ? 'تخطّي' : 'Skip'; b.style.cssText = `all:unset;cursor:pointer;background:${COLOR};color:#211A08;border:1px solid #F3D98F;border-radius:8px;padding:8px 14px;font-weight:800;box-shadow:0 2px 10px rgba(215,168,62,.28)`; b.onclick = stop; bar.append(b); bar.firstChild.textContent = '…';
+bar = document.createElement('div'); bar.dir = ARABIC ? 'rtl' : 'ltr'; bar.style.cssText = 'position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;gap:14px;align-items:center;height:44px;padding:0 16px;border-radius:14px;background:linear-gradient(135deg,#1B3A32,#0C1512);color:#F2EDE0;border:1px solid rgba(184,148,63,.55);box-shadow:0 8px 28px rgba(0,0,0,.28);font:600 14px/1 system-ui,sans-serif;white-space:nowrap;pointer-events:auto'; bar.append(document.createElement('span'));
+const b = document.createElement('button'); b.type = 'button'; b.textContent = ARABIC ? 'تخطّي' : 'Skip'; b.style.cssText = 'all:unset;cursor:pointer;background:linear-gradient(180deg,#E2C67F,#B8943F);color:#17251F;border:1px solid rgba(255,255,255,.28);box-shadow:0 3px 12px rgba(184,148,63,.28);font-weight:800;border-radius:9px;padding:8px 14px'; b.onclick = stop; bar.append(b); bar.firstChild.textContent = '…';
+addEventListener('visibilitychange', resumeWakeLock); holdScreenAwake();
 const bg = [getComputedStyle(document.body).backgroundColor, getComputedStyle(document.documentElement).backgroundColor].find(solid) || 'rgb(255,255,255)'; const m = (bg.match(/[\d.]+/g) || [255, 255, 255]).map(Number); light = /^rgb/.test(bg) ? m[0] * 0.3 + m[1] * 0.59 + m[2] * 0.11 > 128 : m[0] > 0.6;
-scan();
-if (!tasks.length) {
-for (const el of document.body.children) {
-if (['SCRIPT','STYLE','TEMPLATE','NOSCRIPT','LINK'].includes(el.tagName)) continue;
-const st = getComputedStyle(el), r = rectOf(el, st.position === 'fixed');
-if (st.display !== 'none' && st.visibility === 'visible' && r.w > 2 && r.h > 2) tasks.push({ kind: 'box', el, r, parent: null, fixed: st.position === 'fixed', hides: true, round: parseFloat(st.borderTopLeftRadius) || 0, state: 'wait' });
-}
-}
-hidden = HAS_HIGHLIGHT ? new Highlight() : { add() {}, delete() {}, clear() {} }; if (HAS_HIGHLIGHT) CSS.highlights.set('mouse-js', hidden); layer.append(canvas, bar); document.body.append(layer);
+scan(); // Keep the animation alive even on pages with fewer than three detectable elements.
+hidden = supportsHighlights ? new Highlight() : null; if (hidden) CSS.highlights.set('mouse-js', hidden); layer.append(canvas, bar); document.body.append(layer);
 for (const t of tasks) { if (t.chars) cover(t, 0); if (t.hides) css(t.el, 'visibility', 'hidden'); }
-agents = Array.from({ length: CURSORS }, (_, i) => { const g = Math.floor(i / 5) * 1.7 + (i % 5) * 0.16; return { i, x: vw / 2 + Math.cos(g) * 90, y: vh / 2 + Math.sin(g) * 90, vx: 0, vy: 0, wide: Math.random(), color: COLORS[i % COLORS.length], icon: 'arrow', press: 0, turn: 0, trail: [] }; });
-addEventListener('wheel', blockScroll, { capture: true, passive: false }); addEventListener('touchmove', blockScroll, { capture: true, passive: false }); addEventListener('pointermove', move, { passive: true }); addEventListener('resize', stop);
-guard = setTimeout(stop, FULL ? 240000 : 25000); // safety limit: restore the page if anything stalls
+agents = Array.from({ length: CURSORS }, (_, i) => { const g = Math.floor(i / 5) * 1.7 + (i % 5) * 0.16; return { i, x: vw / 2 + Math.cos(g) * 90, y: vh / 2 + Math.sin(g) * 90, vx: 0, vy: 0, wide: Math.random(), color: COLOR, icon: 'arrow', press: 0, turn: 0, trail: [] }; });
+for (const e of EVENTS) addEventListener(e, skip, { capture: true, passive: true }); addEventListener('pointermove', move, { passive: true });
+addEventListener('resize', () => {
+if (over || !canvas || !ctx) return;
+const oldY = scroll;
+vw = document.documentElement.clientWidth; vh = innerHeight; dpr = Math.min(2, devicePixelRatio || 1);
+maxY = Math.max(0, document.documentElement.scrollHeight - vh);
+scroll = clamp(oldY, 0, maxY);
+canvas.width = Math.round(vw * dpr); canvas.height = Math.round(vh * dpr);
+canvas.style.width = vw + 'px'; canvas.style.height = vh + 'px';
+}, { passive: true });
+guard = setTimeout(stop, FULL ? 240000 : 90000); // whatever happens, the page comes back
 mode = 'idle'; window.mouseJs = { state: 'playing', stop, get mode() { return mode; }, get parts() { return tasks.length; }, get left() { return tasks.filter((t) => t.state !== 'done').length; }, get took() { return (mode === 'end' ? endAt : now) - builtAt; } };
 let last = 0, owed = 0; const loop = (t) => { if (over) return; try { owed += last ? Math.min((t - last) / 1000, 0.1) : 0; last = t; while (owed >= STEP && !over) { owed -= STEP; step(); } if (!over) draw(); } catch (e) { stop(); console.warn('mouse.js stopped:', e); return; } requestAnimationFrame(loop); }; requestAnimationFrame(loop);
 } catch (e) { stop(); console.warn('mouse.js stopped:', e); }
