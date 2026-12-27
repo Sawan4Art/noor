@@ -17,7 +17,7 @@ const supportsHighlights = typeof Highlight === 'function' && !!(window.CSS && C
 const reducedMotion = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 if (window.mouseJs || (!forced && ((seen && opt.repeat !== 'always') || location.hash))) return;
 window.mouseJs = { state: 'waiting' };
-const CURSORS = 6, COLOR = '#D7A83E';
+const CURSORS = 10, COLOR = '#D7A83E';
 const STEP = 1 / 120, TIME_SCALE = 0.55, SIZE = 1.25, TOP = 2147483000;
 const MEDIA = 'img,video,canvas,iframe,input,textarea,select,picture,object,embed,audio,progress,meter';
 const ARABIC = (document.documentElement.lang || '').startsWith('ar') || document.documentElement.dir === 'rtl';
