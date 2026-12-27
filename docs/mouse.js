@@ -17,7 +17,7 @@ const supportsHighlights = typeof Highlight === 'function' && !!(window.CSS && C
 const reducedMotion = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 if (window.mouseJs || (!forced && ((seen && opt.repeat !== 'always') || location.hash))) return;
 window.mouseJs = { state: 'waiting' };
-const CURSORS = 18, COLOR = '#D7A83E';
+const CURSORS = 6, COLOR = '#D7A83E';
 const STEP = 1 / 120, TIME_SCALE = 0.55, SIZE = 1.25, TOP = 2147483000;
 const MEDIA = 'img,video,canvas,iframe,input,textarea,select,picture,object,embed,audio,progress,meter';
 const ARABIC = (document.documentElement.lang || '').startsWith('ar') || document.documentElement.dir === 'rtl';
@@ -197,7 +197,7 @@ if (hidden) hidden.clear(); if (supportsHighlights) CSS.highlights.delete('mouse
 for (const [el, s] of saved) { if (s.style === null) { el.setAttribute('style', ''); el.removeAttribute('style'); } else el.setAttribute('style', s.style); } saved.clear();
 if (style) style.remove();
 }
-const EVENTS = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+const EVENTS = []; // لا يتوقف التاثير بسبب اللمس أو الضغط أو التمرير؛ زر تخطي وحده يوقفه.
 const skip = () => { if (mode !== 'end') stop(); };
 const move = (e) => { if (e.pointerType !== 'touch') pointer = { x: e.clientX, y: e.clientY }; };
 async function holdScreenAwake() {
