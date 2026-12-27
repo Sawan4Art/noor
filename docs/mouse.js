@@ -127,8 +127,7 @@ yield* tween(clamp(0.35 + Math.hypot(t.r.x - f.r.x, t.r.y - f.r.y) / 1900, 0.45,
 a.press = 0; done(t); run((function* () { yield* tween(0.35, (k) => { s.a = 1 - k; s.x = X(t); s.y = Y(t); }); s.dead = true; })());
 },
 };
-const BUILD_EDGE = 0.78;
-const front = () => scroll + vh * BUILD_EDGE;
+const front = () => scroll + vh * 0.9;
 const ready = (t) => t.state === 'wait' && (!t.parent || t.parent.state === 'done') && !(t.kind === 'copy' && t.from.state !== 'done') && (!FULL || t.fixed || t.r.y < front() || scroll >= maxY - 1);
 function pick(a) { let best = null, cost = Infinity, rank = 0; for (const t of tasks) { if (!ready(t)) continue; const c = Math.hypot(X(t) + t.r.w * 0.8 - a.x, Y(t) - a.y) / 1000 + rank * 0.1; if (c < cost) { cost = c; best = t; } if (++rank > 14) break; } return best; }
 function* work(a) {
@@ -151,7 +150,7 @@ now += STEP;
 if (mode === 'idle') { for (const a of agents) orbit(a, vw / 2, vh / 2, Math.min(104, vw / 4), 9); if (now > 1.1) { mode = 'build'; builtAt = now; for (const a of agents) { a.vx = a.vy = 0; run(work(a)); } } }
 if (mode === 'build') {
 const open = tasks.filter((t) => t.state !== 'done');
-if (FULL) { const nextY = open.reduce((y, t) => t.fixed ? y : Math.min(y, t.r.y), Infinity); const limit = Number.isFinite(nextY) ? clamp(nextY - vh * 0.65, scroll, maxY) : maxY; const target = limit > scroll + 0.5 ? 54 : 0; speed += (target - speed) * STEP * 2; if (speed < 0.5 && !target) speed = 0; scroll = Math.min(limit, maxY, scroll + speed * STEP); }
+if (FULL) { const top = open.filter((t) => !t.fixed && t.r.y < scroll + vh * 0.6).length; const target = !speed && (now - builtAt < 2.6 || top > 2) ? 0 : top > 9 ? 30 : top > 4 ? 72 : 120; speed += (target - speed) * STEP * 1.8; if (speed < 0.5 && !target) speed = 0; scroll = Math.min(maxY, scroll + speed * STEP); }
 if (!open.length && (!FULL || scroll >= maxY - 0.5)) { mode = 'end'; endAt = now; giveBack(); bar.remove(); for (const a of agents) { a.vx = Math.cos(a.i) * 160; a.vy = Math.sin(a.i) * 160; } }
 }
 if (mode === 'end') { const c = pointer || { x: vw / 2, y: vh / 2 }; for (const a of agents) orbit(a, c.x, c.y, Math.min(92, vw / 5), 3); if (now - endAt > (FULL ? 9 : 6)) return stop(); }
