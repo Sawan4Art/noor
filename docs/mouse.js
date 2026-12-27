@@ -151,7 +151,7 @@ now += STEP;
 if (mode === 'idle') { for (const a of agents) orbit(a, vw / 2, vh / 2, Math.min(104, vw / 4), 9); if (now > 1.1) { mode = 'build'; builtAt = now; for (const a of agents) { a.vx = a.vy = 0; run(work(a)); } } }
 if (mode === 'build') {
 const open = tasks.filter((t) => t.state !== 'done');
-if (FULL) { const nextY = open.reduce((y, t) => t.fixed ? y : Math.min(y, t.r.y), Infinity); const limit = Number.isFinite(nextY) ? clamp(nextY - vh * BUILD_EDGE, scroll, maxY) : maxY; const target = limit > scroll + 0.5 ? 54 : 0; speed += (target - speed) * STEP * 2; if (speed < 0.5 && !target) speed = 0; scroll = Math.min(limit, maxY, scroll + speed * STEP); }
+if (FULL) { const nextY = open.reduce((y, t) => t.fixed ? y : Math.min(y, t.r.y), Infinity); const limit = Number.isFinite(nextY) ? clamp(nextY - vh * 0.65, scroll, maxY) : maxY; const target = limit > scroll + 0.5 ? 54 : 0; speed += (target - speed) * STEP * 2; if (speed < 0.5 && !target) speed = 0; scroll = Math.min(limit, maxY, scroll + speed * STEP); }
 if (!open.length && (!FULL || scroll >= maxY - 0.5)) { mode = 'end'; endAt = now; giveBack(); bar.remove(); for (const a of agents) { a.vx = Math.cos(a.i) * 160; a.vy = Math.sin(a.i) * 160; } }
 }
 if (mode === 'end') { const c = pointer || { x: vw / 2, y: vh / 2 }; for (const a of agents) orbit(a, c.x, c.y, Math.min(92, vw / 5), 3); if (now - endAt > (FULL ? 9 : 6)) return stop(); }
