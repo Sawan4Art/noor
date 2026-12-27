@@ -169,7 +169,7 @@ for (const p of procs) p.dead = p.gen.next().done; procs = procs.filter((p) => !
 for (const a of agents) { a.trail.push(a.x, a.y); if (a.trail.length > 12) a.trail.splice(0, 2); }
 }
 // ---------------------------------------------------------------- drawing
-const rr = (x, y, w, h, r) => { ctx.beginPath(); ctx.roundRect(x, y, Math.max(0, w), Math.max(0, h), Math.max(0, Math.min(r || 0, w / 2, h / 2))); };
+const rr = (x, y, w, h, r) => { w=Math.max(0,w); h=Math.max(0,h); r=Math.max(0,Math.min(r||0,w/2,h/2)); ctx.beginPath(); ctx.moveTo(x+r,y); ctx.lineTo(x+w-r,y); ctx.quadraticCurveTo(x+w,y,x+w,y+r); ctx.lineTo(x+w,y+h-r); ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h); ctx.lineTo(x+r,y+h); ctx.quadraticCurveTo(x,y+h,x,y+h-r); ctx.lineTo(x,y+r); ctx.quadraticCurveTo(x,y,x+r,y); ctx.closePath(); };
 function drawFx(s) {
 if (s.caret) { ctx.globalAlpha = 1; ctx.fillStyle = s.color; ctx.fillRect(s.x - 1, s.y + s.h * 0.1, 2, s.h * 0.8); return; }
 if (s.copy) { const { w, h } = s.f.r; ctx.globalAlpha = s.a * 0.35; ctx.fillStyle = light ? '#D5D8E4' : '#565967'; rr(s.x, s.y, w, h, s.f.round); ctx.fill(); ctx.globalAlpha = s.a; ctx.strokeStyle = '#FF7A59'; ctx.lineWidth = 2; ctx.stroke(); rr(X(s.f), Y(s.f), w, h, s.f.round); ctx.stroke(); return; }
@@ -187,10 +187,10 @@ if (a.tool === 'hammer') {
   ctx.save(); ctx.rotate((a.swing || 0) + (a.press ? 0.12 : -0.12));
   // premium gold carpenter hammer
   ctx.lineWidth = 2.5; ctx.strokeStyle = '#5B4216';
-  ctx.fillStyle = '#D7A83E'; ctx.beginPath(); ctx.roundRect(-12,-12,24,9,3); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#F5D77C'; ctx.beginPath(); ctx.roundRect(-9,-10,17,3,1.5); ctx.fill();
-  ctx.fillStyle = '#8A6423'; ctx.beginPath(); ctx.roundRect(-2,-4,5,20,2); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#C18A2B'; ctx.beginPath(); ctx.roundRect(-1,-3,3,17,1.5); ctx.fill();
+  ctx.fillStyle = '#D7A83E'; rr(-12,-12,24,9,3); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#F5D77C'; rr(-9,-10,17,3,1.5); ctx.fill();
+  ctx.fillStyle = '#8A6423'; rr(-2,-4,5,20,2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#C18A2B'; rr(-1,-3,3,17,1.5); ctx.fill();
   ctx.restore();
 } else if (a.icon === 'cross') lines([[-9, 0, 9, 0], [0, -9, 0, 9]]);
 else if (a.icon === 'text' || a.icon === 'pen' || a.tool === 'pencil') {
