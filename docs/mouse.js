@@ -180,25 +180,10 @@ if (s.handles) { ctx.fillStyle = '#fff'; for (const [i, j] of [[x, y], [x + s.w,
 if (s.badge && s.w > 14) { const text = `${Math.round(s.w)} × ${Math.round(s.h)}`, m = clamp(x + s.w / 2, 46, vw - 46), b = Math.min(y + s.h + 8, vh - 24); ctx.font = '600 11px ui-monospace, Menlo, Consolas, monospace'; ctx.direction = 'ltr'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const w = ctx.measureText(text).width + 12; ctx.fillStyle = COLOR; rr(m - w / 2, b, w, 18, 4); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(text, m, b + 9.5); }
 }
 function icon(a, x, y, alpha) {
-ctx.save();
-ctx.globalAlpha = alpha * (mode === 'end' ? clamp((FULL ? 12 : 8) - (now - endAt), 0, 1) : 1);
-ctx.translate(x, y);
-const k = SIZE * (a.press ? 0.84 : 1);
-ctx.scale(k, k);
-if (mode !== 'build') ctx.rotate(a.turn + Math.PI * 0.75);
-ctx.lineJoin = 'round';
-ctx.lineCap = 'round';
-ctx.fillStyle = COLOR;
-ctx.strokeStyle = light ? '#4B3510' : '#FFF8E7';
-ctx.lineWidth = 2.2;
-ctx.beginPath();
-ctx.moveTo(0, 0);
-ctx.lineTo(4.6, 16.4);
-ctx.lineTo(8.2, 9.4);
-ctx.lineTo(15.6, 6.4);
-ctx.closePath();
-ctx.fill();
-ctx.stroke();
+ctx.save(); ctx.globalAlpha = alpha * (mode === 'end' ? clamp((FULL ? 12 : 8) - (now - endAt), 0, 1) : 1); ctx.translate(x, y); const k = SIZE * (a.press ? 0.84 : 1); ctx.scale(k, k); ctx.lineJoin = ctx.lineCap = 'round'; ctx.fillStyle = a.color; const edge = light ? '#1B1D2A' : '#fff'; ctx.strokeStyle = edge;
+const poly = (pts) => { ctx.beginPath(); for (const p of pts) ctx.lineTo(...p); ctx.closePath(); ctx.lineWidth = light ? 2.4 : 3; ctx.stroke(); ctx.fill(); }, lines = (l) => { for (const [w, c] of [[5, edge], [2.2, a.color]]) { ctx.lineWidth = w; ctx.strokeStyle = c; ctx.beginPath(); for (const [i, j, m, n] of l) { ctx.moveTo(i, j); ctx.lineTo(m, n); } ctx.stroke(); } };
+if (a.icon === 'cross') lines([[-9, 0, 9, 0], [0, -9, 0, 9]]); else if (a.icon === 'text') lines([[-4, -9, 4, -9], [0, -9, 0, 9], [-4, 9, 4, 9]]); else if (a.icon === 'pen') poly([[0, 0], [3, -11], [9, -16], [15, -10], [10, -4]]);
+else { if (mode !== 'build') ctx.rotate(a.turn + Math.PI * 0.75); poly([[0, 0], [4.6, 16.4], [8.2, 9.4], [15.6, 6.4]]); }
 ctx.restore();
 }
 function draw() {
