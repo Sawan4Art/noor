@@ -13,8 +13,9 @@
 const me = document.currentScript, opt = (me && me.dataset) || {};
 const query = new URLSearchParams(location.search), forced = query.has('mouse'), FULL = query.get('mouse') === 'full';
 let seen = false; try { seen = !!sessionStorage.getItem('mouse-js'); } catch { /* private window */ }
-const able = typeof Highlight === 'function' && window.CSS && CSS.highlights && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-if (!able || window.mouseJs || (!forced && ((seen && opt.repeat !== 'always') || location.hash))) return;
+const supportsHighlights = typeof Highlight === 'function' && !!(window.CSS && CSS.highlights);
+const reducedMotion = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+if ((reducedMotion && !forced) || window.mouseJs || (!forced && ((seen && opt.repeat !== 'always') || location.hash))) return;
 window.mouseJs = { state: 'waiting' };
 const CURSORS = Math.min(40, Math.max(3, parseInt(opt.cursors, 10) || 18)), COLOR = opt.color || '#2A44E0';
 const STEP = 1 / 120, TIME_SCALE = 0.55, SIZE = 1.25, TOP = 2147483000;
@@ -77,7 +78,7 @@ tasks.sort((a, b) => Math.round(a.r.y / 36) - Math.round(b.r.y / 36) || (ARABIC 
 }
 // ---------------------------------------------------------------- hide and show, always reversible
 const css = (el, k, v) => { if (!saved.has(el)) saved.set(el, { style: el.getAttribute('style') }); el.style.setProperty(k, v, 'important'); };
-const cover = (t, from) => { if (t.range) hidden.delete(t.range); t.range = null; const c = t.chars[from]; if (!c) return; const last = t.chars[t.chars.length - 1], g = document.createRange(); g.setStart(c.n, c.i); g.setEnd(last.n, last.i + 1); t.range = g; hidden.add(g); };
+const cover = (t, from) => { if (!hidden) return; if (t.range) hidden.delete(t.range); t.range = null; const c = t.chars[from]; if (!c) return; const last = t.chars[t.chars.length - 1], g = document.createRange(); g.setStart(c.n, c.i); g.setEnd(last.n, last.i + 1); t.range = g; hidden.add(g); };
 const reveal = (t) => { if (t.hides) css(t.el, 'visibility', 'visible'); };
 const done = (t) => { t.state = 'done'; if (t.chars) cover(t, Infinity); if (t.cut) { css(t.el, 'clip-path', t.clip); t.cut = false; } reveal(t); };
 const cut = (t, v) => { if (!t.cut) { t.clip = getComputedStyle(t.el).clipPath; t.cut = true; } css(t.el, 'clip-path', v); };
@@ -182,7 +183,7 @@ if (mode === 'build') { bar.firstChild.textContent = ARABIC ? `${CURSORS} ماو
 }
 // ---------------------------------------------------------------- give the page back exactly as it was
 function giveBack() {
-if (hidden) hidden.clear(); CSS.highlights.delete('mouse-js');
+if (hidden) hidden.clear(); if (supportsHighlights) CSS.highlights.delete('mouse-js');
 for (const [el, s] of saved) { if (s.style === null) { el.setAttribute('style', ''); el.removeAttribute('style'); } else el.setAttribute('style', s.style); } saved.clear();
 if (style) style.remove();
 }
@@ -206,7 +207,7 @@ bar = document.createElement('div'); bar.dir = ARABIC ? 'rtl' : 'ltr'; bar.style
 const b = document.createElement('button'); b.type = 'button'; b.textContent = ARABIC ? 'تخطّي' : 'Skip'; b.style.cssText = `all:unset;cursor:pointer;background:${COLOR};color:#fff;border-radius:8px;padding:8px 12px`; b.onclick = stop; bar.append(b); bar.firstChild.textContent = '…';
 const bg = [getComputedStyle(document.body).backgroundColor, getComputedStyle(document.documentElement).backgroundColor].find(solid) || 'rgb(255,255,255)'; const m = (bg.match(/[\d.]+/g) || [255, 255, 255]).map(Number); light = /^rgb/.test(bg) ? m[0] * 0.3 + m[1] * 0.59 + m[2] * 0.11 > 128 : m[0] > 0.6;
 scan(); if (tasks.length < 3) return stop();
-hidden = new Highlight(); CSS.highlights.set('mouse-js', hidden); layer.append(canvas, bar); document.body.append(layer);
+hidden = supportsHighlights ? new Highlight() : null; if (hidden) CSS.highlights.set('mouse-js', hidden); layer.append(canvas, bar); document.body.append(layer);
 for (const t of tasks) { if (t.chars) cover(t, 0); if (t.hides) css(t.el, 'visibility', 'hidden'); }
 agents = Array.from({ length: CURSORS }, (_, i) => { const g = Math.floor(i / 5) * 1.7 + (i % 5) * 0.16; return { i, x: vw / 2 + Math.cos(g) * 90, y: vh / 2 + Math.sin(g) * 90, vx: 0, vy: 0, wide: Math.random(), color: COLORS[i % COLORS.length], icon: 'arrow', press: 0, turn: 0, trail: [] }; });
 for (const e of EVENTS) addEventListener(e, skip, { capture: true, passive: true }); addEventListener('pointermove', move, { passive: true }); addEventListener('resize', stop);
