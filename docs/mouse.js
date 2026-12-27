@@ -15,7 +15,7 @@ const query = new URLSearchParams(location.search), forced = query.has('mouse'),
 let seen = false; try { seen = !!sessionStorage.getItem('mouse-js'); } catch { /* private window */ }
 const supportsHighlights = typeof Highlight === 'function' && !!(window.CSS && CSS.highlights);
 const reducedMotion = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
-if ((reducedMotion && !forced) || window.mouseJs || (!forced && ((seen && opt.repeat !== 'always') || location.hash))) return;
+if (window.mouseJs || (!forced && ((seen && opt.repeat !== 'always') || location.hash))) return;
 window.mouseJs = { state: 'waiting' };
 const CURSORS = Math.min(40, Math.max(3, parseInt(opt.cursors, 10) || 18)), COLOR = opt.color || '#2A44E0';
 const STEP = 1 / 120, TIME_SCALE = 0.55, SIZE = 1.25, TOP = 2147483000;
@@ -198,7 +198,7 @@ function begin() {
 // FULL mode always starts at the top, even when the browser restores a previous scroll position.
 try { sessionStorage.setItem('mouse-js', '1'); } catch { /* private window */ }
 try {
-scrollTo({ top: 0, behavior: 'instant' });
+window.scrollTo(0, 0);
 vw = document.documentElement.clientWidth; vh = innerHeight; dpr = Math.min(2, devicePixelRatio || 1); maxY = Math.max(0, document.documentElement.scrollHeight - vh);
 style = document.createElement('style'); style.textContent = `::highlight(mouse-js){color:transparent;-webkit-text-fill-color:transparent;text-shadow:none}html{scroll-behavior:auto!important}body *{transition:none!important}`; document.head.append(style);
 layer = document.createElement('div'); layer.setAttribute('aria-hidden', 'true'); layer.style.cssText = `position:fixed;inset:0;z-index:${TOP};pointer-events:none`;
