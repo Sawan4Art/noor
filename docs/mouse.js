@@ -14,8 +14,8 @@ const me = document.currentScript, opt = (me && me.dataset) || {};
 const query = new URLSearchParams(location.search), forced = query.has('mouse'), FULL = true;
 let seen = false; try { seen = !!sessionStorage.getItem('mouse-js'); } catch { /* private window */ }
 const HAS_HIGHLIGHT = typeof Highlight === 'function' && !!(window.CSS && CSS.highlights);
-const able = !matchMedia('(prefers-reduced-motion: reduce)').matches;
-if (!able || window.mouseJs || (!forced && ((seen && opt.repeat !== 'always') || location.hash))) return;
+const able = true;
+if (window.mouseJs || (!forced && seen && opt.repeat !== 'always')) return;
 window.mouseJs = { state: 'waiting' };
 const CURSORS = 10, COLOR = '#D7A83E';
 const STEP = 1 / 120, SIZE = 1.25, TOP = 2147483000;
