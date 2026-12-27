@@ -11,7 +11,7 @@
 (() => {
 'use strict';
 const me = document.currentScript, opt = (me && me.dataset) || {};
-const query = new URLSearchParams(location.search), forced = query.has('mouse'), FULL = query.get('mouse') === 'full';
+const query = new URLSearchParams(location.search), forced = query.has('mouse'), FULL = true; // always draw the full page with automatic scrolling
 let seen = false; try { seen = !!sessionStorage.getItem('mouse-js'); } catch { /* private window */ }
 const supportsHighlights = typeof Highlight === 'function' && !!(window.CSS && CSS.highlights);
 const reducedMotion = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
