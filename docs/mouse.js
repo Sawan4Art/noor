@@ -172,8 +172,32 @@ if (s.badge && s.w > 14) { const text = `${Math.round(s.w)} × ${Math.round(s.h)
 function icon(a, x, y, alpha) {
 ctx.save(); ctx.globalAlpha = alpha * (mode === 'end' ? clamp((FULL ? 12 : 8) - (now - endAt), 0, 1) : 1); ctx.translate(x, y); const k = SIZE * (a.press ? 0.84 : 1); ctx.scale(k, k); ctx.lineJoin = ctx.lineCap = 'round'; ctx.fillStyle = a.color; const edge = light ? '#1B1D2A' : '#fff'; ctx.strokeStyle = edge;
 const poly = (pts) => { ctx.beginPath(); for (const p of pts) ctx.lineTo(...p); ctx.closePath(); ctx.lineWidth = light ? 2.4 : 3; ctx.stroke(); ctx.fill(); }, lines = (l) => { for (const [w, c] of [[5, edge], [2.2, a.color]]) { ctx.lineWidth = w; ctx.strokeStyle = c; ctx.beginPath(); for (const [i, j, m, n] of l) { ctx.moveTo(i, j); ctx.lineTo(m, n); } ctx.stroke(); } };
-if (a.icon === 'cross') lines([[-9, 0, 9, 0], [0, -9, 0, 9]]); else if (a.icon === 'text') lines([[-4, -9, 4, -9], [0, -9, 0, 9], [-4, 9, 4, 9]]); else if (a.icon === 'pen') poly([[0, 0], [3, -11], [9, -16], [15, -10], [10, -4]]);
-else { if (mode !== 'build') ctx.rotate(a.turn + Math.PI * 0.75); poly([[0, 0], [4.6, 16.4], [8.2, 9.4], [15.6, 6.4]]); }
+if (a.icon === 'cross') lines([[-9, 0, 9, 0], [0, -9, 0, 9]]);
+else if (a.icon === 'text' || a.icon === 'pen' || a.tool === 'pencil') {
+  ctx.save(); ctx.rotate(-0.55); ctx.lineWidth = 3; ctx.strokeStyle = edge; ctx.fillStyle = a.color;
+  ctx.beginPath(); ctx.moveTo(-3, 10); ctx.lineTo(3, -9); ctx.lineTo(7, -13); ctx.lineTo(10, -10); ctx.lineTo(6, -6); ctx.lineTo(-3, 10); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-3, 10); ctx.lineTo(0, 5); ctx.stroke(); ctx.restore();
+} else if (a.tool === 'brush') {
+  ctx.save(); ctx.rotate(-0.65); ctx.lineWidth=3; ctx.strokeStyle=edge; ctx.beginPath(); ctx.moveTo(-2,12); ctx.lineTo(5,-5); ctx.stroke();
+  ctx.fillStyle=a.color; ctx.beginPath(); ctx.moveTo(2,-5); ctx.quadraticCurveTo(0,-15,9,-16); ctx.quadraticCurveTo(16,-12,8,-4); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+} else if (a.tool === 'hammer') {
+  ctx.save(); ctx.rotate(-0.65); ctx.lineWidth=3; ctx.strokeStyle=edge; ctx.beginPath(); ctx.moveTo(0,1); ctx.lineTo(0,15); ctx.stroke();
+  ctx.fillStyle=a.color; ctx.beginPath(); ctx.roundRect(-10,-10,21,7,2); ctx.fill(); ctx.stroke(); ctx.restore();
+} else if (a.tool === 'wrench') {
+  ctx.save(); ctx.rotate(0.65); ctx.lineWidth=4; ctx.strokeStyle=edge; ctx.beginPath(); ctx.moveTo(0,-3); ctx.lineTo(0,13); ctx.stroke();
+  ctx.fillStyle=a.color; ctx.beginPath(); ctx.arc(0,-8,7,0,Math.PI*2); ctx.fill(); ctx.stroke();
+  ctx.globalCompositeOperation='destination-out'; ctx.beginPath(); ctx.arc(0,-8,3,0,Math.PI*2); ctx.fill(); ctx.globalCompositeOperation='source-over'; ctx.restore();
+} else if (a.tool === 'gear') {
+  ctx.save(); ctx.strokeStyle=edge; ctx.fillStyle=a.color; ctx.lineWidth=2.5; ctx.beginPath();
+  for(let q=0;q<16;q++){const ang=q*Math.PI/8,rad=q%2?7:11,x=Math.cos(ang)*rad,y=Math.sin(ang)*rad;q?ctx.lineTo(x,y):ctx.moveTo(x,y);}
+  ctx.closePath();ctx.fill();ctx.stroke();ctx.beginPath();ctx.arc(0,0,3,0,Math.PI*2);ctx.fillStyle=edge;ctx.fill();ctx.restore();
+} else if (a.tool === 'crane') {
+  ctx.save(); ctx.strokeStyle=edge; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(-10,12);ctx.lineTo(-10,-10);ctx.lineTo(12,-10);ctx.lineTo(12,12);ctx.moveTo(-13,-10);ctx.lineTo(13,-10);ctx.moveTo(5,-10);ctx.lineTo(5,3);ctx.lineTo(1,3);ctx.moveTo(-10,-5);ctx.lineTo(12,-5);ctx.stroke();
+  ctx.fillStyle=a.color;ctx.fillRect(1,3,8,7);ctx.strokeRect(1,3,8,7);ctx.restore();
+} else {
+  if (mode !== 'build') ctx.rotate(a.turn + Math.PI * 0.75);
+  poly([[0, 0], [4.6, 16.4], [8.2, 9.4], [15.6, 6.4]]);
+}
 ctx.restore();
 }
 function draw() {
@@ -203,13 +227,13 @@ vw = document.documentElement.clientWidth; vh = innerHeight; dpr = Math.min(2, d
 style = document.createElement('style'); style.textContent = `::highlight(mouse-js){color:transparent;-webkit-text-fill-color:transparent;text-shadow:none}html{scroll-behavior:auto!important}body *{transition:none!important}`; document.head.append(style);
 layer = document.createElement('div'); layer.setAttribute('aria-hidden', 'true'); layer.style.cssText = `position:fixed;inset:0;z-index:${TOP};pointer-events:none`;
 canvas = document.createElement('canvas'); canvas.width = vw * dpr; canvas.height = vh * dpr; canvas.style.cssText = `position:absolute;left:0;top:0;width:${vw}px;height:${vh}px`; ctx = canvas.getContext('2d');
-bar = document.createElement('div'); bar.dir = ARABIC ? 'rtl' : 'ltr'; bar.style.cssText = 'position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;gap:14px;align-items:center;height:44px;padding:0 16px;border-radius:14px;background:#181818;color:#fff;font:500 14px/1 system-ui,sans-serif;white-space:nowrap;pointer-events:auto'; bar.append(document.createElement('span'));
-const b = document.createElement('button'); b.type = 'button'; b.textContent = ARABIC ? 'تخطّي' : 'Skip'; b.style.cssText = `all:unset;cursor:pointer;background:${COLOR};color:#fff;border-radius:8px;padding:8px 12px`; b.onclick = stop; bar.append(b); bar.firstChild.textContent = '…';
+bar = document.createElement('div'); bar.dir = ARABIC ? 'rtl' : 'ltr'; bar.style.cssText = 'position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;gap:14px;align-items:center;height:44px;padding:0 16px;border-radius:14px;background:linear-gradient(135deg,#1B3A32,#0C1512);color:#F2EDE0;border:1px solid rgba(184,148,63,.55);box-shadow:0 8px 28px rgba(0,0,0,.28);font:600 14px/1 system-ui,sans-serif;white-space:nowrap;pointer-events:auto'; bar.append(document.createElement('span'));
+const b = document.createElement('button'); b.type = 'button'; b.textContent = ARABIC ? 'تخطّي' : 'Skip'; b.style.cssText = 'all:unset;cursor:pointer;background:linear-gradient(180deg,#E2C67F,#B8943F);color:#17251F;border:1px solid rgba(255,255,255,.28);box-shadow:0 3px 12px rgba(184,148,63,.28);font-weight:800;border-radius:9px;padding:8px 14px'; b.onclick = stop; bar.append(b); bar.firstChild.textContent = '…';
 const bg = [getComputedStyle(document.body).backgroundColor, getComputedStyle(document.documentElement).backgroundColor].find(solid) || 'rgb(255,255,255)'; const m = (bg.match(/[\d.]+/g) || [255, 255, 255]).map(Number); light = /^rgb/.test(bg) ? m[0] * 0.3 + m[1] * 0.59 + m[2] * 0.11 > 128 : m[0] > 0.6;
 scan(); if (tasks.length < 3) return stop();
 hidden = supportsHighlights ? new Highlight() : null; if (hidden) CSS.highlights.set('mouse-js', hidden); layer.append(canvas, bar); document.body.append(layer);
 for (const t of tasks) { if (t.chars) cover(t, 0); if (t.hides) css(t.el, 'visibility', 'hidden'); }
-agents = Array.from({ length: CURSORS }, (_, i) => { const g = Math.floor(i / 5) * 1.7 + (i % 5) * 0.16; return { i, x: vw / 2 + Math.cos(g) * 90, y: vh / 2 + Math.sin(g) * 90, vx: 0, vy: 0, wide: Math.random(), color: COLORS[i % COLORS.length], icon: 'arrow', press: 0, turn: 0, trail: [] }; });
+agents = Array.from({ length: CURSORS }, (_, i) => { const g = Math.floor(i / 5) * 1.7 + (i % 5) * 0.16; return { i, x: vw / 2 + Math.cos(g) * 90, y: vh / 2 + Math.sin(g) * 90, vx: 0, vy: 0, wide: Math.random(), color: COLORS[i % COLORS.length], tool: ['pencil','brush','hammer','wrench','gear','crane'][i % 6], icon: 'arrow', press: 0, turn: 0, trail: [] }; });
 for (const e of EVENTS) addEventListener(e, skip, { capture: true, passive: true }); addEventListener('pointermove', move, { passive: true });
 addEventListener('resize', () => {
 if (over || !canvas || !ctx) return;
