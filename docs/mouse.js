@@ -17,9 +17,10 @@ const supportsHighlights = typeof Highlight === 'function' && !!(window.CSS && C
 const reducedMotion = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 if (window.mouseJs || (!forced && ((seen && opt.repeat !== 'always') || location.hash))) return;
 window.mouseJs = { state: 'waiting' };
-const CURSORS = 1, COLOR = '#B8943F';
+const CURSORS = 10, COLOR = '#B8943F';
 const STEP = 1 / 120, TIME_SCALE = 0.55, SIZE = 1.25, TOP = 2147483000;
-const COLORS = ['#8C9BFF', '#7BE0C3', '#FFB38A', '#FFE08A', '#F59BC1', '#9AD8FF', '#C7A6FF', '#B8F08C'];
+const GOLD = '#D7A83E';
+const TOOLS = ['hammer', 'pencil', 'brush', 'wrench', 'gear', 'crane', 'hammer', 'pencil', 'brush', 'wrench'];
 const MEDIA = 'img,video,canvas,iframe,input,textarea,select,picture,object,embed,audio,progress,meter';
 const ARABIC = (document.documentElement.lang || '').startsWith('ar') || document.documentElement.dir === 'rtl';
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), out = (t) => 1 - (1 - t) ** 3, inOut = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
@@ -223,7 +224,7 @@ ctx.restore();
 function draw() {
 ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, vw, vh); for (const f of fx) drawFx(f);
 for (const a of agents) { const n = a.trail; if (mode === 'build' && n.length >= 12 && Math.hypot(a.x - n[0], a.y - n[1]) > 26) { icon(a, n[2], n[3], 0.14); icon(a, n[6], n[7], 0.28); } icon(a, a.x, a.y, 1); }
-if (mode === 'build') { bar.firstChild.textContent = ARABIC ? 'جاري تشكيل الصفحة بالمطرقة الذهبية' : 'Shaping the page with a golden hammer'; if (FULL) scrollTo(0, scroll); }
+if (mode === 'build') { bar.firstChild.textContent = ARABIC ? 'جاري بناء الصفحة بأدوات ذهبية' : 'Building the page with golden tools'; if (FULL) scrollTo(0, scroll); }
 }
 // ---------------------------------------------------------------- give the page back exactly as it was
 function giveBack() {
@@ -261,7 +262,7 @@ const bg = [getComputedStyle(document.body).backgroundColor, getComputedStyle(do
 scan(); if (tasks.length < 3) return stop();
 hidden = supportsHighlights ? new Highlight() : null; if (hidden) CSS.highlights.set('mouse-js', hidden); layer.append(canvas, bar); document.body.append(layer);
 for (const t of tasks) { if (t.chars) cover(t, 0); if (t.hides) css(t.el, 'visibility', 'hidden'); }
-agents = Array.from({ length: CURSORS }, (_, i) => { const g = Math.floor(i / 5) * 1.7 + (i % 5) * 0.16; return { i, x: vw / 2 + Math.cos(g) * 90, y: vh / 2 + Math.sin(g) * 90, vx: 0, vy: 0, wide: Math.random(), color: COLORS[i % COLORS.length], tool: 'hammer', icon: 'arrow', press: 0, swing: 0, turn: 0, trail: [] }; });
+agents = Array.from({ length: CURSORS }, (_, i) => { const g = Math.floor(i / 5) * 1.7 + (i % 5) * 0.16; return { i, x: vw / 2 + Math.cos(g) * 90, y: vh / 2 + Math.sin(g) * 90, vx: 0, vy: 0, wide: Math.random(), color: GOLD, tool: TOOLS[i % TOOLS.length], icon: 'arrow', press: 0, swing: 0, turn: 0, trail: [] }; });
 for (const e of EVENTS) addEventListener(e, skip, { capture: true, passive: true }); addEventListener('pointermove', move, { passive: true });
 addEventListener('resize', () => {
 if (over || !canvas || !ctx) return;
