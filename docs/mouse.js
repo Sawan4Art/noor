@@ -17,7 +17,7 @@ const supportsHighlights = typeof Highlight === 'function' && !!(window.CSS && C
 const reducedMotion = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 if (window.mouseJs || (!forced && ((seen && opt.repeat !== 'always') || location.hash))) return;
 window.mouseJs = { state: 'waiting' };
-const CURSORS = Math.min(40, Math.max(3, parseInt(opt.cursors, 10) || 18)), COLOR = opt.color || '#2A44E0';
+const CURSORS = 1, COLOR = '#B8943F';
 const STEP = 1 / 120, TIME_SCALE = 0.55, SIZE = 1.25, TOP = 2147483000;
 const COLORS = ['#8C9BFF', '#7BE0C3', '#FFB38A', '#FFE08A', '#F59BC1', '#9AD8FF', '#C7A6FF', '#B8F08C'];
 const MEDIA = 'img,video,canvas,iframe,input,textarea,select,picture,object,embed,audio,progress,meter';
@@ -25,7 +25,7 @@ const ARABIC = (document.documentElement.lang || '').startsWith('ar') || documen
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), out = (t) => 1 - (1 - t) ** 3, inOut = (t) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 const rand = (a, b) => a + Math.random() * (b - a);
 let vw, vh, dpr, maxY, mode, now = 0, builtAt = 0, endAt = 0, scroll = 0, speed = 0, light = false, pointer = null, over = false;
-let tasks = [], agents = [], fx = [], procs = [], layer, canvas, ctx, bar, style, hidden, guard;
+let tasks = [], agents = [], fx = [], procs = [], layer, canvas, ctx, bar, style, hidden, guard, wakeLock = null;
 const saved = new Map(); // element -> its own inline values, put back at the end
 // ---------------------------------------------------------------- read the finished page
 const solid = (v) => v && v !== 'transparent' && !/rgba\([^)]*,\s*0\)$|\/\s*0\)$/.test(v);
@@ -130,11 +130,22 @@ a.press = 0; done(t); run((function* () { yield* tween(0.35, (k) => { s.a = 1 - 
 const front = () => scroll + vh * 0.9;
 const ready = (t) => t.state === 'wait' && (!t.parent || t.parent.state === 'done') && !(t.kind === 'copy' && t.from.state !== 'done') && (!FULL || t.fixed || t.r.y < front() || scroll >= maxY - 1);
 function pick(a) { let best = null, cost = Infinity, rank = 0; for (const t of tasks) { if (!ready(t)) continue; const c = Math.hypot(X(t) + t.r.w * 0.8 - a.x, Y(t) - a.y) / 1000 + rank * 0.1; if (c < cost) { cost = c; best = t; } if (++rank > 14) break; } return best; }
+function* strike(a, t) {
+const tx = () => X(t) + Math.min(t.r.w * 0.5, Math.max(18, t.r.w * 0.22));
+const ty = () => Y(t) + Math.min(t.r.h * 0.28, 34);
+ a.swing = -0.9; yield* go(a, tx, ty);
+ for (let n = 0; n < 2; n++) {
+   yield* tween(0.18, k => { a.swing = -0.95 + 1.75 * out(k); a.press = k > 0.72 ? 1 : 0; });
+   a.press = 0; yield* wait(0.07);
+   yield* tween(0.13, k => { a.swing = 0.8 - 1.75 * out(k); });
+ }
+ a.swing = 0;
+}
 function* work(a) {
 yield* wait(a.i * 0.018);
 while (mode === 'build') {
 const t = pick(a); a.icon = 'arrow';
-if (t) { t.state = 'busy'; yield* MOVES[t.kind](a, t); a.icon = 'arrow'; continue; }
+if (t) { t.state = 'busy'; yield* strike(a, t); yield* MOVES[t.kind](a, t); a.icon = 'arrow'; continue; }
 const x = rand(vw * 0.08, vw * 0.92), y = rand(vh * 0.3, vh - 90); yield* go(a, () => x, () => y, rand(0.6, 1.2)); yield* wait(rand(0.05, 0.25));
 }
 }
@@ -172,7 +183,16 @@ if (s.badge && s.w > 14) { const text = `${Math.round(s.w)} × ${Math.round(s.h)
 function icon(a, x, y, alpha) {
 ctx.save(); ctx.globalAlpha = alpha * (mode === 'end' ? clamp((FULL ? 12 : 8) - (now - endAt), 0, 1) : 1); ctx.translate(x, y); const k = SIZE * (a.press ? 0.84 : 1); ctx.scale(k, k); ctx.lineJoin = ctx.lineCap = 'round'; ctx.fillStyle = a.color; const edge = light ? '#1B1D2A' : '#fff'; ctx.strokeStyle = edge;
 const poly = (pts) => { ctx.beginPath(); for (const p of pts) ctx.lineTo(...p); ctx.closePath(); ctx.lineWidth = light ? 2.4 : 3; ctx.stroke(); ctx.fill(); }, lines = (l) => { for (const [w, c] of [[5, edge], [2.2, a.color]]) { ctx.lineWidth = w; ctx.strokeStyle = c; ctx.beginPath(); for (const [i, j, m, n] of l) { ctx.moveTo(i, j); ctx.lineTo(m, n); } ctx.stroke(); } };
-if (a.icon === 'cross') lines([[-9, 0, 9, 0], [0, -9, 0, 9]]);
+if (a.tool === 'hammer') {
+  ctx.save(); ctx.rotate((a.swing || 0) + (a.press ? 0.12 : -0.12));
+  // premium gold carpenter hammer
+  ctx.lineWidth = 2.5; ctx.strokeStyle = '#5B4216';
+  ctx.fillStyle = '#D7A83E'; ctx.beginPath(); ctx.roundRect(-12,-12,24,9,3); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#F5D77C'; ctx.beginPath(); ctx.roundRect(-9,-10,17,3,1.5); ctx.fill();
+  ctx.fillStyle = '#8A6423'; ctx.beginPath(); ctx.roundRect(-2,-4,5,20,2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#C18A2B'; ctx.beginPath(); ctx.roundRect(-1,-3,3,17,1.5); ctx.fill();
+  ctx.restore();
+} else if (a.icon === 'cross') lines([[-9, 0, 9, 0], [0, -9, 0, 9]]);
 else if (a.icon === 'text' || a.icon === 'pen' || a.tool === 'pencil') {
   ctx.save(); ctx.rotate(-0.55); ctx.lineWidth = 3; ctx.strokeStyle = edge; ctx.fillStyle = a.color;
   ctx.beginPath(); ctx.moveTo(-3, 10); ctx.lineTo(3, -9); ctx.lineTo(7, -13); ctx.lineTo(10, -10); ctx.lineTo(6, -6); ctx.lineTo(-3, 10); ctx.fill(); ctx.stroke();
@@ -203,7 +223,7 @@ ctx.restore();
 function draw() {
 ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, vw, vh); for (const f of fx) drawFx(f);
 for (const a of agents) { const n = a.trail; if (mode === 'build' && n.length >= 12 && Math.hypot(a.x - n[0], a.y - n[1]) > 26) { icon(a, n[2], n[3], 0.14); icon(a, n[6], n[7], 0.28); } icon(a, a.x, a.y, 1); }
-if (mode === 'build') { bar.firstChild.textContent = ARABIC ? `${CURSORS} ماوس بيرسموا الصفحة` : `${CURSORS} cursors are drawing this page`; if (FULL) scrollTo(0, scroll); }
+if (mode === 'build') { bar.firstChild.textContent = ARABIC ? 'جاري تشكيل الصفحة بالمطرقة الذهبية' : 'Shaping the page with a golden hammer'; if (FULL) scrollTo(0, scroll); }
 }
 // ---------------------------------------------------------------- give the page back exactly as it was
 function giveBack() {
@@ -214,8 +234,15 @@ if (style) style.remove();
 const EVENTS = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
 const skip = () => { if (mode !== 'end') stop(); };
 const move = (e) => { if (e.pointerType !== 'touch') pointer = { x: e.clientX, y: e.clientY }; };
+async function holdScreenAwake() {
+  if (!('wakeLock' in navigator) || document.visibilityState !== 'visible' || over) return;
+  try { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } catch (_) { /* unsupported or denied */ }
+}
+const resumeWakeLock = () => { if (document.visibilityState === 'visible' && !over) holdScreenAwake(); };
 function stop() {
 if (over) return; over = true; clearTimeout(guard); giveBack(); if (layer) layer.remove();
+if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+removeEventListener('visibilitychange', resumeWakeLock);
 for (const e of EVENTS) removeEventListener(e, skip, true); removeEventListener('pointermove', move); removeEventListener('resize', stop); window.mouseJs.state = 'finished';
 }
 function begin() {
@@ -229,11 +256,12 @@ layer = document.createElement('div'); layer.setAttribute('aria-hidden', 'true')
 canvas = document.createElement('canvas'); canvas.width = vw * dpr; canvas.height = vh * dpr; canvas.style.cssText = `position:absolute;left:0;top:0;width:${vw}px;height:${vh}px`; ctx = canvas.getContext('2d');
 bar = document.createElement('div'); bar.dir = ARABIC ? 'rtl' : 'ltr'; bar.style.cssText = 'position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;gap:14px;align-items:center;height:44px;padding:0 16px;border-radius:14px;background:linear-gradient(135deg,#1B3A32,#0C1512);color:#F2EDE0;border:1px solid rgba(184,148,63,.55);box-shadow:0 8px 28px rgba(0,0,0,.28);font:600 14px/1 system-ui,sans-serif;white-space:nowrap;pointer-events:auto'; bar.append(document.createElement('span'));
 const b = document.createElement('button'); b.type = 'button'; b.textContent = ARABIC ? 'تخطّي' : 'Skip'; b.style.cssText = 'all:unset;cursor:pointer;background:linear-gradient(180deg,#E2C67F,#B8943F);color:#17251F;border:1px solid rgba(255,255,255,.28);box-shadow:0 3px 12px rgba(184,148,63,.28);font-weight:800;border-radius:9px;padding:8px 14px'; b.onclick = stop; bar.append(b); bar.firstChild.textContent = '…';
+addEventListener('visibilitychange', resumeWakeLock); holdScreenAwake();
 const bg = [getComputedStyle(document.body).backgroundColor, getComputedStyle(document.documentElement).backgroundColor].find(solid) || 'rgb(255,255,255)'; const m = (bg.match(/[\d.]+/g) || [255, 255, 255]).map(Number); light = /^rgb/.test(bg) ? m[0] * 0.3 + m[1] * 0.59 + m[2] * 0.11 > 128 : m[0] > 0.6;
 scan(); if (tasks.length < 3) return stop();
 hidden = supportsHighlights ? new Highlight() : null; if (hidden) CSS.highlights.set('mouse-js', hidden); layer.append(canvas, bar); document.body.append(layer);
 for (const t of tasks) { if (t.chars) cover(t, 0); if (t.hides) css(t.el, 'visibility', 'hidden'); }
-agents = Array.from({ length: CURSORS }, (_, i) => { const g = Math.floor(i / 5) * 1.7 + (i % 5) * 0.16; return { i, x: vw / 2 + Math.cos(g) * 90, y: vh / 2 + Math.sin(g) * 90, vx: 0, vy: 0, wide: Math.random(), color: COLORS[i % COLORS.length], tool: ['pencil','brush','hammer','wrench','gear','crane'][i % 6], icon: 'arrow', press: 0, turn: 0, trail: [] }; });
+agents = Array.from({ length: CURSORS }, (_, i) => { const g = Math.floor(i / 5) * 1.7 + (i % 5) * 0.16; return { i, x: vw / 2 + Math.cos(g) * 90, y: vh / 2 + Math.sin(g) * 90, vx: 0, vy: 0, wide: Math.random(), color: COLORS[i % COLORS.length], tool: 'hammer', icon: 'arrow', press: 0, swing: 0, turn: 0, trail: [] }; });
 for (const e of EVENTS) addEventListener(e, skip, { capture: true, passive: true }); addEventListener('pointermove', move, { passive: true });
 addEventListener('resize', () => {
 if (over || !canvas || !ctx) return;
