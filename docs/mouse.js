@@ -194,7 +194,8 @@ if (over) return; over = true; clearTimeout(guard); giveBack(); if (layer) layer
 removeEventListener('wheel', blockScroll, true); removeEventListener('touchmove', blockScroll, true); removeEventListener('pointermove', move); removeEventListener('resize', stop); window.mouseJs.state = 'finished';
 }
 function begin() {
-if (!forced && scrollY > 10) return; // start only at the top of the page
+try { scrollTo(0, 0); } catch { /* ignore */ }
+scroll = 0;
 try { sessionStorage.setItem('mouse-js', '1'); } catch { /* private window */ }
 try {
 if (forced) scrollTo({ top: 0, behavior: 'instant' });
@@ -205,7 +206,14 @@ canvas = document.createElement('canvas'); canvas.width = vw * dpr; canvas.heigh
 bar = document.createElement('div'); bar.dir = ARABIC ? 'rtl' : 'ltr'; bar.style.cssText = 'position:absolute;left:50%;bottom:20px;transform:translateX(-50%);display:flex;gap:14px;align-items:center;height:44px;padding:0 16px;border-radius:14px;background:#181818;color:#fff;font:500 14px/1 system-ui,sans-serif;white-space:nowrap;pointer-events:auto'; bar.append(document.createElement('span'));
 const b = document.createElement('button'); b.type = 'button'; b.textContent = ARABIC ? 'تخطّي' : 'Skip'; b.style.cssText = `all:unset;cursor:pointer;background:${COLOR};color:#211A08;border:1px solid #F3D98F;border-radius:8px;padding:8px 14px;font-weight:800;box-shadow:0 2px 10px rgba(215,168,62,.28)`; b.onclick = stop; bar.append(b); bar.firstChild.textContent = '…';
 const bg = [getComputedStyle(document.body).backgroundColor, getComputedStyle(document.documentElement).backgroundColor].find(solid) || 'rgb(255,255,255)'; const m = (bg.match(/[\d.]+/g) || [255, 255, 255]).map(Number); light = /^rgb/.test(bg) ? m[0] * 0.3 + m[1] * 0.59 + m[2] * 0.11 > 128 : m[0] > 0.6;
-scan(); if (tasks.length < 3) return stop();
+scan();
+if (!tasks.length) {
+for (const el of document.body.children) {
+if (['SCRIPT','STYLE','TEMPLATE','NOSCRIPT','LINK'].includes(el.tagName)) continue;
+const st = getComputedStyle(el), r = rectOf(el, st.position === 'fixed');
+if (st.display !== 'none' && st.visibility === 'visible' && r.w > 2 && r.h > 2) tasks.push({ kind: 'box', el, r, parent: null, fixed: st.position === 'fixed', hides: true, round: parseFloat(st.borderTopLeftRadius) || 0, state: 'wait' });
+}
+}
 hidden = HAS_HIGHLIGHT ? new Highlight() : { add() {}, delete() {}, clear() {} }; if (HAS_HIGHLIGHT) CSS.highlights.set('mouse-js', hidden); layer.append(canvas, bar); document.body.append(layer);
 for (const t of tasks) { if (t.chars) cover(t, 0); if (t.hides) css(t.el, 'visibility', 'hidden'); }
 agents = Array.from({ length: CURSORS }, (_, i) => { const g = Math.floor(i / 5) * 1.7 + (i % 5) * 0.16; return { i, x: vw / 2 + Math.cos(g) * 90, y: vh / 2 + Math.sin(g) * 90, vx: 0, vy: 0, wide: Math.random(), color: COLORS[i % COLORS.length], icon: 'arrow', press: 0, turn: 0, trail: [] }; });
