@@ -13,7 +13,8 @@
 const me = document.currentScript, opt = (me && me.dataset) || {};
 const query = new URLSearchParams(location.search), forced = query.has('mouse'), FULL = true;
 let seen = false; try { seen = !!sessionStorage.getItem('mouse-js'); } catch { /* private window */ }
-const able = typeof Highlight === 'function' && window.CSS && CSS.highlights && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+const HAS_HIGHLIGHT = typeof Highlight === 'function' && !!(window.CSS && CSS.highlights);
+const able = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 if (!able || window.mouseJs || (!forced && ((seen && opt.repeat !== 'always') || location.hash))) return;
 window.mouseJs = { state: 'waiting' };
 const CURSORS = 10, COLOR = '#D7A83E';
@@ -62,7 +63,7 @@ if (big && !backdrop && s.display !== 'contents' && paints(s)) p = push({ kind: 
 if (words(el)) {
 const chars = letters(el, fixed);
 if (chars.length) { const xs = chars.map((c) => c.x), top = Math.min(...chars.map((c) => c.y)), x = Math.min(...xs) - 6;
-p = push({ kind: 'text', el, r: { x, y: top, w: Math.max(...xs) - x + 8, h: Math.max(...chars.map((c) => c.y + c.h)) - top }, parent: p, fixed, chars, hides: !(p && p.el === el) && !backdrop, ink: s.color }); }
+p = push({ kind: 'text', el, r: { x, y: top, w: Math.max(...xs) - x + 8, h: Math.max(...chars.map((c) => c.y + c.h)) - top }, parent: p, fixed, chars, hides: !HAS_HIGHLIGHT || (!(p && p.el === el) && !backdrop), ink: s.color }); }
 for (const c of el.children) inner(c, p, fixed);
 } else for (const c of el.children) visit(c, p, fixed);
 };
@@ -114,7 +115,7 @@ done(t); fade(s, 0.15);
 },
 *text(a, t) {
 const c = t.chars, n = c.length, f = c[0], dy = () => (t.fixed ? 0 : scroll);
-yield* go(a, () => f.x + (f.rtl ? 10 : -10), () => f.y - dy() + f.h * 0.6); a.icon = 'text'; cover(t, 0); reveal(t);
+yield* go(a, () => f.x + (f.rtl ? 10 : -10), () => f.y - dy() + f.h * 0.6); a.icon = 'text'; cover(t, 0); if (HAS_HIGHLIGHT) reveal(t);
 const s = { t, w: t.r.w, h: t.r.h, right: true, a: 1, grey: 0 }, caret = { caret: true, color: t.ink, x: 0, y: 0, h: 0 }; fx.push(s, caret); let shown = 0;
 yield* tween(clamp(n / 62, 0.22, 1.5), (k) => { const m = Math.min(n, Math.ceil(k * n)); if (m !== shown) cover(t, (shown = m)); const l = c[Math.max(0, m - 1)]; caret.x = l.x; caret.y = l.y - dy(); caret.h = l.h; a.x += (l.x + (l.rtl ? -12 : 12) - a.x) * 0.35; a.y += (l.y - dy() + l.h * 0.75 - a.y) * 0.35; });
 done(t); s.handles = true; s.badge = n > 12; run((function* () { yield* wait(0.16); caret.dead = true; fade(s, 0.2); })());
@@ -182,7 +183,7 @@ if (mode === 'build') { bar.firstChild.textContent = ARABIC ? `${CURSORS} ماو
 }
 // ---------------------------------------------------------------- give the page back exactly as it was
 function giveBack() {
-if (hidden) hidden.clear(); CSS.highlights.delete('mouse-js');
+if (hidden) hidden.clear(); if (HAS_HIGHLIGHT) CSS.highlights.delete('mouse-js');
 for (const [el, s] of saved) { if (s.style === null) { el.setAttribute('style', ''); el.removeAttribute('style'); } else el.setAttribute('style', s.style); } saved.clear();
 if (style) style.remove();
 }
@@ -205,7 +206,7 @@ bar = document.createElement('div'); bar.dir = ARABIC ? 'rtl' : 'ltr'; bar.style
 const b = document.createElement('button'); b.type = 'button'; b.textContent = ARABIC ? 'تخطّي' : 'Skip'; b.style.cssText = `all:unset;cursor:pointer;background:${COLOR};color:#211A08;border:1px solid #F3D98F;border-radius:8px;padding:8px 14px;font-weight:800;box-shadow:0 2px 10px rgba(215,168,62,.28)`; b.onclick = stop; bar.append(b); bar.firstChild.textContent = '…';
 const bg = [getComputedStyle(document.body).backgroundColor, getComputedStyle(document.documentElement).backgroundColor].find(solid) || 'rgb(255,255,255)'; const m = (bg.match(/[\d.]+/g) || [255, 255, 255]).map(Number); light = /^rgb/.test(bg) ? m[0] * 0.3 + m[1] * 0.59 + m[2] * 0.11 > 128 : m[0] > 0.6;
 scan(); if (tasks.length < 3) return stop();
-hidden = new Highlight(); CSS.highlights.set('mouse-js', hidden); layer.append(canvas, bar); document.body.append(layer);
+hidden = HAS_HIGHLIGHT ? new Highlight() : { add() {}, delete() {}, clear() {} }; if (HAS_HIGHLIGHT) CSS.highlights.set('mouse-js', hidden); layer.append(canvas, bar); document.body.append(layer);
 for (const t of tasks) { if (t.chars) cover(t, 0); if (t.hides) css(t.el, 'visibility', 'hidden'); }
 agents = Array.from({ length: CURSORS }, (_, i) => { const g = Math.floor(i / 5) * 1.7 + (i % 5) * 0.16; return { i, x: vw / 2 + Math.cos(g) * 90, y: vh / 2 + Math.sin(g) * 90, vx: 0, vy: 0, wide: Math.random(), color: COLORS[i % COLORS.length], icon: 'arrow', press: 0, turn: 0, trail: [] }; });
 addEventListener('wheel', blockScroll, { capture: true, passive: false }); addEventListener('touchmove', blockScroll, { capture: true, passive: false }); addEventListener('pointermove', move, { passive: true }); addEventListener('resize', stop);
