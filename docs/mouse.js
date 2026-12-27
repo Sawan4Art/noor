@@ -243,6 +243,6 @@ mode = 'idle'; window.mouseJs = { state: 'playing', stop, get mode() { return mo
 let last = 0, owed = 0; const loop = (t) => { if (over) return; try { owed += last ? Math.min((t - last) / 1000, 0.1) : 0; last = t; while (owed >= STEP && !over) { owed -= STEP; step(); } if (!over) draw(); } catch (e) { stop(); console.warn('mouse.js stopped:', e); return; } requestAnimationFrame(loop); }; requestAnimationFrame(loop);
 } catch (e) { stop(); console.warn('mouse.js stopped:', e); }
 }
-const soon = () => Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]).then(() => requestAnimationFrame(begin));
+const soon = () => { let ready = Promise.resolve(); try { if (document.fonts && document.fonts.ready) ready = document.fonts.ready; } catch (_) {} return Promise.race([ready, new Promise((r) => setTimeout(r, 1500))]).then(() => requestAnimationFrame(begin), () => requestAnimationFrame(begin)); };
 if (document.readyState === 'complete') soon(); else addEventListener('load', soon, { once: true });
 })();
