@@ -180,43 +180,25 @@ if (s.handles) { ctx.fillStyle = '#fff'; for (const [i, j] of [[x, y], [x + s.w,
 if (s.badge && s.w > 14) { const text = `${Math.round(s.w)} × ${Math.round(s.h)}`, m = clamp(x + s.w / 2, 46, vw - 46), b = Math.min(y + s.h + 8, vh - 24); ctx.font = '600 11px ui-monospace, Menlo, Consolas, monospace'; ctx.direction = 'ltr'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; const w = ctx.measureText(text).width + 12; ctx.fillStyle = COLOR; rr(m - w / 2, b, w, 18, 4); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText(text, m, b + 9.5); }
 }
 function icon(a, x, y, alpha) {
-ctx.save(); ctx.globalAlpha = alpha * (mode === 'end' ? clamp((FULL ? 12 : 8) - (now - endAt), 0, 1) : 1); ctx.translate(x, y); const k = SIZE * (a.press ? 0.84 : 1); ctx.scale(k, k); ctx.lineJoin = ctx.lineCap = 'round'; ctx.fillStyle = a.color; const edge = light ? '#1B1D2A' : '#fff'; ctx.strokeStyle = edge;
-const poly = (pts) => { ctx.beginPath(); for (const p of pts) ctx.lineTo(...p); ctx.closePath(); ctx.lineWidth = light ? 2.4 : 3; ctx.stroke(); ctx.fill(); }, lines = (l) => { for (const [w, c] of [[5, edge], [2.2, a.color]]) { ctx.lineWidth = w; ctx.strokeStyle = c; ctx.beginPath(); for (const [i, j, m, n] of l) { ctx.moveTo(i, j); ctx.lineTo(m, n); } ctx.stroke(); } };
-if (a.tool === 'hammer') {
-  ctx.save(); ctx.rotate((a.swing || 0) + (a.press ? 0.12 : -0.12));
-  // premium gold carpenter hammer
-  ctx.lineWidth = 2.5; ctx.strokeStyle = '#5B4216';
-  ctx.fillStyle = '#D7A83E'; rr(-12,-12,24,9,3); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#F5D77C'; rr(-9,-10,17,3,1.5); ctx.fill();
-  ctx.fillStyle = '#8A6423'; rr(-2,-4,5,20,2); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#C18A2B'; rr(-1,-3,3,17,1.5); ctx.fill();
-  ctx.restore();
-} else if (a.icon === 'cross') lines([[-9, 0, 9, 0], [0, -9, 0, 9]]);
-else if (a.icon === 'text' || a.icon === 'pen' || a.tool === 'pencil') {
-  ctx.save(); ctx.rotate(-0.55); ctx.lineWidth = 3; ctx.strokeStyle = edge; ctx.fillStyle = a.color;
-  ctx.beginPath(); ctx.moveTo(-3, 10); ctx.lineTo(3, -9); ctx.lineTo(7, -13); ctx.lineTo(10, -10); ctx.lineTo(6, -6); ctx.lineTo(-3, 10); ctx.fill(); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(-3, 10); ctx.lineTo(0, 5); ctx.stroke(); ctx.restore();
-} else if (a.tool === 'brush') {
-  ctx.save(); ctx.rotate(-0.65); ctx.lineWidth=3; ctx.strokeStyle=edge; ctx.beginPath(); ctx.moveTo(-2,12); ctx.lineTo(5,-5); ctx.stroke();
-  ctx.fillStyle=a.color; ctx.beginPath(); ctx.moveTo(2,-5); ctx.quadraticCurveTo(0,-15,9,-16); ctx.quadraticCurveTo(16,-12,8,-4); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
-} else if (a.tool === 'hammer') {
-  ctx.save(); ctx.rotate(-0.65); ctx.lineWidth=3; ctx.strokeStyle=edge; ctx.beginPath(); ctx.moveTo(0,1); ctx.lineTo(0,15); ctx.stroke();
-  ctx.fillStyle=a.color; ctx.beginPath(); ctx.roundRect(-10,-10,21,7,2); ctx.fill(); ctx.stroke(); ctx.restore();
-} else if (a.tool === 'wrench') {
-  ctx.save(); ctx.rotate(0.65); ctx.lineWidth=4; ctx.strokeStyle=edge; ctx.beginPath(); ctx.moveTo(0,-3); ctx.lineTo(0,13); ctx.stroke();
-  ctx.fillStyle=a.color; ctx.beginPath(); ctx.arc(0,-8,7,0,Math.PI*2); ctx.fill(); ctx.stroke();
-  ctx.globalCompositeOperation='destination-out'; ctx.beginPath(); ctx.arc(0,-8,3,0,Math.PI*2); ctx.fill(); ctx.globalCompositeOperation='source-over'; ctx.restore();
-} else if (a.tool === 'gear') {
-  ctx.save(); ctx.strokeStyle=edge; ctx.fillStyle=a.color; ctx.lineWidth=2.5; ctx.beginPath();
-  for(let q=0;q<16;q++){const ang=q*Math.PI/8,rad=q%2?7:11,x=Math.cos(ang)*rad,y=Math.sin(ang)*rad;q?ctx.lineTo(x,y):ctx.moveTo(x,y);}
-  ctx.closePath();ctx.fill();ctx.stroke();ctx.beginPath();ctx.arc(0,0,3,0,Math.PI*2);ctx.fillStyle=edge;ctx.fill();ctx.restore();
-} else if (a.tool === 'crane') {
-  ctx.save(); ctx.strokeStyle=edge; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(-10,12);ctx.lineTo(-10,-10);ctx.lineTo(12,-10);ctx.lineTo(12,12);ctx.moveTo(-13,-10);ctx.lineTo(13,-10);ctx.moveTo(5,-10);ctx.lineTo(5,3);ctx.lineTo(1,3);ctx.moveTo(-10,-5);ctx.lineTo(12,-5);ctx.stroke();
-  ctx.fillStyle=a.color;ctx.fillRect(1,3,8,7);ctx.strokeRect(1,3,8,7);ctx.restore();
-} else {
-  if (mode !== 'build') ctx.rotate(a.turn + Math.PI * 0.75);
-  poly([[0, 0], [4.6, 16.4], [8.2, 9.4], [15.6, 6.4]]);
-}
+ctx.save();
+ctx.globalAlpha = alpha * (mode === 'end' ? clamp((FULL ? 12 : 8) - (now - endAt), 0, 1) : 1);
+ctx.translate(x, y);
+const k = SIZE * (a.press ? 0.84 : 1);
+ctx.scale(k, k);
+if (mode !== 'build') ctx.rotate(a.turn + Math.PI * 0.75);
+ctx.lineJoin = 'round';
+ctx.lineCap = 'round';
+ctx.fillStyle = COLOR;
+ctx.strokeStyle = light ? '#4B3510' : '#FFF8E7';
+ctx.lineWidth = 2.2;
+ctx.beginPath();
+ctx.moveTo(0, 0);
+ctx.lineTo(4.6, 16.4);
+ctx.lineTo(8.2, 9.4);
+ctx.lineTo(15.6, 6.4);
+ctx.closePath();
+ctx.fill();
+ctx.stroke();
 ctx.restore();
 }
 function draw() {
