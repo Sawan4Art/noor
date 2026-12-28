@@ -51,6 +51,9 @@ import com.sawan4art.noor.data.update.UpdateUiState
 import com.sawan4art.noor.ui.home.HomeScreen
 import com.sawan4art.noor.ui.home.HomeViewModel
 import com.sawan4art.noor.ui.home.KhutbahDisplaySheet
+import com.sawan4art.noor.ui.home.KhutbahEditorSeed
+import com.sawan4art.noor.ui.home.KhutbahEditorSheet
+import com.sawan4art.noor.ui.home.KhutbahImageViewer
 import com.sawan4art.noor.ui.azkar.AzkarScreen
 import com.sawan4art.noor.ui.hadith.HadithScreen
 import com.sawan4art.noor.ui.nav.LiquidNavScaffold
@@ -182,6 +185,13 @@ private fun NoorRoot(
     // مزلاج الثيم (أيقونة الشمس) ما دامت الشاشة مفتوحة — كان يُرسم بعد
     // NoorBody فوق التراكب متداخلاً مع العنوان (أمر المالك 2026-12-26)
     var khutbahOpen by remember { mutableStateOf(false) }
+    // **المحرر الكامل الشاشة** (أمر المالك 2026-12-28 البند ٢): الحالة
+    // مرفوعةٌ إلى الجذر كي يغطي المحرر شريطَ التنقل ويُخفى مزلاج الثيم،
+    // والبذرة تحمل هيكل قالبٍ معبّأً حين يُفتح من «قوالب الخطبة»
+    var khutbahEditorOpen by remember { mutableStateOf(false) }
+    var khutbahEditorSeed by remember { mutableStateOf<KhutbahEditorSeed?>(null) }
+    // **العارض المكبَّر للصور** (البند ٤): اسم ملف الصورة المعروضة أو null
+    var khutbahViewerImage by remember { mutableStateOf<String?>(null) }
     val commitThemeFromDial: (Boolean) -> Unit = { light ->
         viewModel.setThemeMode(if (light) ThemeMode.LIGHT else ThemeMode.DARK)
     }
@@ -252,6 +262,16 @@ private fun NoorRoot(
                     onImportKhutbahTemplates = viewModel::importKhutbahTemplates,
                     onImportKhutbahImage = viewModel::importKhutbahImage,
                     onDeleteKhutbahImage = viewModel::deleteKhutbahImage,
+                    onReplaceKhutbahImage = viewModel::replaceKhutbahImage,
+                    khutbahEditorOpen = khutbahEditorOpen,
+                    khutbahEditorSeed = khutbahEditorSeed,
+                    onOpenKhutbahEditor = { seed -> khutbahEditorSeed = seed; khutbahEditorOpen = true },
+                    onKhutbahEditorSeedConsumed = { khutbahEditorSeed = null },
+                    onShowKhutbahDisplay = { khutbahOpen = true },
+                    onDismissKhutbahEditor = { khutbahEditorOpen = false },
+                    khutbahViewerImage = khutbahViewerImage,
+                    onZoomKhutbahImage = { khutbahViewerImage = it },
+                    onDismissKhutbahViewer = { khutbahViewerImage = null },
                     khutbahEnabled = uiState.settings.khutbahButtonEnabled,
                     onSetKhutbahEnabled = viewModel::setKhutbahButtonEnabled,
                 )
@@ -375,6 +395,16 @@ private fun NoorRoot(
                             onImportKhutbahTemplates = viewModel::importKhutbahTemplates,
                             onImportKhutbahImage = viewModel::importKhutbahImage,
                             onDeleteKhutbahImage = viewModel::deleteKhutbahImage,
+                            onReplaceKhutbahImage = viewModel::replaceKhutbahImage,
+                            khutbahEditorOpen = khutbahEditorOpen,
+                            khutbahEditorSeed = khutbahEditorSeed,
+                            onOpenKhutbahEditor = { seed -> khutbahEditorSeed = seed; khutbahEditorOpen = true },
+                            onKhutbahEditorSeedConsumed = { khutbahEditorSeed = null },
+                            onShowKhutbahDisplay = { khutbahOpen = true },
+                            onDismissKhutbahEditor = { khutbahEditorOpen = false },
+                            khutbahViewerImage = khutbahViewerImage,
+                            onZoomKhutbahImage = { khutbahViewerImage = it },
+                            onDismissKhutbahViewer = { khutbahViewerImage = null },
                             khutbahEnabled = uiState.settings.khutbahButtonEnabled,
                             onSetKhutbahEnabled = viewModel::setKhutbahButtonEnabled,
                         )
@@ -591,6 +621,19 @@ private fun NoorBody(
     onSetKhutbahConclusionTemplates: (List<KhutbahTemplate>) -> Unit,
     onSetKhutbahOutlineTemplates: (List<KhutbahOutline>) -> Unit,
     onImportKhutbahTemplates: (List<KhutbahTemplate>, List<KhutbahTemplate>, List<KhutbahOutline>) -> Unit,
+    /** **المحرر الكامل الشاشة** (أمر المالك 2026-12-28 البند ٢) — الحالة والبذرة والأفعال */
+    khutbahEditorOpen: Boolean,
+    khutbahEditorSeed: KhutbahEditorSeed?,
+    onOpenKhutbahEditor: (KhutbahEditorSeed?) -> Unit,
+    onKhutbahEditorSeedConsumed: () -> Unit,
+    onShowKhutbahDisplay: () -> Unit,
+    onDismissKhutbahEditor: () -> Unit,
+    /** **العارض المكبَّر للصور** (البند ٤) */
+    khutbahViewerImage: String?,
+    onZoomKhutbahImage: (String) -> Unit,
+    onDismissKhutbahViewer: () -> Unit,
+    /** **استبدال صورة موجودة** (البند ٤) */
+    onReplaceKhutbahImage: (String, android.net.Uri) -> Unit,
 ) {
 
     // v1.89 — تفضيلات التحديث التلقائي (مفعّل؟ وشبكته: وايفاي فقط/أي شبكة)
@@ -687,8 +730,7 @@ private fun NoorBody(
                         khutbahText = khutbahText,
                         khutbahImages = khutbahImages,
                         onSetKhutbah = onSetKhutbah,
-                        onImportKhutbahImage = onImportKhutbahImage,
-                        onDeleteKhutbahImage = onDeleteKhutbahImage,
+                        onOpenKhutbahEditor = onOpenKhutbahEditor,
                     )
                     NoorTab.QIBLA -> QiblaScreen(settings = uiState.settings)
                     NoorTab.QURAN -> MushafScreen(
@@ -710,6 +752,28 @@ private fun NoorBody(
             }
         }
 
+        // **المحرر الكامل الشاشة لكتابة الخطبة** — تراكبٌ داخل نافذة التطبيق
+        // نفسها فوق شريط التنقل (أمر المالك 2026-12-28 البند ٢) — يُرسَم
+        // **قبل** شاشة العرض الكاملة فتغطيه زرُ «عرض» لحظةً فتُقرأ الخطبة
+        if (khutbahEditorOpen) {
+            KhutbahEditorSheet(
+                savedTitle = khutbahTitle,
+                savedText = khutbahText,
+                savedImages = khutbahImages,
+                introTemplates = khutbahIntroTemplates,
+                conclusionTemplates = khutbahConclusionTemplates,
+                onSetKhutbah = onSetKhutbah,
+                onImportImage = onImportKhutbahImage,
+                onReplaceImage = onReplaceKhutbahImage,
+                onDeleteImage = onDeleteKhutbahImage,
+                seed = khutbahEditorSeed,
+                onSeedConsumed = onKhutbahEditorSeedConsumed,
+                onShow = onShowKhutbahDisplay,
+                onDismiss = onDismissKhutbahEditor,
+                onZoomImage = onZoomKhutbahImage,
+            )
+        }
+
         // خطبة الجمعة بالشاشة الكاملة — تراكبٌ أخِر داخل الـSurface فيغطي
         // شريط التنقل وكل ما عداه، داخل نافذة التطبيق نفسها لا نافذة مستقلة
         // تُزاح (v2.5.4 — بلاغ المالك بلقطة الشاشة 2026-12-25)
@@ -718,7 +782,16 @@ private fun NoorBody(
                 savedTitle = khutbahTitle,
                 savedText = khutbahText,
                 savedImages = khutbahImages,
+                onZoomImage = onZoomKhutbahImage,
                 onDismiss = { onKhutbahOpenChange(false) },
+            )
+        }
+
+        // **العارض المكبَّر للصور** — تراكبٌ فوق الجميع (البند ٤)
+        if (khutbahViewerImage != null) {
+            KhutbahImageViewer(
+                fileName = khutbahViewerImage!!,
+                onDismiss = onDismissKhutbahViewer,
             )
         }
     }

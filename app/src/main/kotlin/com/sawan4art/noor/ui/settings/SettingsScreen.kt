@@ -100,6 +100,7 @@ import com.sawan4art.noor.domain.prayer.CalculationMethod
 import com.sawan4art.noor.domain.khutbah.KhutbahOutline
 import com.sawan4art.noor.domain.khutbah.KhutbahTemplate
 import com.sawan4art.noor.ui.home.KhutbahEditorContent
+import com.sawan4art.noor.ui.home.KhutbahEditorSeed
 import com.sawan4art.noor.ui.icons.NoorIcons
 import com.sawan4art.noor.ui.settings.adhan.AdhanActions
 import com.sawan4art.noor.ui.settings.adhan.AdhanSection
@@ -190,10 +191,8 @@ fun SettingsScreen(
     onSetKhutbahOutlineTemplates: (List<KhutbahOutline>) -> Unit,
     /** استيراد حزمة القوالب كاملة (تأكيدٌ قبلها) */
     onImportKhutbahTemplates: (List<KhutbahTemplate>, List<KhutbahTemplate>, List<KhutbahOutline>) -> Unit,
-    /** استيراد صورة إلى الخطبة */
-    onImportKhutbahImage: (android.net.Uri) -> Unit,
-    /** حذف صورة من الخطبة */
-    onDeleteKhutbahImage: (String) -> Unit,
+    /** فتح المحرر الكامل الشاشة — البند ٢ من أمر المالك 2026-12-28 */
+    onOpenKhutbahEditor: (KhutbahEditorSeed?) -> Unit,
     /** إشعار التشغيل السريع — شريط الإشعارات (بلاغ 2026-11-11) */
     onSetQuickNotification: (Boolean) -> Unit,
     /** التحديد التلقائي للموقع في الخلفية (بلاغ 2026-11-11) */
@@ -418,8 +417,7 @@ fun SettingsScreen(
                     onSetConclusionTemplates = onSetKhutbahConclusionTemplates,
                     onSetOutlineTemplates = onSetKhutbahOutlineTemplates,
                     onImportTemplates = onImportKhutbahTemplates,
-                    onImportImage = onImportKhutbahImage,
-                    onDeleteImage = onDeleteKhutbahImage,
+                    onOpenEditor = onOpenKhutbahEditor,
                 )
             }
         }
@@ -2312,8 +2310,8 @@ private fun KhutbahSettingsSection(
     onSetOutlineTemplates: (List<KhutbahOutline>) -> Unit,
     /** استيراد حزمة القوالب كاملة */
     onImportTemplates: (List<KhutbahTemplate>, List<KhutbahTemplate>, List<KhutbahOutline>) -> Unit,
-    onImportImage: (android.net.Uri) -> Unit,
-    onDeleteImage: (String) -> Unit,
+    /** فتح المحرر الكامل الشاشة — بذرة قالب هيكلٍ أو فارغة (المحفوظ) */
+    onOpenEditor: (KhutbahEditorSeed?) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     Column {
@@ -2375,7 +2373,6 @@ private fun KhutbahSettingsSection(
             savedTitle = savedTitle,
             savedText = savedText,
             savedImages = savedImages,
-            onSetKhutbah = onSetKhutbah,
             introTemplates = introTemplates,
             conclusionTemplates = conclusionTemplates,
             outlineTemplates = outlineTemplates,
@@ -2383,8 +2380,7 @@ private fun KhutbahSettingsSection(
             onSetConclusionTemplates = onSetConclusionTemplates,
             onSetOutlineTemplates = onSetOutlineTemplates,
             onImportTemplates = onImportTemplates,
-            onImportImage = onImportImage,
-            onDeleteImage = onDeleteImage,
+            onOpenEditor = onOpenEditor,
         )
     }
 }

@@ -8,26 +8,32 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -39,7 +45,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -48,21 +53,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -102,13 +113,6 @@ import java.io.File
  */
 
 /**
- * حافة مصغّرة الصور بالبكسل — مربع العرض ٧٢dp عند كثافة أعلى شائعة
- * (×٣) فلا معنى لفكٍّ أكبر منه — وهي عصا الإصلاح لبلاغ الجلتش:
- * الصور العملاقة لا تدخل الذاكرة أصلاً.
- */
-private const val THUMBNAIL_TARGET_PX = 216
-
-/**
  * شاشات مركز الخطبة — إعادة التصميم (alpha62 بلاغ المالك: «اعد تصميم
  * زر اعدادات الخطبه لانه من الواضح ان المشكله مازالت قائمه»): ثلاث
  * إصلاحاتٍ تركيبيةٍ لم تُوقف «الجلتش ثم الإغلاق» على جهاز المالك، فالقسم
@@ -124,10 +128,17 @@ private const val THUMBNAIL_TARGET_PX = 216
  * كتابة خطبة اليوم وعرضها، وإدارة قوالب المقدمة والخاتمة، وقوالب
  * هياكل الخطبة، وتصدير واستيراد القوالب — لا نافذة Dialog بعد اليوم.
  */
-private enum class KhutbahView { MENU, DAY, READING, INTROS, CONCLUSIONS, OUTLINES, BACKUP }
+private enum class KhutbahView { MENU, READING, INTROS, CONCLUSIONS, OUTLINES, BACKUP }
 
 /** سقف نص الخطبة المحفوظ — نصٌّ هائلٌ يخنق حقلَ الكتابة فيُقصّ عند الحفظ */
 private const val MAX_KHUTBAH_CHARS = 60_000
+
+/**
+ * بذرة فتح المحرر الكامل — عنوانٌ ونصٌّ يملآن المحرر لحظة فتحه:
+ * من قالب هيكلٍ («قوالب الخطبة» تفتح محرراً معبّأً بالهيكل — أمر
+ * المالك 2026-12-26) أو فارغةٌ (فتحٌ عاديٌّ يقرأ المحفوظ).
+ */
+data class KhutbahEditorSeed(val title: String, val text: String)
 
 /** بطاقة قائمة المركز — عنوانٌ ووصفٌ وضغطةٌ تفتح شاشتها */
 @Composable
@@ -168,13 +179,18 @@ private fun KhutbahMenuCard(
     }
 }
 
-/** مركز تعديل الخطبة — قائمة الشاشات أولًا ثم كل شاشةٍ بمطلوبها */
+/**
+ * مركز تعديل الخطبة — قائمة الشاشات أولًا (درس الجلتش alpha62)،
+ * **والكتابة صارت محرراً كامل الشاشة** (أمر المالك 2026-12-28): بطاقة
+ * «كتابة خطبة اليوم» تفتح [KhutbahEditorSheet] فوق كل شيء — بلا عنوان
+ * علوي وبلا شريط تنقل — بشريط أدواتٍ سفليٍّ فوق الكيبورد، وكل ما
+ * كُتب يُحفظ عند الرجوع فلا يضيع حرفٌ للإمام.
+ */
 @Composable
 fun KhutbahEditorContent(
     savedTitle: String,
     savedText: String,
     savedImages: List<String>,
-    onSetKhutbah: (String, String) -> Unit,
     /** قوالب المقدمة — نظام القوالب (أمر المالك 2026-12-26) */
     introTemplates: List<KhutbahTemplate>,
     /** قوالب الخاتمة — بنفس مبدأ قوالب المقدمة */
@@ -189,53 +205,19 @@ fun KhutbahEditorContent(
     onSetOutlineTemplates: (List<KhutbahOutline>) -> Unit,
     /** استيراد حزمة القوالب كاملة — يستبدل الثلاثة (تأكيدٌ قبلها) */
     onImportTemplates: (List<KhutbahTemplate>, List<KhutbahTemplate>, List<KhutbahOutline>) -> Unit,
-    onImportImage: (android.net.Uri) -> Unit,
-    onDeleteImage: (String) -> Unit,
+    /** فتح المحرر الكامل الشاشة — بذرة قالب هيكلٍ أو فارغة (يقرأ المحفوظ) */
+    onOpenEditor: (KhutbahEditorSeed?) -> Unit,
 ) {
     val context = LocalContext.current
-    val clipboard = LocalClipboardManager.current
 
     // شاشة المركز الحالية — القائمة أولًا (alpha62) ففتحُ القسم خفيفٌ
     var view by remember { mutableStateOf(KhutbahView.MENU) }
-
-    // نصوص التحرير — تبدأ بما هو محفوظ
-    var title by remember { mutableStateOf(savedTitle) }
-    var text by remember { mutableStateOf(savedText) }
-
-    val pickImage = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickVisualMedia(),
-    ) { uri ->
-        uri?.let {
-            CrashLog.breadcrumb("خطبة: اختيار صورة")
-            onImportImage(it)
-        }
-    }
-
-    val accent = MaterialTheme.colorScheme.primary
-
-    LaunchedEffect(Unit) {
-        CrashLog.breadcrumb("خطبة: فتح مركز الخطبة")
-    }
-
-    // اللون الرمادي الخفيف لمرجع الناتج […] في الحقل وفي العرض معاً
-    val muted = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
-
-    // ميزة «تنسيق النص» — أمر المالك 2026-12-26: زرٌ واحدٌ يحوّل
-    // اختصارات الآيات/الأحاديث دفعةً واحدة (لا تحويلٌ تلقائي أثناء
-    // الكتابة) وأخطاؤه تنبيهٌ تحت الأدوات لا تحويلٌ ناقص
-    val scope = rememberCoroutineScope()
-    var formatNotice by remember { mutableStateOf<String?>(null) }
-
-    // ===== نظام قوالب الخطبة — أمر المالك 2026-12-26 =====
-    // لوحة اختيار القالب عند الإدراج (البند ١) وتأكيد استخدام الهيكل
-    // (البند ٢) وحالة الاستيراد (البند ٣) — وكلٌّ مضمّنٌ بلا نوافذ
-    var introChooser by remember { mutableStateOf(false) }
-    var conclusionChooser by remember { mutableStateOf(false) }
     var pendingOutline by remember { mutableStateOf<KhutbahOutline?>(null) }
     var pendingImport by remember { mutableStateOf<KhutbahTemplatesPack?>(null) }
     var importNotice by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
 
-    // منتقيات ملف التصدير/الاستيراد (البند ٣) — مسجّلةٌ دائمًا أعلى
+    // منتقيات ملف التصدير/الاستيراد (بند القوالب ٣) — مسجّلةٌ دائمًا أعلى
     // الشاشة كي لا تفقد نتيجتها على أي حالٍ من حالات دورة الحياة
     val exportLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/json"),
@@ -277,15 +259,17 @@ fun KhutbahEditorContent(
         }
     }
 
-    // استخدام قالب هيكل — يفتح محرر خطبةٍ جديدًا معبّأً بالهيكل (البند ٢)
-    val applyOutline: (KhutbahOutline) -> Unit = { outline ->
-        CrashLog.breadcrumb("خطبة: ملء المحرر من قالب الهيكل")
-        title = outline.title
-        text = KhutbahTemplates.outlineToSermonText(outline)
-        pendingOutline = null
-        introChooser = false
-        conclusionChooser = false
-        view = KhutbahView.DAY
+    LaunchedEffect(Unit) {
+        CrashLog.breadcrumb("خطبة: فتح مركز الخطبة")
+    }
+
+    val accent = MaterialTheme.colorScheme.primary
+
+    // بذرة فتح المحرر من قالب هيكل — عنوان الخطبة + نص الهيكل المعتمد
+    // (أمر المالك: «يفتح محرر خطبة جديد معبأ بالهيكل، ويكتب الإمام
+    // باقي المحتوى») — والبذرة الفارغة تفتح المحرر على المحفوظ
+    val outlineSeed: (KhutbahOutline) -> KhutbahEditorSeed = { outline ->
+        KhutbahEditorSeed(title = outline.title, text = KhutbahTemplates.outlineToSermonText(outline))
     }
 
     Column(Modifier.fillMaxWidth()) {
@@ -295,11 +279,11 @@ fun KhutbahEditorContent(
             KhutbahView.MENU -> {
                 KhutbahMenuCard(
                     title = "كتابة خطبة اليوم",
-                    subtitle = "عنوان الخطبة ونصها وصورها وحفظها",
+                    subtitle = "محرر كامل الشاشة: النص والصور وقوالب المقدمة والخاتمة وتحويل الاختصارات",
                     accent = accent,
                 ) {
-                    CrashLog.breadcrumb("خطبة: فتح شاشة الكتابة")
-                    view = KhutbahView.DAY
+                    CrashLog.breadcrumb("خطبة: فتح المحرر الكامل من القائمة")
+                    onOpenEditor(null)
                 }
                 Spacer(Modifier.height(8.dp))
                 KhutbahMenuCard(
@@ -318,8 +302,6 @@ fun KhutbahEditorContent(
                     accent = accent,
                 ) {
                     CrashLog.breadcrumb("خطبة: فتح إدارة قوالب المقدمة")
-                    introChooser = false
-                    conclusionChooser = false
                     view = KhutbahView.INTROS
                 }
                 Spacer(Modifier.height(8.dp))
@@ -329,14 +311,12 @@ fun KhutbahEditorContent(
                     accent = accent,
                 ) {
                     CrashLog.breadcrumb("خطبة: فتح إدارة قوالب الخاتمة")
-                    introChooser = false
-                    conclusionChooser = false
                     view = KhutbahView.CONCLUSIONS
                 }
                 Spacer(Modifier.height(8.dp))
                 KhutbahMenuCard(
                     title = "قوالب الخطبة — الهياكل",
-                    subtitle = "هياكل بعناوينها ليست خطباً جاهزة — تفتح محرراً معبّأً",
+                    subtitle = "هياكل بعناوينها ليست خطباً جاهزة — تفتح المحرر الكامل معبّأً",
                     accent = accent,
                 ) {
                     CrashLog.breadcrumb("خطبة: فتح قوالب هياكل الخطبة")
@@ -356,249 +336,9 @@ fun KhutbahEditorContent(
                 }
             }
 
-            // ===== كتابة خطبة اليوم =====
-            KhutbahView.DAY -> {
-                SheetChip(
-                    text = "رجوع إلى القائمة",
-                    accent = accent,
-                    filled = false,
-                    modifier = Modifier,
-                    onClick = { view = KhutbahView.MENU },
-                )
-                Spacer(Modifier.height(10.dp))
-                // **جذر جلتش الشاشات الثلاث** (alpha63 — بلاغ المالك: «عند
-                // اختيار خطبه او كتابه خطبه او الضغط على زر عرض يحصل جلتش
-                // و يتوقف التطبيق عن العمل»): كلٌّ من هذه الشاشات الثلاث كان
-                // يركّب عموداً بخاصية verticalScroll **داخل** صفحة القسم
-                // التي تتمرّر أصلاً — والقابل للتمرير الداخلي يُقاس بارتفاع
-                // لا نهائيٍّ من محتوى التمرير الخارجي فينفجر لحظة التركيب
-                // (نفس جذر alpha58). الصفحة تتمرّر عننا — فحُذفت الخاصية
-                // المتداخلة من الشاشات الثلاث كلها.
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    OutlinedTextField(
-                        value = title,
-                        onValueChange = { title = it },
-                        singleLine = true,
-                        placeholder = {
-                            Text(
-                                text = "عنوان الخطبة",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = accent,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-                            focusedTextColor = MaterialTheme.colorScheme.onSurface,
-                            unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-                            cursorColor = accent,
-                        ),
-                        textStyle = MaterialTheme.typography.bodyMedium,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = text,
-                        onValueChange = {
-                            text = it
-                            formatNotice = null
-                        },
-                        placeholder = {
-                            Text(
-                                text = "نص الخطبة…\n\nابدأ بالحمد والصلاة على النبي ﷺ ثم الموضوع ثم الخاتمة",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        },
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = accent,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-                            focusedTextColor = MaterialTheme.colorScheme.onSurface,
-                            unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-                            cursorColor = accent,
-                        ),
-                        // تلوين الاختصارات أثناء الكتابة (أمر المالك):
-                        // ما بعد «(» حتى إغلاق «)» أو نهاية النص بلون الثيم،
-                        // ومرجع الناتج […] رماديٌّ خفيف — عرضٌ بصريٌّ خالصٌ
-                        // عبر visualTransformation فلا يتغيّر حرفٌ واحد
-                        visualTransformation = VisualTransformation { an ->
-                            val b = AnnotatedString.Builder(an.text)
-                            for ((s, e, mark) in KhutbahShortcut.marks(an.text)) {
-                                when (mark) {
-                                    KhutbahShortcut.Mark.BRACKET -> b.addStyle(
-                                        SpanStyle(color = accent, fontWeight = FontWeight.Medium),
-                                        s,
-                                        e,
-                                    )
-                                    KhutbahShortcut.Mark.REF -> b.addStyle(
-                                        SpanStyle(color = muted),
-                                        s,
-                                        e,
-                                    )
-                                }
-                            }
-                            TransformedText(b.toAnnotatedString(), OffsetMapping.Identity)
-                        },
-                        textStyle = MaterialTheme.typography.bodySmall,
-                        minLines = 6,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    // ===== زرا المقدمة والخاتمة — نظام القوالب (أمر المالك
-                    // 2026-12-26): «عند الإدراج قائمة بكل القوالب لاختيار
-                    // أحدها مع معاينة قبل الإدراج» — الضغطة تفتح لوحة
-                    // الاختيار بدل الإدراج المباشر بالقالب الفردي القديم
-                    Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SheetChip(
-                            text = "إدراج مقدمة جاهزة",
-                            filled = false,
-                            accent = accent,
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                CrashLog.breadcrumb("خطبة: فتح قائمة قوالب المقدمة")
-                                introChooser = !introChooser
-                                conclusionChooser = false
-                            },
-                        )
-                        SheetChip(
-                            text = "إدراج خاتمة جاهزة",
-                            filled = false,
-                            accent = accent,
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                CrashLog.breadcrumb("خطبة: فتح قائمة قوالب الخاتمة")
-                                conclusionChooser = !conclusionChooser
-                                introChooser = false
-                            },
-                        )
-                    }
-                    if (introChooser) {
-                        Spacer(Modifier.height(8.dp))
-                        KhutbahTemplateChooserPanel(
-                            accent = accent,
-                            title = "اختر مقدمة تُدرج في صدر الخطبة",
-                            templates = introTemplates,
-                            onPick = { tpl ->
-                                text = KhutbahSectionMark.insertIntro(text, tpl.text)
-                                introChooser = false
-                            },
-                            onDismiss = { introChooser = false },
-                        )
-                    }
-                    if (conclusionChooser) {
-                        Spacer(Modifier.height(8.dp))
-                        KhutbahTemplateChooserPanel(
-                            accent = accent,
-                            title = "اختر خاتمة تُدرج في ذيل الخطبة",
-                            templates = conclusionTemplates,
-                            onPick = { tpl ->
-                                text = KhutbahSectionMark.insertConclusion(text, tpl.text)
-                                conclusionChooser = false
-                            },
-                            onDismiss = { conclusionChooser = false },
-                        )
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SheetChip(
-                            text = "تنسيق النص",
-                            filled = false,
-                            accent = accent,
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                CrashLog.breadcrumb("خطبة: تنسيق النص")
-                                formatNotice = null
-                                val raw = text
-                                scope.launch(Dispatchers.IO) {
-                                    // التحصين: قاعدةٌ غائبةٌ أو عطلٌ يُنَبَّه
-                                    // بلا انهيارٍ وبلا تغييرٍ في النص
-                                    runCatching {
-                                        val bookIndex = KhutbahShortcutResolver.bookIndex(context)
-                                        // الأحاديث تُحمَّل مسبقاً — وصولُ Room
-                                        // كلّه معلّقٌ فلا نداً متزامناً له
-                                        val hadiths = KhutbahShortcutResolver.loadHadiths(
-                                            context,
-                                            KhutbahShortcut.parse(raw, bookIndex),
-                                        )
-                                        val result = KhutbahShortcut.transform(
-                                            raw,
-                                            KhutbahShortcutResolver.AyahSource(context),
-                                            hadiths,
-                                            bookIndex,
-                                        )
-                                        withContext(Dispatchers.Main) {
-                                            text = result.replacedText
-                                            formatNotice = result.errors
-                                                .take(4)
-                                                .joinToString("\n")
-                                                .ifEmpty { null }
-                                        }
-                                    }.onFailure {
-                                        CrashLog.note("خطبة: فشل تنسيق النص", it)
-                                        withContext(Dispatchers.Main) {
-                                            formatNotice = "تعذّر التحويل الآن — حاول مجدداً"
-                                        }
-                                    }
-                                }
-                            },
-                        )
-                    }
-                    formatNotice?.let { notice ->
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = notice,
-                            color = MaterialTheme.colorScheme.error,
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    KhutbahImagesRow(
-                        images = savedImages,
-                        editing = true,
-                        onAdd = {
-                            CrashLog.breadcrumb("خطبة: فتح منتقي الصور")
-                            pickImage.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-                            )
-                        },
-                        onDelete = onDeleteImage,
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SheetChip(
-                            text = "حفظ الخطبة",
-                            filled = true,
-                            accent = accent,
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                CrashLog.breadcrumb("خطبة: حفظ الخطبة")
-                                // التحصين (alpha62): الحفظ محصّنٌ والنصّ
-                                // محصورٌ كي لا يخنق نصٌّ هائلٌ فتحَ الشاشة
-                                runCatching {
-                                    onSetKhutbah(
-                                        title.take(MAX_KHUTBAH_CHARS),
-                                        text.take(MAX_KHUTBAH_CHARS),
-                                    )
-                                }.onFailure {
-                                    CrashLog.note("خطبة: فشل حفظ الخطبة", it)
-                                }
-                            },
-                        )
-                        SheetChip(
-                            text = "عرض",
-                            filled = false,
-                            accent = accent,
-                            enabled = text.isNotBlank() || savedImages.isNotEmpty(),
-                            modifier = Modifier.weight(1f),
-                            onClick = { view = KhutbahView.READING },
-                        )
-                    }
-                    Spacer(Modifier.height(20.dp))
-                }
-            }
-
-
             // ===== عرض خطبة اليوم — كما ستُقرأ من زر الرئيسية =====
+            // يقرأ المحفوظ مباشرةً: المحرر الكامل يحفظ فوراً فلا فرقٍ
+            // بين ما كُتب للتو وما سيُقرأ (البند ٢ من أمر المالك 2026-12-28)
             KhutbahView.READING -> {
                 SheetChip(
                     text = "رجوع إلى القائمة",
@@ -609,9 +349,9 @@ fun KhutbahEditorContent(
                 )
                 Spacer(Modifier.height(6.dp))
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    if (title.isNotBlank()) {
+                    if (savedTitle.isNotBlank()) {
                         Text(
-                            text = title,
+                            text = savedTitle,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = accent,
@@ -624,8 +364,8 @@ fun KhutbahEditorContent(
                         KhutbahImagesRow(
                             images = savedImages,
                             editing = false,
-                            onAdd = {},
                             onDelete = {},
+                            onReplace = {},
                         )
                         Spacer(Modifier.height(10.dp))
                     }
@@ -640,7 +380,7 @@ fun KhutbahEditorContent(
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text(
-                            text = text.ifBlank { "لم تُكتب خطبة اليوم بعد — عد إلى الكتابة واكتبها" },
+                            text = savedText.ifBlank { "لم تُكتب خطبة اليوم بعد — عد إلى الكتابة واكتبها" },
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
@@ -692,6 +432,7 @@ fun KhutbahEditorContent(
             }
 
             // ===== قوالب الخطبة — الهياكل — البند ٢ من أمر المالك 2026-12-26 =====
+            // استخدام الهيكل يفتح **المحرر الكامل الشاشة** معبّأً به (2026-12-28)
             KhutbahView.OUTLINES -> {
                 SheetChip(
                     text = "رجوع إلى القائمة",
@@ -708,10 +449,13 @@ fun KhutbahEditorContent(
                     onUse = { outline ->
                         // النص الفارغ يفتح المحرر المعبّأ فورًا، وغير الفارغ
                         // يطلب التأكيد أولًا فلا يُضيع ما كتبه الإمام
-                        if (text.isBlank()) applyOutline(outline) else pendingOutline = outline
+                        if (savedText.isBlank()) onOpenEditor(outlineSeed(outline)) else pendingOutline = outline
                     },
                     confirmOutline = pendingOutline,
-                    onConfirmUse = { pendingOutline?.let { applyOutline(it) } },
+                    onConfirmUse = {
+                        pendingOutline?.let { onOpenEditor(outlineSeed(it)) }
+                        pendingOutline = null
+                    },
                     onCancelUse = { pendingOutline = null },
                 )
                 Spacer(Modifier.height(20.dp))
@@ -783,6 +527,8 @@ fun KhutbahDisplaySheet(
     savedTitle: String,
     savedText: String,
     savedImages: List<String>,
+    /** فتح العارض المكبَّر لصورة الخطبة — البند ٤ من أمر المالك 2026-12-28 */
+    onZoomImage: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val accent = MaterialTheme.colorScheme.primary
@@ -899,8 +645,9 @@ fun KhutbahDisplaySheet(
                                 KhutbahImagesRow(
                                     images = savedImages,
                                     editing = false,
-                                    onAdd = {},
                                     onDelete = {},
+                                    onReplace = {},
+                                    onTap = onZoomImage,
                                 )
                                 Spacer(Modifier.height(12.dp))
                             }
@@ -1146,134 +893,1026 @@ private fun KhutbahZoomIconButton(
     }
 }
 
-/** صفّ صور الخطبة — مصغّرات من ملفات التطبيق، وإضافة/حذف في التحرير */
+/**
+ * صور الخطبة — **بطاقات كامل العرض** (أمر المالك 2026-12-28 البند ٤:
+ * «الصورة تظهر بحجم إطار عرض الخطبة كامل داخل المحرر بحيث يمكن قراءة
+ * النص المكتوب/المطبوع داخلها») — الضغطة تفتح العارض المكبَّر بالإصبعين،
+ * وفي التحرير زرا الاستبدال والحذف تحت كل صورة — **وزر الإضافة أُزيل
+ * من هنا** نُقِل إلى الشريط السفلي للمحرر فلا تكرار.
+ */
 @Composable
 internal fun KhutbahImagesRow(
     images: List<String>,
     editing: Boolean,
-    onAdd: () -> Unit,
     onDelete: (String) -> Unit,
+    onReplace: (String) -> Unit,
+    /** الضغطة على الصورة تفتح العارض المكبَّر — null يلغي الضغطة */
+    onTap: ((String) -> Unit)? = null,
 ) {
     val context = LocalContext.current
-    Column {
-        Text(
-            text = if (editing) "صور الخطبة" else "",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                // الجذر المُصلَح (alpha58 — بلاغ المالك: «زر قسم اعداد خطبه
-                // الجمعه لا يفتح يحصل جلتش و التطبيق يخرج بمجرد الضغط»):
-                // كان verticalScroll فصفُّ الصور تُقاس بارتفاعٍ لا نهائيٍّ
-                // داخل عمود القسم القابل للتمرير عمودياً — فIllegalStateException
-                // تنفجر لحظة فتح القسم. الصفُّ أفقيٌّ بطبعه فالتمرير أفقي:
-                .horizontalScroll(rememberScrollState()),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            images.take(6).forEach { fileName ->
-                var bmp by remember(fileName) { mutableStateOf<ImageBitmap?>(null) }
-                LaunchedEffect(fileName) {
-                    bmp = withContext(Dispatchers.IO) {
-                        runCatching {
-                            // الجذر المُصلَح (alpha59 — بلاغ المالك: «زر
-                            // قسم اعداد خطبه الجمعه مازال يحدث جلتش و
-                            // يخرج التطبيق»): الفك الكامل لصور كاميرا
-                            // ١٢–٤٨ ميغابكسل لأجل مربع ٧٢dp كان ينفجر
-                            // في الذاكرة — فالآن فكٌّ مصغَّر مسبقاً
-                            // (خطوة قوى ٢ من حساب KhutbahLibrary النقي)
-                            // فالمربع يستهلك كيلوبايتات لا مئات
-                            // الميغابايتات.
-                            // وتحصين alpha61: RGB_565 يقصّ ذاكرة
-                            // المصغّر للنصف، وAny فشلٍ (تالف/نفاد ذاكرة)
-                            // يرجع null فيظهر المربع الفارغ ولا يُهدم
-                            // التركيب أبداً.
-                            val file = File(File(context.filesDir, "khutbah_images"), fileName)
-                            val bounds = BitmapFactory.Options().apply {
-                                inJustDecodeBounds = true
-                            }
-                            BitmapFactory.decodeFile(file.absolutePath, bounds)
-                            val sample = KhutbahLibrary.thumbnailSampleSize(
-                                bounds.outWidth, bounds.outHeight,
-                                THUMBNAIL_TARGET_PX,
-                            )
-                            BitmapFactory.decodeFile(
-                                file.absolutePath,
-                                BitmapFactory.Options().apply {
-                                    inSampleSize = sample
-                                    inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
-                                },
-                            )
-                        }.getOrNull()?.asImageBitmap()
-                    }
+    val accent = MaterialTheme.colorScheme.primary
+    // عرض البطاقة الداخلية تقريبيًّا — عرض الشاشة ناقص حشوات الصفحة والبطاقة
+    val innerWidthDp = (LocalConfiguration.current.screenWidthDp - 28).coerceAtLeast(180)
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        images.take(6).forEach { fileName ->
+            var bmp by remember(fileName) { mutableStateOf<ImageBitmap?>(null) }
+            LaunchedEffect(fileName) {
+                bmp = withContext(Dispatchers.IO) {
+                    // الجذر المُصلَح (alpha59): فكٌّ مصغَّر مسبقاً — والحافة
+                    // الجديدة كامل العرض (١٠٨٠px) كي يُقرأ ما داخل الصورة
+                    val file = File(File(context.filesDir, "khutbah_images"), fileName)
+                    decodeKhutbahImage(file.absolutePath, KHUTBAH_IMAGE_CARD_PX)
                 }
-                Box(
-                    modifier = Modifier
-                        .size(72.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .border(
-                            width = 1.dp,
-                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
-                            shape = RoundedCornerShape(12.dp),
-                        ),
-                ) {
-                    val image = bmp
-                    if (image != null) {
-                        androidx.compose.foundation.Image(
-                            bitmap = image,
-                            contentDescription = "صورة الخطبة",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.08f)),
-                        )
+            }
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(6.dp)) {
+                    // الارتفاع بنسبة الصورة الحقيقية — كامل العرض مع سقفٍ
+                    // كي لا تبتلع صورةٌ رأسيةٌ طويلةُ شاشةَ المحرر كلها
+                    val cardHeight = bmp?.let {
+                        ((innerWidthDp * it.height) / it.width.coerceAtLeast(1)).coerceIn(120, KHUTBAH_IMAGE_CARD_MAX_DP)
+                    } ?: KHUTBAH_IMAGE_CARD_MAX_DP
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(cardHeight.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.08f))
+                            .clickable(enabled = onTap != null && bmp != null) { onTap?.invoke(fileName) },
+                    ) {
+                        val image = bmp
+                        if (image != null) {
+                            androidx.compose.foundation.Image(
+                                bitmap = image,
+                                contentDescription = "صورة الخطبة",
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.08f)),
+                            )
+                        }
                     }
                     if (editing) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .padding(3.dp)
-                                .size(18.dp)
-                                .clip(CircleShape)
-                                .background(Color.Black.copy(alpha = 0.55f))
-                                .clickable { onDelete(fileName) },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.Close,
-                                contentDescription = "حذف الصورة",
-                                tint = Color.White,
-                                modifier = Modifier.size(11.dp),
-                            )
+                        Spacer(Modifier.height(6.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            SheetChip("استبدال", filled = false, accent = accent, modifier = Modifier.weight(1f), onClick = { onReplace(fileName) })
+                            SheetChip("حذف", filled = false, accent = accent, modifier = Modifier.weight(1f), onClick = { onDelete(fileName) })
                         }
                     }
                 }
             }
-            if (editing) {
-                Box(
-                    modifier = Modifier
-                        .size(72.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f))
-                        .clickable(onClick = onAdd),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Add,
-                        contentDescription = "إضافة صورة",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp),
+        }
+    }
+}
+
+/** فكُّ صورة الخطبة مصغَّراً حتى الحافة المطلوبة — فشلٌ آمن يعود بلا صورة */
+private fun decodeKhutbahImage(path: String, targetPx: Int): ImageBitmap? = runCatching {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(path, bounds)
+    val sample = KhutbahLibrary.thumbnailSampleSize(bounds.outWidth, bounds.outHeight, targetPx)
+    BitmapFactory.decodeFile(
+        path,
+        BitmapFactory.Options().apply {
+            inSampleSize = sample
+            inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+        },
+    )
+}.getOrNull()?.asImageBitmap()
+
+// ════════════════════════════════════════════════════════════════════
+// **المحرر الكامل الشاشة** — أمر المالك 2026-12-28 (خمسة بنود):
+// 1) زر «تنسيق النص» صار في الشريط السفلي باسمٍ أوضح «تحويل الاختصارات»
+//    بأيقونة عصا السحر، وتلميح الصيغة سطرٌ رقيقٌ فوق الشريط دائم الظهور.
+// 2) المحرر يفتح كامل الشاشة: بلا عنوانٍ علوي، بزر رجوعٍ صغير، وشريط
+//    التنقل السفلي للتطبيق مخفيٌّ خلفه (تراكبٌ كامل)، وشريط الأدوات
+//    فوق الكيبورد دائماً عبر WindowInsets.safeDrawing — اتحادُ الكيبورد
+//    وشريط النظام بحسابٍ واحدٍ فلا تكرارَ ولا فجوة.
+// 3) الآيات بعد «تحويل الاختصارات» ﴾…﴿ بالخط العثماني المشكّل KFGQPC
+//    بخصائص OpenType داخل المحرر نفسه عبر visualTransformation.
+// 4) إضافة صورة من المعرض أو الكاميرا من الشريط السفلي، والضغطة على
+//    الصورة تفتح العارض المكبَّر، والاستبدال والحذف تحت كل صورة.
+// 5) تلميح الاختصارات في Placeholder الحقل الفارغ + زر «؟» يشرحها.
+// ════════════════════════════════════════════════════════════════════
+
+/** حجم خط الآية داخل المحرر — أوضحُ من متن الكتابة (١٤sp) بقليل */
+private const val KHUTBAH_EDITOR_VERSE_SP = 17f
+
+/** سقف ارتفاع بطاقة الصورة داخل المحرر/العرض بالـdp */
+private const val KHUTBAH_IMAGE_CARD_MAX_DP = 280
+
+/** حافة فك بطاقة الصورة — كامل العرض بذاكرةٍ آمنة */
+private const val KHUTBAH_IMAGE_CARD_PX = 1080
+
+/** حافة فك صورة العارض المكبَّر — الملفات مخزّنةٌ حتى ١٦٠٠px أصلًا */
+private const val KHUTBAH_VIEWER_TARGET_PX = 1600
+
+/** لوحات المحرر السفلية — قالبُ مقدمةٍ أو خاتمةٍ أو مصدرُ الصورة أو الشرح */
+private enum class KhutbahPanel { INTRO, CONCLUSION, SOURCE, HELP }
+
+/**
+ * **المحرر الكامل الشاشة لكتابة خطبة الجمعة** — أمر المالك 2026-12-28.
+ * يُفتَح تراكباً فوق كل شيء من حالة الجذر (درس الإطار المزاح 2026-12-25:
+ * لا نوافذ Dialog مستقلة) — والرجوع يحفظ أولًا فلا يضيع حرفٌ للإمام.
+ */
+@Composable
+fun KhutbahEditorSheet(
+    savedTitle: String,
+    savedText: String,
+    savedImages: List<String>,
+    introTemplates: List<KhutbahTemplate>,
+    conclusionTemplates: List<KhutbahTemplate>,
+    onSetKhutbah: (String, String) -> Unit,
+    onImportImage: (android.net.Uri) -> Unit,
+    onReplaceImage: (String, android.net.Uri) -> Unit,
+    onDeleteImage: (String) -> Unit,
+    /** بذرة قالب هيكلٍ — تُملأ مرةً واحدةً عند الفتح ثم تُستهلَك */
+    seed: KhutbahEditorSeed?,
+    onSeedConsumed: () -> Unit,
+    /** عرض الخطبة في شاشة العرض الكاملة — بعد الحفظ */
+    onShow: () -> Unit,
+    onDismiss: () -> Unit,
+    /** فتح العارض المكبَّر لصورةٍ (البند ٤) */
+    onZoomImage: (String) -> Unit,
+) {
+    val accent = MaterialTheme.colorScheme.primary
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+    val context = LocalContext.current
+
+    var title by remember { mutableStateOf(seed?.title ?: savedTitle) }
+    // قيمة الحقل بحالة التحديد كي تُدرَج الرموز السريعة عند المؤشر
+    var textValue by remember { mutableStateOf(TextFieldValue(seed?.text ?: savedText)) }
+    var panel by remember { mutableStateOf<KhutbahPanel?>(null) }
+    var replaceTarget by remember { mutableStateOf<String?>(null) }
+    var formatNotice by remember { mutableStateOf<String?>(null) }
+    var savedNotice by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    // الحفظ محصَّن — الرجوع والعرض والحفظ كلها تمرّ به فلا ضياعَ أبدًا
+    fun saveNow() {
+        CrashLog.breadcrumb("خطبة: حفظ الخطبة من المحرر الكامل")
+        runCatching {
+            onSetKhutbah(
+                title.take(MAX_KHUTBAH_CHARS),
+                textValue.text.take(MAX_KHUTBAH_CHARS),
+            )
+        }.onFailure {
+            CrashLog.note("خطبة: فشل حفظ الخطبة", it)
+        }
+    }
+    BackHandler(onBack = { saveNow(); onDismiss() })
+
+    LaunchedEffect(Unit) {
+        if (seed != null) onSeedConsumed()
+        CrashLog.breadcrumb("خطبة: فتح المحرر الكامل")
+        withContext(Dispatchers.IO) { cleanStaleCameraFiles(context) }
+    }
+    LaunchedEffect(savedNotice) {
+        if (savedNotice) {
+            kotlinx.coroutines.delay(2200)
+            savedNotice = false
+        }
+    }
+
+    // البند ١ — «تحويل الاختصارات» من الشريط السفلي: نفس محرّك «تنسيق
+    // النص» المعتمد (KhutbahShortcut النقي + Resolver الحي) بلا تغيير
+    fun transformNow() {
+        CrashLog.breadcrumb("خطبة: تحويل الاختصارات")
+        formatNotice = null
+        val raw = textValue.text
+        val startSel = textValue.selection.min.coerceIn(0, raw.length)
+        scope.launch(Dispatchers.IO) {
+            // التحصين: قاعدةٌ غائبةٌ أو عطلٌ يُنَبَّه بلا انهيارٍ وبلا تغيير
+            runCatching {
+                val bookIndex = KhutbahShortcutResolver.bookIndex(context)
+                val hadiths = KhutbahShortcutResolver.loadHadiths(
+                    context,
+                    KhutbahShortcut.parse(raw, bookIndex),
+                )
+                val result = KhutbahShortcut.transform(
+                    raw,
+                    KhutbahShortcutResolver.AyahSource(context),
+                    hadiths,
+                    bookIndex,
+                )
+                withContext(Dispatchers.Main) {
+                    textValue = TextFieldValue(
+                        result.replacedText,
+                        TextRange(result.replacedText.length.coerceAtMost(startSel)),
                     )
+                    formatNotice = result.errors
+                        .take(4)
+                        .joinToString("\n")
+                        .ifEmpty { null }
+                }
+            }.onFailure {
+                CrashLog.note("خطبة: فشل تحويل الاختصارات", it)
+                withContext(Dispatchers.Main) {
+                    formatNotice = "تعذّر التحويل الآن — حاول مجدداً"
                 }
             }
         }
     }
+
+    // منتقيات الصور — مسجّلةٌ دائمًا كي لا تفقد نتيجتها
+    val pickImage = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        val target = replaceTarget
+        replaceTarget = null
+        uri?.let {
+            CrashLog.breadcrumb("خطبة: اختيار صورة من المعرض")
+            if (target != null) onReplaceImage(target, it) else onImportImage(it)
+        }
+    }
+    var cameraUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    val cameraLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.TakePicture(),
+    ) { ok ->
+        val target = replaceTarget
+        replaceTarget = null
+        val uri = cameraUri
+        cameraUri = null
+        if (ok && uri != null) {
+            CrashLog.breadcrumb("خطبة: صورة من الكاميرا")
+            if (target != null) onReplaceImage(target, uri) else onImportImage(uri)
+        }
+    }
+    // البند ٤ — التصوير بالكاميرا: ملفٌّ داخل مجلد صور الخطبة عبر
+    // FileProvider (مساره مُعلَنٌ في file_paths.xml) فلا إذنَ RUNTIME
+    fun launchCamera() {
+        val dir = File(context.filesDir, "khutbah_images").apply { if (!exists()) mkdirs() }
+        val file = File(dir, "cam_${System.currentTimeMillis()}.jpg")
+        val uri = runCatching {
+            androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+        }.getOrNull()
+        if (uri == null) {
+            CrashLog.note("خطبة: تعذّر تهيئة الكاميرا", IllegalStateException("FileProvider"))
+            return
+        }
+        cameraUri = uri
+        CrashLog.breadcrumb("خطبة: فتح الكاميرا")
+        cameraLauncher.launch(uri)
+    }
+
+    // إدراج رمز الاختصار السريع عند مؤشر الكتابة (البند ٢)
+    fun insertSymbol(symbol: String) {
+        val sel = textValue.selection.min.coerceIn(0, textValue.text.length)
+        val endSel = textValue.selection.max.coerceIn(sel, textValue.text.length)
+        val newText = textValue.text.substring(0, sel) + symbol + textValue.text.substring(endSel)
+        textValue = TextFieldValue(newText, TextRange(sel + symbol.length))
+    }
+
+    val canShow = textValue.text.isNotBlank() || savedImages.isNotEmpty()
+
+    Surface(
+        modifier = Modifier
+            .fillMaxSize()
+            // اتحاد حواف النظام والكيبورد بحسابٍ واحد — الشريط السفلي فوق
+            // الكيبورد تماماً فلا تكرارَ في الحشوة ولا فجوةٍ تحت
+            .windowInsetsPadding(WindowInsets.safeDrawing),
+        color = MaterialTheme.colorScheme.background,
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            // الترويسة: زر رجوعٍ صغير فقط — بلا عنوانٍ علوي (البند ٢)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.14f))
+                        .clickable { saveNow(); onDismiss() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "رجوع",
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                if (savedNotice) {
+                    Text(
+                        text = "تم حفظ الخطبة",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = accent,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+            Spacer(Modifier.height(2.dp))
+            OutlinedTextField(
+                value = title,
+                onValueChange = { title = it },
+                singleLine = true,
+                placeholder = {
+                    Text(
+                        text = "عنوان الخطبة",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = accent,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                    focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                    unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                    cursorColor = accent,
+                ),
+                textStyle = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(8.dp))
+            if (savedImages.isNotEmpty()) {
+                KhutbahImagesRow(
+                    images = savedImages,
+                    editing = true,
+                    onDelete = onDeleteImage,
+                    onReplace = { fileName ->
+                        replaceTarget = fileName
+                        panel = KhutbahPanel.SOURCE
+                    },
+                    onTap = onZoomImage,
+                )
+                Spacer(Modifier.height(8.dp))
+            }
+            // حقل النص — يملأ المساحة المتبقية ويتمرر داخلياً (حقلٌ بحدود
+            // مغلقة فلا تمريرٌ متداخلٌ — درس الجلتش alpha58/63)، وتلميحُ
+            // الاختصارات يظهر حين يكون فارغاً (البند ٥)
+            OutlinedTextField(
+                value = textValue,
+                onValueChange = {
+                    textValue = it
+                    formatNotice = null
+                },
+                placeholder = {
+                    Text(
+                        text = KHUTBAH_EDITOR_HINT,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = accent,
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                    focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                    unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                    cursorColor = accent,
+                ),
+                // البند ٣ — التلوين أثناء الكتابة + الآيات المحوّلة ﴾…﴿
+                // بالخط العثماني المشكّل داخل المحرر نفسه
+                visualTransformation = khutbahEditorTransformation(accent, muted),
+                textStyle = TextStyle(
+                    fontSize = 14.sp,
+                    lineHeight = 26.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                ),
+                minLines = 4,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+            )
+            formatNotice?.let { notice ->
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = notice,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            // لوحة الخيارات — قالبُ مقدمةٍ أو خاتمةٍ أو مصدرُ الصورة أو الشرح
+            panel?.let { active ->
+                Spacer(Modifier.height(6.dp))
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.35f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 300.dp)
+                            .verticalScroll(rememberScrollState())
+                            .padding(12.dp),
+                    ) {
+                        when (active) {
+                            KhutbahPanel.INTRO -> KhutbahTemplateChooserPanel(
+                                accent = accent,
+                                title = "اختر مقدمة تُدرج في صدر الخطبة",
+                                templates = introTemplates,
+                                onPick = { tpl ->
+                                    val newText = KhutbahSectionMark.insertIntro(textValue.text, tpl.text)
+                                    textValue = TextFieldValue(newText, TextRange(newText.length))
+                                    panel = null
+                                },
+                                onDismiss = { panel = null },
+                            )
+                            KhutbahPanel.CONCLUSION -> KhutbahTemplateChooserPanel(
+                                accent = accent,
+                                title = "اختر خاتمة تُدرج في ذيل الخطبة",
+                                templates = conclusionTemplates,
+                                onPick = { tpl ->
+                                    val newText = KhutbahSectionMark.insertConclusion(textValue.text, tpl.text)
+                                    textValue = TextFieldValue(newText, TextRange(newText.length))
+                                    panel = null
+                                },
+                                onDismiss = { panel = null },
+                            )
+                            KhutbahPanel.SOURCE -> KhutbahSourcePanel(
+                                accent = accent,
+                                replacing = replaceTarget != null,
+                                onGallery = {
+                                    panel = null
+                                    pickImage.launch(
+                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                                    )
+                                },
+                                onCamera = {
+                                    panel = null
+                                    launchCamera()
+                                },
+                                onCancel = { panel = null },
+                            )
+                            KhutbahPanel.HELP -> KhutbahHelpPanel(accent = accent, muted = muted)
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            // تلميح الصيغة — سطرٌ رقيقٌ فوق الشريط بجانب زر التحويل (البند ١)
+            Text(
+                text = KHUTBAH_FORMAT_HINT,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(4.dp))
+            // **الشريط السفلي للمحرر** — أزرارٌ موحّدة الحجم وأيقوناتٌ متجهية
+            // ونصوصٌ بلا كسرٍ لسطرين، والتمرير الأفقي حين تضيق المساحة
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(vertical = 4.dp),
+            ) {
+                KhutbahToolButton(
+                    icon = KhutbahIntroIcon,
+                    label = "مقدمة",
+                    accent = accent,
+                    onClick = { panel = if (panel == KhutbahPanel.INTRO) null else KhutbahPanel.INTRO },
+                )
+                KhutbahToolButton(
+                    icon = KhutbahConclusionIcon,
+                    label = "خاتمة",
+                    accent = accent,
+                    onClick = { panel = if (panel == KhutbahPanel.CONCLUSION) null else KhutbahPanel.CONCLUSION },
+                )
+                KhutbahToolButton(
+                    icon = KhutbahWandIcon,
+                    label = "تحويل الاختصارات",
+                    accent = accent,
+                    onClick = { panel = null; transformNow() },
+                )
+                KhutbahSymbolButton(symbol = "؟", onClick = { panel = if (panel == KhutbahPanel.HELP) null else KhutbahPanel.HELP })
+                KhutbahToolButton(
+                    icon = KhutbahImageIcon,
+                    label = "صورة",
+                    accent = accent,
+                    onClick = {
+                        replaceTarget = null
+                        panel = if (panel == KhutbahPanel.SOURCE) null else KhutbahPanel.SOURCE
+                    },
+                )
+                KhutbahToolButton(
+                    icon = KhutbahSaveIcon,
+                    label = "حفظ",
+                    accent = accent,
+                    filled = true,
+                    onClick = { panel = null; saveNow(); savedNotice = true },
+                )
+                KhutbahToolButton(
+                    icon = KhutbahEyeIcon,
+                    label = "عرض",
+                    accent = accent,
+                    enabled = canShow,
+                    onClick = { panel = null; saveNow(); onShow() },
+                )
+                KhutbahSymbolButton(symbol = "(") { insertSymbol("(") }
+                KhutbahSymbolButton(symbol = ")") { insertSymbol(")") }
+                KhutbahSymbolButton(symbol = ":") { insertSymbol(":") }
+                KhutbahSymbolButton(symbol = "*") { insertSymbol("*") }
+            }
+            Spacer(Modifier.height(4.dp))
+        }
+    }
+}
+
+/** تلميح الحقل الفارغ — البند ٥ من أمر المالك 2026-12-28 نصاً */
+private const val KHUTBAH_EDITOR_HINT =
+    "اكتب (البقرة:255) لإدراج آية، أو (البخاري:1) لإدراج حديث، ثم اضغط «تحويل الاختصارات»."
+
+/** تلميح الصيغة فوق الشريط السفلي — البند 1: «تلميحاً بجانبه يوضح الصيغة» */
+private const val KHUTBAH_FORMAT_HINT =
+    "الصيغة: (السورة:الآية) أو (الكتاب:الحديث) — والنجمة تحصر النطاق: (البقرة:255*258)"
+
+/** لوحة مصدر الصورة — المعرض أو الكاميرا (البند ٤) */
+@Composable
+private fun KhutbahSourcePanel(
+    accent: Color,
+    replacing: Boolean,
+    onGallery: () -> Unit,
+    onCamera: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = if (replacing) "استبدال الصورة — اختر المصدر" else "إضافة صورة — اختر المصدر",
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold,
+            color = accent,
+            modifier = Modifier.weight(1f),
+        )
+        SheetChip("إلغاء", filled = false, accent = accent, onClick = onCancel)
+    }
+    Spacer(Modifier.height(10.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        KhutbahToolButton(
+            icon = KhutbahGalleryIcon,
+            label = "اختيار من المعرض",
+            accent = accent,
+            modifier = Modifier.weight(1f),
+            onClick = onGallery,
+        )
+        KhutbahToolButton(
+            icon = KhutbahCameraIcon,
+            label = "التصوير بالكاميرا",
+            accent = accent,
+            modifier = Modifier.weight(1f),
+            onClick = onCamera,
+        )
+    }
+}
+
+/** شرح الاختصارات المدعومة — زر «؟» بجانب التحويل (البند ٥) */
+@Composable
+private fun KhutbahHelpPanel(accent: Color, muted: Color) {
+    Text(
+        text = "الاختصارات المدعومة",
+        style = MaterialTheme.typography.bodyMedium,
+        fontWeight = FontWeight.Bold,
+        color = accent,
+    )
+    Spacer(Modifier.height(8.dp))
+    Text(
+        text = "آية: (البقرة:255) — تُدرج نصُّ الآية بالخط العثماني المشكّل بين ﴿ ﴾ مع المرجع [البقرة: 255].",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurface,
+    )
+    Text(
+        text = "حديث: (البخاري:1) — يُدرج نصُّ الحديث بين « » مع المرجع [صحيح البخاري: 1].",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurface,
+    )
+    Text(
+        text = "نطاق: (البقرة:255*258) تُدرج الآيات المتتالية من 255 إلى 258، و(البخاري:1*5) كذلك.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurface,
+    )
+    Text(
+        text = "الأرقام تُقبل بالعربية (٢٥٥) والإنجليزية (255) وبالتشكيل أو بدونه.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurface,
+    )
+    Text(
+        text = "الأقواس تُلوَّن أثناء الكتابة بلون الثيم، والمرجع الناتج […] رماديٌّ خفيف.",
+        style = MaterialTheme.typography.bodySmall,
+        color = muted,
+    )
+    Spacer(Modifier.height(6.dp))
+    Text(
+        text = "بعد الكتابة اضغط «تحويل الاختصارات» في الشريط السفلي — وما لا يطابق صيغةً يبقى كما هو.",
+        style = MaterialTheme.typography.bodySmall,
+        color = muted,
+    )
+}
+
+/**
+ * **تحويل المحرر البصري** — تلوين القوسين أثناء الكتابة (ما بعد «(» حتى
+ * «)» أو نهاية النص بلون الثيم) ومرجع الناتج […] رماديٌّ خفيف، **والآيات
+ * المحوّلة ﴾…﴿ بخط KFGQPC Uthmanic Script HAFS بخصائص OpenType داخل
+ * المحرر نفسه** (البند ٣ من أمر المالك 2026-12-28 — نفس نمط شاشة العرض
+ * الكامل) — عرضٌ بصريٌّ خالصٌ لا يغيّر حرفاً واحداً.
+ */
+private fun khutbahEditorTransformation(accent: Color, muted: Color): VisualTransformation = VisualTransformation { an ->
+    val b = AnnotatedString.Builder(an.text)
+    for ((s, e, mark) in KhutbahShortcut.marks(an.text)) {
+        when (mark) {
+            KhutbahShortcut.Mark.BRACKET -> b.addStyle(
+                SpanStyle(color = accent, fontWeight = FontWeight.Medium),
+                s,
+                e,
+            )
+            KhutbahShortcut.Mark.REF -> b.addStyle(
+                SpanStyle(color = muted),
+                s,
+                e,
+            )
+        }
+    }
+    // شرائح الآيات المحوّلة — ﴿ U+FD3F يفتح و﴾ U+FD3E يختم، نفس ترتيب
+    // KhutbahAyahStyler في شاشة العرض الكاملة فلا انزياحٍ بين المحرر والعرض
+    val openChar = '\uFD3F'
+    val closeChar = '\uFD3E'
+    var open = an.text.indexOf(openChar)
+    while (open >= 0) {
+        val close = an.text.indexOf(closeChar, open + 1)
+        val end = if (close >= 0) close + 1 else an.text.length
+        b.addStyle(
+            SpanStyle(
+                fontFamily = NoorUthmani.FAMILY,
+                fontFeatureSettings = NoorUthmani.FEATURES,
+                fontSize = KHUTBAH_EDITOR_VERSE_SP.sp,
+            ),
+            open,
+            end,
+        )
+        open = an.text.indexOf(openChar, end)
+    }
+    TransformedText(b.toAnnotatedString(), OffsetMapping.Identity)
+}
+
+/**
+ * زر الشريط السفلي — أيقونةٌ متجهيةٌ مع اسمٍ قصيرٍ سطراً واحداً بلا كسر،
+ * بحجمٍ وحشوةٍ وزوايا موحّدة لكل أزرار الشريط (أمر المالك 2026-12-28).
+ */
+@Composable
+private fun KhutbahToolButton(
+    icon: ImageVector?,
+    label: String,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    filled: Boolean = false,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    val alpha = if (enabled) 1f else 0.38f
+    val bg = if (filled) accent else MaterialTheme.colorScheme.outline.copy(alpha = 0.10f)
+    val fg = if (filled) {
+        MaterialTheme.colorScheme.onPrimary.copy(alpha = alpha)
+    } else {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f * alpha)
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .height(46.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(bg)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 12.dp),
+    ) {
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = fg,
+                modifier = Modifier.size(17.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(
+            text = label,
+            color = fg,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
+/** زر الرموز السريعة ( ) : * — مربعٌ موحّد الارتفاع مع أزرار الشريط */
+@Composable
+private fun KhutbahSymbolButton(
+    symbol: String,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .height(46.dp)
+            .width(42.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.10f))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = symbol,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+}
+
+/** تنظيف ملفات الكاميرا المعلَّقة القديمة — فشلُ استيرادٍ أو إلغاءٌ يتركها */
+private fun cleanStaleCameraFiles(context: android.content.Context) {
+    runCatching {
+        val stale = System.currentTimeMillis() - 5 * 60_000L
+        File(context.filesDir, "khutbah_images").listFiles()
+            ?.filter { it.name.startsWith("cam_") && it.lastModified() < stale }
+            ?.forEach { it.delete() }
+    }
+}
+
+/**
+ * **العارض المكبَّر للصور** — بلاغ المالك 2026-12-28 البند ٤: «إمكانية
+ * التكبير (Pinch-to-zoom) عند الضغط على الصورة» — تراكبٌ كاملٌ فوق كل
+ * شيء بإصبعين للتكبير والتصغير ورفعٍ بإصبعٍ واحد، وضغطةٌ مزدوجةٌ تعيد
+ * الحجم أو تُقرب، وزرُ إغلاقٍ صغيرٌ في الترويسة.
+ */
+@Composable
+fun KhutbahImageViewer(
+    fileName: String,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    BackHandler(onBack = onDismiss)
+    var bmp by remember(fileName) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(fileName) {
+        bmp = withContext(Dispatchers.IO) {
+            val file = File(File(context.filesDir, "khutbah_images"), fileName)
+            decodeKhutbahImage(file.absolutePath, KHUTBAH_VIEWER_TARGET_PX)
+        }
+    }
+    var scale by remember { mutableFloatStateOf(1f) }
+    var offset by remember { mutableStateOf(Offset.Zero) }
+
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = Color.Black.copy(alpha = 0.94f),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding(),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.14f))
+                        .clickable(onClick = onDismiss),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = "إغلاق العارض",
+                        tint = Color.White.copy(alpha = 0.85f),
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center,
+            ) {
+                val image = bmp
+                if (image != null) {
+                    androidx.compose.foundation.Image(
+                        bitmap = image,
+                        contentDescription = "صورة الخطبة مكبَّرة",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                scaleX = scale
+                                scaleY = scale
+                                translationX = offset.x
+                                translationY = offset.y
+                            }
+                            .pointerInput(Unit) {
+                                detectTransformGestures { _, pan, zoom, _ ->
+                                    val newScale = (scale * zoom).coerceIn(1f, 8f)
+                                    if (newScale <= 1.01f) {
+                                        scale = 1f
+                                        offset = Offset.Zero
+                                    } else {
+                                        scale = newScale
+                                        val maxX = size.width * newScale / 2f
+                                        val maxY = size.height * newScale / 2f
+                                        offset = Offset(
+                                            (offset.x + pan.x).coerceIn(-maxX, maxX),
+                                            (offset.y + pan.y).coerceIn(-maxY, maxY),
+                                        )
+                                    }
+                                }
+                            }
+                            .pointerInput(Unit) {
+                                detectTapGestures(
+                                    onDoubleTap = {
+                                        if (scale > 1f) {
+                                            scale = 1f
+                                            offset = Offset.Zero
+                                        } else {
+                                            scale = 3f
+                                        }
+                                    },
+                                )
+                            },
+                    )
+                } else {
+                    Text(
+                        text = "جارٍ فتح الصورة…",
+                        color = Color.White.copy(alpha = 0.6f),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+            Text(
+                text = "اسحب بإصبعين للتكبير والتصغير — ضغطةٌ مزدوجةٌ تقرب أو تعيد الحجم",
+                color = Color.White.copy(alpha = 0.55f),
+                style = MaterialTheme.typography.labelSmall,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(10.dp),
+            )
+        }
+    }
+}
+
+// ════════════════════════════════════════════════════════════════════
+// **الأيقونات المتجهية المحلية للشريط السفلي** — مرسومةٌ هنا بلا أي
+// اعتمادية أيقوناتٍ جديدة (درس زر الزوم 2026-12-26)، بلا إيموجي
+// وبلا نصوصٍ طويلة — رأس ١٫٩ وقلمٌ مدورٌ بنمط أيقونتا العدسة المعتمدتين.
+// ════════════════════════════════════════════════════════════════════
+
+/** بنية أيقونة الشريط المشتركة — ٢٤×٢٤ بقلمٍ مدورٍ منسّقٍ مع العدستين */
+private fun khutbahToolIcon(name: String, block: androidx.compose.ui.graphics.vector.PathBuilder.() -> Unit): ImageVector =
+    ImageVector.Builder(
+        name = name,
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(
+            fill = null,
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 1.9f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = androidx.compose.ui.graphics.StrokeJoin.Round,
+        ) {
+            block()
+        }
+    }.build()
+
+/** عصا السحر بنجمة — زر «تحويل الاختصارات» (أيقونة تحويل/نجمة كما أمر المالك) */
+private val KhutbahWandIcon: ImageVector = khutbahToolIcon("KhutbahWand") {
+    // العصا — من أسفل اليسار نحو الطرف
+    moveTo(3f, 21f)
+    lineTo(13.5f, 10.5f)
+    // النجمة — شعاعان متعامدان عند الطرف
+    moveTo(17f, 2.5f)
+    lineTo(17f, 8.5f)
+    moveTo(14f, 5.5f)
+    lineTo(20f, 5.5f)
+    // وميضان صغيران حول النجمة
+    moveTo(20.5f, 10.5f)
+    lineTo(21.5f, 11.5f)
+    moveTo(10.5f, 3.5f)
+    lineTo(9.5f, 4.5f)
+}
+
+/** كتاب مفتوح — زر «مقدمة» (إدراج قالب المقدمة) */
+private val KhutbahIntroIcon: ImageVector = khutbahToolIcon("KhutbahIntro") {
+    moveTo(3f, 5f)
+    lineTo(3f, 18.5f)
+    moveTo(3f, 5f)
+    quadTo(7.5f, 3.2f, 12f, 6f)
+    moveTo(21f, 5f)
+    lineTo(21f, 18.5f)
+    moveTo(21f, 5f)
+    quadTo(16.5f, 3.2f, 12f, 6f)
+    moveTo(3f, 18.5f)
+    quadTo(7.5f, 17f, 12f, 19.8f)
+    moveTo(21f, 18.5f)
+    quadTo(16.5f, 17f, 12f, 19.8f)
+    moveTo(12f, 6f)
+    lineTo(12f, 19.8f)
+}
+
+/** علامة مرجعية — زر «خاتمة» (إدراج قالب الخاتمة) */
+private val KhutbahConclusionIcon: ImageVector = khutbahToolIcon("KhutbahConclusion") {
+    moveTo(6f, 3.5f)
+    lineTo(18f, 3.5f)
+    lineTo(18f, 20.5f)
+    lineTo(12f, 16.5f)
+    lineTo(6f, 20.5f)
+    close()
+}
+
+/** صورة بإطار وشمس وجبل — زر «صورة» و«اختيار من المعرض» */
+private val KhutbahImageIcon: ImageVector = khutbahToolIcon("KhutbahImage") {
+    moveTo(3f, 5f)
+    lineTo(21f, 5f)
+    lineTo(21f, 19f)
+    lineTo(3f, 19f)
+    close()
+    // الشمس
+    moveTo(8f, 9f)
+    arcTo(1.5f, 1.5f, 0f, false, false, 9.5f, 9f)
+    arcTo(1.5f, 1.5f, 0f, false, false, 8f, 9f)
+    // الجبل
+    moveTo(4.5f, 17f)
+    lineTo(9f, 11.5f)
+    lineTo(12.5f, 15f)
+    lineTo(15f, 12.5f)
+    lineTo(19.5f, 17.5f)
+}
+
+/** مستند — زر «التصوير بالكاميرا» يُرى كخيارٍ ثانٍ لصورة الخطبة */
+private val KhutbahGalleryIcon: ImageVector = KhutbahImageIcon
+
+/** كاميرا بجسمٍ وعدسة — خيار «التصوير بالكاميرا» */
+private val KhutbahCameraIcon: ImageVector = khutbahToolIcon("KhutbahCamera") {
+    moveTo(3f, 8.5f)
+    lineTo(7f, 8.5f)
+    lineTo(8.6f, 6f)
+    lineTo(15.4f, 6f)
+    lineTo(17f, 8.5f)
+    lineTo(21f, 8.5f)
+    lineTo(21f, 18.5f)
+    lineTo(3f, 18.5f)
+    close()
+    // العدسة
+    moveTo(15.2f, 13.5f)
+    arcTo(3.2f, 3.2f, 0f, false, false, 8.8f, 13.5f)
+    arcTo(3.2f, 3.2f, 0f, false, false, 15.2f, 13.5f)
+}
+
+/** قرص الحفظ — زر «حفظ» (الممتلئ بلون الثيم) */
+private val KhutbahSaveIcon: ImageVector = khutbahToolIcon("KhutbahSave") {
+    moveTo(4f, 4f)
+    lineTo(15.5f, 4f)
+    lineTo(20f, 8.5f)
+    lineTo(20f, 20f)
+    lineTo(4f, 20f)
+    close()
+    // الشريط العلوي — فتحة القرص
+    moveTo(8f, 4f)
+    lineTo(8f, 9f)
+    lineTo(14.5f, 9f)
+    // ملصق الحفظ السفلي
+    moveTo(8f, 20f)
+    lineTo(8f, 13.5f)
+    lineTo(16f, 13.5f)
+    lineTo(16f, 20f)
+}
+
+/** عينٌ بحدقة — زر «عرض» (شاشة العرض الكاملة) */
+private val KhutbahEyeIcon: ImageVector = khutbahToolIcon("KhutbahEye") {
+    moveTo(2.5f, 12f)
+    quadTo(12f, 2.5f, 21.5f, 12f)
+    quadTo(12f, 21.5f, 2.5f, 12f)
+    close()
+    // الحدقة
+    moveTo(14.8f, 12f)
+    arcTo(2.8f, 2.8f, 0f, false, false, 12f, 14.8f)
+    arcTo(2.8f, 2.8f, 0f, false, false, 9.2f, 12f)
+    arcTo(2.8f, 2.8f, 0f, false, false, 12f, 9.2f)
+    arcTo(2.8f, 2.8f, 0f, false, false, 14.8f, 12f)
 }
 
 /** رقاقة زر صغيرة داخل لوحة الخطبة — بلون الثيم */

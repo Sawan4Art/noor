@@ -436,6 +436,42 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), c
         }
     }
 
+    /**
+     * استبدال صورة بخطبة الجمعة — الجديدة تُستورد مكان القديمة في خطوةٍ
+     * واحدةٍ ذرّية (أمر المالك 2026-12-28 البند ٤: «إمكانية حذف الصورة
+     * أو استبدالها») — فلا فجوةٍ بين إضافة الجديدة وحذف القديمة، وفكٌّ
+     * مصغَّرٌ مثل الاستيراد فلا ذاكرةً تنفجر، وفشلٌ مسجَّلٌ في دفتر الأعطال.
+     */
+    fun replaceKhutbahImage(old: String, uri: Uri) {
+        viewModelScope.launch {
+            runCatching {
+                val app = getApplication<Application>()
+                val resolver = app.contentResolver
+                val dir = File(app.filesDir, "khutbah_images").apply { if (!exists()) mkdirs() }
+                val outFile = File(dir, "kh_${System.currentTimeMillis()}.jpg")
+                val imported = withContext(Dispatchers.IO) { importDownscaled(resolver, uri, outFile) }
+                val newName: String
+                if (imported) {
+                    newName = outFile.name
+                } else {
+                    // فشل الفك (صورة غير مدعومة) — النسخ الحرفي كمسار الاستيراد
+                    val name = queryDisplayName(resolver, uri) ?: "khutbah.jpg"
+                    val ext = guessExtension(resolver, uri, name).takeIf { it != ".audio" }
+                        ?: ".jpg"
+                    val raw = File(dir, "kh_${System.currentTimeMillis()}$ext")
+                    resolver.openInputStream(uri)?.use { input ->
+                        raw.outputStream().use { output -> input.copyTo(output) }
+                    }
+                    newName = raw.name
+                }
+                File(dir, old).delete()
+                repository.setKhutbahImages((uiState.value.settings.khutbahImages - old) + newName)
+            }.onFailure {
+                CrashLog.note("خطبة: فشل استبدال صورة", it)
+            }
+        }
+    }
+
     fun setMethod(method: CalculationMethod) =
         viewModelScope.launch { repository.setMethod(method) }
 
