@@ -13,6 +13,7 @@ import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -1031,6 +1032,7 @@ private enum class KhutbahPanel { INTRO, CONCLUSION, SOURCE, HELP }
  * يُفتَح تراكباً فوق كل شيء من حالة الجذر (درس الإطار المزاح 2026-12-25:
  * لا نوافذ Dialog مستقلة) — والرجوع يحفظ أولًا فلا يضيع حرفٌ للإمام.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun KhutbahEditorSheet(
     savedTitle: String,
@@ -1439,7 +1441,7 @@ fun KhutbahEditorSheet(
             // ﷺ يُدرج عند موضع المؤشر، وأقواس صيغة الاختصار ( ) : *
             // بجواره لسهولة الكتابة — بلا تمريرٍ أيضًا (أمر المالك 2026-12-29)
             Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp, Arrangement.Start),
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.Start),
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
