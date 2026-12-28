@@ -98,6 +98,7 @@ import com.sawan4art.noor.data.update.UpdateNotifier
 import com.sawan4art.noor.domain.mushaf.QuranReciters
 import com.sawan4art.noor.domain.prayer.CalculationMethod
 import com.sawan4art.noor.domain.khutbah.KhutbahOutline
+import com.sawan4art.noor.domain.khutbah.KhutbahSavedSermon
 import com.sawan4art.noor.domain.khutbah.KhutbahTemplate
 import com.sawan4art.noor.ui.home.KhutbahEditorContent
 import com.sawan4art.noor.ui.home.KhutbahEditorSeed
@@ -177,6 +178,11 @@ fun SettingsScreen(
     khutbahImages: List<String>,
     /** حفظ خطبة الجمعة المكتوبة */
     onSetKhutbah: (String, String) -> Unit,
+    khutbahSavedSermons: List<KhutbahSavedSermon>,
+    onAddKhutbahSavedSermon: (String, String) -> Unit,
+    onUpdateKhutbahSavedSermon: (String, String, String) -> Unit,
+    onDeleteKhutbahSavedSermon: (String) -> Unit,
+    onSelectKhutbahSavedSermon: (String) -> Unit,
     /** قوالب المقدمة — نظام القوالب (أمر المالك 2026-12-26) */
     khutbahIntroTemplates: List<KhutbahTemplate>,
     /** قوالب الخاتمة — بنفس مبدأ قوالب المقدمة */
@@ -410,6 +416,11 @@ fun SettingsScreen(
                     savedText = khutbahText,
                     savedImages = khutbahImages,
                     onSetKhutbah = onSetKhutbah,
+                    savedSermons = khutbahSavedSermons,
+                    onAddSavedSermon = onAddKhutbahSavedSermon,
+                    onUpdateSavedSermon = onUpdateKhutbahSavedSermon,
+                    onDeleteSavedSermon = onDeleteKhutbahSavedSermon,
+                    onSelectSavedSermon = onSelectKhutbahSavedSermon,
                     introTemplates = khutbahIntroTemplates,
                     conclusionTemplates = khutbahConclusionTemplates,
                     outlineTemplates = khutbahOutlineTemplates,
@@ -2296,6 +2307,12 @@ private fun KhutbahSettingsSection(
     savedText: String,
     savedImages: List<String>,
     onSetKhutbah: (String, String) -> Unit,
+    /** مكتبة الخطب المحفوظة */
+    savedSermons: List<KhutbahSavedSermon>,
+    onAddSavedSermon: (String, String) -> Unit,
+    onUpdateSavedSermon: (String, String, String) -> Unit,
+    onDeleteSavedSermon: (String) -> Unit,
+    onSelectSavedSermon: (String) -> Unit,
     /** قوالب المقدمة — نظام القوالب (أمر المالك 2026-12-26) */
     introTemplates: List<KhutbahTemplate>,
     /** قوالب الخاتمة — بنفس مبدأ قوالب المقدمة */
@@ -2316,13 +2333,10 @@ private fun KhutbahSettingsSection(
     val scheme = MaterialTheme.colorScheme
     Column {
         Text(
-            text = "هنا مركز خطبة الجمعة: تكتب خطبة اليوم وتدير قوالب " +
-                "المقدمات والخواتم وقوالب هياكل الخطبة وتصدّرها وتستوردها " +
-                "وتحمّل صوراً — وزر الرئيسية يوم الجمعة يعرضها للقراءة " +
-                "فقط كما جهّزتها هنا. ومن أراد إخفاء الزر يوقفه.",
-            style = MaterialTheme.typography.bodySmall,
+            text = "اكتب خطبتك، وأضف المقدمة والخاتمة، ثم احفظ الخطب واعرض خطبة الجمعة.",
+            style = MaterialTheme.typography.labelSmall,
             color = scheme.onSurfaceVariant,
-            modifier = Modifier.padding(bottom = 14.dp),
+            modifier = Modifier.padding(bottom = 8.dp),
         )
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -2376,6 +2390,11 @@ private fun KhutbahSettingsSection(
             introTemplates = introTemplates,
             conclusionTemplates = conclusionTemplates,
             outlineTemplates = outlineTemplates,
+            savedSermons = savedSermons,
+            onAddSavedSermon = onAddSavedSermon,
+            onUpdateSavedSermon = onUpdateSavedSermon,
+            onDeleteSavedSermon = onDeleteSavedSermon,
+            onSelectSavedSermon = onSelectSavedSermon,
             onSetIntroTemplates = onSetIntroTemplates,
             onSetConclusionTemplates = onSetConclusionTemplates,
             onSetOutlineTemplates = onSetOutlineTemplates,

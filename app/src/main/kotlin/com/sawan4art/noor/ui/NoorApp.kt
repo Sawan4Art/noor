@@ -253,6 +253,10 @@ private fun NoorRoot(
                     khutbahOpen = khutbahOpen,
                     onKhutbahOpenChange = { khutbahOpen = it },
                     onSetKhutbah = viewModel::setKhutbah,
+                    onAddKhutbahSavedSermon = viewModel::addKhutbahSavedSermon,
+                    onUpdateKhutbahSavedSermon = viewModel::updateKhutbahSavedSermon,
+                    onDeleteKhutbahSavedSermon = viewModel::deleteKhutbahSavedSermon,
+                    onSelectKhutbahSavedSermon = viewModel::selectKhutbahSavedSermon,
                     khutbahIntroTemplates = uiState.settings.khutbahIntroTemplates,
                     khutbahConclusionTemplates = uiState.settings.khutbahConclusionTemplates,
                     khutbahOutlineTemplates = uiState.settings.khutbahOutlineTemplates,
@@ -386,6 +390,10 @@ private fun NoorRoot(
                             khutbahOpen = khutbahOpen,
                             onKhutbahOpenChange = { khutbahOpen = it },
                             onSetKhutbah = viewModel::setKhutbah,
+                    onAddKhutbahSavedSermon = viewModel::addKhutbahSavedSermon,
+                    onUpdateKhutbahSavedSermon = viewModel::updateKhutbahSavedSermon,
+                    onDeleteKhutbahSavedSermon = viewModel::deleteKhutbahSavedSermon,
+                    onSelectKhutbahSavedSermon = viewModel::selectKhutbahSavedSermon,
                             khutbahIntroTemplates = uiState.settings.khutbahIntroTemplates,
                             khutbahConclusionTemplates = uiState.settings.khutbahConclusionTemplates,
                             khutbahOutlineTemplates = uiState.settings.khutbahOutlineTemplates,
@@ -591,6 +599,10 @@ private fun NoorBody(
     khutbahImages: List<String>,
     /** حفظ خطبة الجمعة المكتوبة */
     onSetKhutbah: (String, String) -> Unit,
+    onAddKhutbahSavedSermon: (String, String) -> Unit,
+    onUpdateKhutbahSavedSermon: (String, String, String) -> Unit,
+    onDeleteKhutbahSavedSermon: (String) -> Unit,
+    onSelectKhutbahSavedSermon: (String) -> Unit,
     /** استيراد صورة إلى الخطبة */
     onImportKhutbahImage: (android.net.Uri) -> Unit,
     /** حذف صورة من الخطبة */
@@ -730,6 +742,11 @@ private fun NoorBody(
                         khutbahText = khutbahText,
                         khutbahImages = khutbahImages,
                         onSetKhutbah = onSetKhutbah,
+                        khutbahSavedSermons = uiState.settings.khutbahSavedSermons,
+                        onAddKhutbahSavedSermon = onAddKhutbahSavedSermon,
+                        onUpdateKhutbahSavedSermon = onUpdateKhutbahSavedSermon,
+                        onDeleteKhutbahSavedSermon = onDeleteKhutbahSavedSermon,
+                        onSelectKhutbahSavedSermon = onSelectKhutbahSavedSermon,
                         onOpenKhutbahEditor = onOpenKhutbahEditor,
                     )
                     NoorTab.QIBLA -> QiblaScreen(settings = uiState.settings)

@@ -85,6 +85,7 @@ import com.sawan4art.noor.data.mushaf.MushafDb
 import com.sawan4art.noor.domain.khutbah.KhutbahAyahStyler
 import com.sawan4art.noor.domain.khutbah.KhutbahLibrary
 import com.sawan4art.noor.domain.khutbah.KhutbahOutline
+import com.sawan4art.noor.domain.khutbah.KhutbahSavedSermon
 import com.sawan4art.noor.domain.khutbah.KhutbahSectionMark
 import com.sawan4art.noor.domain.khutbah.KhutbahShortcut
 import com.sawan4art.noor.domain.khutbah.KhutbahTemplate
@@ -97,6 +98,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * لوحتا خطبة الجمعة (alpha57 — بلاغ المالك: «زر اعدادات الخطبه الموجود
@@ -129,7 +133,7 @@ import java.io.File
  * كتابة خطبة اليوم وعرضها، وإدارة قوالب المقدمة والخاتمة، وقوالب
  * هياكل الخطبة، وتصدير واستيراد القوالب — لا نافذة Dialog بعد اليوم.
  */
-private enum class KhutbahView { MENU, READING, INTROS, CONCLUSIONS, OUTLINES, BACKUP }
+private enum class KhutbahView { MENU, READING, INTROS, CONCLUSIONS, SAVED, OUTLINES, BACKUP }
 
 /** سقف نص الخطبة المحفوظ — نصٌّ هائلٌ يخنق حقلَ الكتابة فيُقصّ عند الحفظ */
 private const val MAX_KHUTBAH_CHARS = 60_000
@@ -181,6 +185,205 @@ private fun KhutbahMenuCard(
 }
 
 /**
+ * مكتبة الخطب المحفوظة: إضافة نسخة من خطبة اليوم، عرض المحتوى،
+ * تعديل العنوان والنص، الحذف، وتحديد خطبة الجمعة القادمة.
+ */
+@Composable
+private fun KhutbahSavedSermonsView(
+    accent: Color,
+    sermons: List<KhutbahSavedSermon>,
+    currentTitle: String,
+    currentText: String,
+    onAddCurrent: (String, String) -> Unit,
+    onUpdate: (String, String, String) -> Unit,
+    onDelete: (String) -> Unit,
+    onSelect: (String) -> Unit,
+) {
+    var openedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var title by rememberSaveable { mutableStateOf("") }
+    var text by rememberSaveable { mutableStateOf("") }
+    var deleteId by rememberSaveable { mutableStateOf<String?>(null) }
+    val dateFormat = remember { SimpleDateFormat("dd/MM/yyyy", Locale("ar", "EG")) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = "احفظ نسخاً متعددة من خطبك، وافتح أي خطبة لعرضها أو تعديلها أو حذفها.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        SheetChip(
+            text = "حفظ نسخة من خطبة اليوم",
+            filled = true,
+            accent = accent,
+            modifier = Modifier.fillMaxWidth(),
+            enabled = currentTitle.isNotBlank() || currentText.isNotBlank(),
+            onClick = { onAddCurrent(currentTitle, currentText) },
+        )
+        if (sermons.isEmpty()) {
+            Text(
+                text = "لا توجد خطب محفوظة بعد.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 8.dp),
+            )
+        }
+        sermons.sortedByDescending { it.dateMillis }.forEach { sermon ->
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    if (sermon.isNext) accent.copy(alpha = 0.55f)
+                    else MaterialTheme.colorScheme.outline.copy(alpha = 0.28f),
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = sermon.title.ifBlank { "خطبة بدون عنوان" },
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = "تاريخ الحفظ: " + dateFormat.format(Date(sermon.dateMillis)),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (sermon.isNext) {
+                            Text(
+                                text = "خطبة الجمعة القادمة",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = accent,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                    if (openedId == sermon.id) {
+                        Spacer(Modifier.height(8.dp))
+                        if (editingId == sermon.id) {
+                            OutlinedTextField(
+                                value = title,
+                                onValueChange = { title = it },
+                                singleLine = true,
+                                label = { Text("عنوان الخطبة") },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            OutlinedTextField(
+                                value = text,
+                                onValueChange = { text = it },
+                                label = { Text("نص الخطبة") },
+                                minLines = 6,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                SheetChip(
+                                    text = "حفظ التعديل",
+                                    filled = true,
+                                    accent = accent,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        if (title.isNotBlank() || text.isNotBlank()) {
+                                            onUpdate(sermon.id, title.trim(), text)
+                                            editingId = null
+                                        }
+                                    },
+                                )
+                                SheetChip(
+                                    text = "إلغاء",
+                                    filled = false,
+                                    accent = accent,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = { editingId = null },
+                                )
+                            }
+                        } else {
+                            Text(
+                                text = sermon.text.ifBlank { "لا يوجد نص لهذه الخطبة." },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                SheetChip(
+                                    text = "تعديل",
+                                    filled = false,
+                                    accent = accent,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        title = sermon.title
+                                        text = sermon.text
+                                        editingId = sermon.id
+                                    },
+                                )
+                                SheetChip(
+                                    text = "تحديد للجمعة القادمة",
+                                    filled = true,
+                                    accent = accent,
+                                    modifier = Modifier.weight(1f),
+                                    enabled = !sermon.isNext,
+                                    onClick = { onSelect(sermon.id) },
+                                )
+                                SheetChip(
+                                    text = "حذف",
+                                    filled = false,
+                                    accent = accent,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = { deleteId = sermon.id },
+                                )
+                            }
+                            if (deleteId == sermon.id) {
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    text = "تأكيد حذف «${sermon.title}»؟",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    SheetChip(
+                                        text = "تأكيد الحذف",
+                                        filled = true,
+                                        accent = MaterialTheme.colorScheme.error,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = {
+                                            onDelete(sermon.id)
+                                            deleteId = null
+                                            openedId = null
+                                        },
+                                    )
+                                    SheetChip(
+                                        text = "إلغاء",
+                                        filled = false,
+                                        accent = accent,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = { deleteId = null },
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        Spacer(Modifier.height(6.dp))
+                        SheetChip(
+                            text = "فتح الخطبة",
+                            filled = false,
+                            accent = accent,
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { openedId = sermon.id },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
  * مركز تعديل الخطبة — قائمة الشاشات أولًا (درس الجلتش alpha62)،
  * **والكتابة صارت محرراً كامل الشاشة** (أمر المالك 2026-12-28): بطاقة
  * «كتابة خطبة اليوم» تفتح [KhutbahEditorSheet] فوق كل شيء — بلا عنوان
@@ -198,6 +401,12 @@ fun KhutbahEditorContent(
     conclusionTemplates: List<KhutbahTemplate>,
     /** قوالب هياكل الخطبة — هياكل وليست خطباً جاهزة */
     outlineTemplates: List<KhutbahOutline>,
+    /** مكتبة الخطب المحفوظة */
+    savedSermons: List<KhutbahSavedSermon>,
+    onAddSavedSermon: (String, String) -> Unit,
+    onUpdateSavedSermon: (String, String, String) -> Unit,
+    onDeleteSavedSermon: (String) -> Unit,
+    onSelectSavedSermon: (String) -> Unit,
     /** حفظ قوالب المقدمة */
     onSetIntroTemplates: (List<KhutbahTemplate>) -> Unit,
     /** حفظ قوالب الخاتمة */
@@ -316,13 +525,12 @@ fun KhutbahEditorContent(
                 }
                 Spacer(Modifier.height(8.dp))
                 KhutbahMenuCard(
-                    title = "قوالب الخطبة — الهياكل",
-                    subtitle = "هياكل بعناوينها ليست خطباً جاهزة — تفتح المحرر الكامل معبّأً",
+                    title = "الخطب المحفوظة",
+                    subtitle = "احفظ أكثر من خطبة، وعدّلها أو اعرضها وحدّد خطبة الجمعة القادمة",
                     accent = accent,
                 ) {
-                    CrashLog.breadcrumb("خطبة: فتح قوالب هياكل الخطبة")
-                    pendingOutline = null
-                    view = KhutbahView.OUTLINES
+                    CrashLog.breadcrumb("خطبة: فتح الخطب المحفوظة")
+                    view = KhutbahView.SAVED
                 }
                 Spacer(Modifier.height(8.dp))
                 KhutbahMenuCard(
@@ -458,6 +666,29 @@ fun KhutbahEditorContent(
                         pendingOutline = null
                     },
                     onCancelUse = { pendingOutline = null },
+                )
+                Spacer(Modifier.height(20.dp))
+            }
+
+            // ===== مكتبة الخطب المحفوظة =====
+            KhutbahView.SAVED -> {
+                SheetChip(
+                    text = "رجوع إلى القائمة",
+                    accent = accent,
+                    filled = false,
+                    modifier = Modifier,
+                    onClick = { view = KhutbahView.MENU },
+                )
+                Spacer(Modifier.height(10.dp))
+                KhutbahSavedSermonsView(
+                    accent = accent,
+                    sermons = savedSermons,
+                    currentTitle = savedTitle,
+                    currentText = savedText,
+                    onAddCurrent = onAddSavedSermon,
+                    onUpdate = onUpdateSavedSermon,
+                    onDelete = onDeleteSavedSermon,
+                    onSelect = onSelectSavedSermon,
                 )
                 Spacer(Modifier.height(20.dp))
             }
