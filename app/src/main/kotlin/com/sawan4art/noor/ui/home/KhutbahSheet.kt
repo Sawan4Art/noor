@@ -84,7 +84,6 @@ import com.sawan4art.noor.data.khutbah.KhutbahShortcutResolver
 import com.sawan4art.noor.data.mushaf.MushafDb
 import com.sawan4art.noor.domain.khutbah.KhutbahAyahStyler
 import com.sawan4art.noor.domain.khutbah.KhutbahLibrary
-import com.sawan4art.noor.domain.khutbah.KhutbahOutline
 import com.sawan4art.noor.domain.khutbah.KhutbahSavedSermon
 import com.sawan4art.noor.domain.khutbah.KhutbahSectionMark
 import com.sawan4art.noor.domain.khutbah.KhutbahShortcut
@@ -133,7 +132,7 @@ import java.util.Locale
  * كتابة خطبة اليوم وعرضها، وإدارة قوالب المقدمة والخاتمة، وقوالب
  * هياكل الخطبة، وتصدير واستيراد القوالب — لا نافذة Dialog بعد اليوم.
  */
-private enum class KhutbahView { MENU, READING, INTROS, CONCLUSIONS, SAVED, OUTLINES, BACKUP }
+private enum class KhutbahView { MENU, READING, INTROS, CONCLUSIONS, SAVED, BACKUP }
 
 /** سقف نص الخطبة المحفوظ — نصٌّ هائلٌ يخنق حقلَ الكتابة فيُقصّ عند الحفظ */
 private const val MAX_KHUTBAH_CHARS = 60_000
@@ -399,8 +398,6 @@ fun KhutbahEditorContent(
     introTemplates: List<KhutbahTemplate>,
     /** قوالب الخاتمة — بنفس مبدأ قوالب المقدمة */
     conclusionTemplates: List<KhutbahTemplate>,
-    /** قوالب هياكل الخطبة — هياكل وليست خطباً جاهزة */
-    outlineTemplates: List<KhutbahOutline>,
     /** مكتبة الخطب المحفوظة */
     savedSermons: List<KhutbahSavedSermon>,
     onAddSavedSermon: (String, String) -> Unit,
@@ -412,9 +409,8 @@ fun KhutbahEditorContent(
     /** حفظ قوالب الخاتمة */
     onSetConclusionTemplates: (List<KhutbahTemplate>) -> Unit,
     /** حفظ قوالب هياكل الخطبة */
-    onSetOutlineTemplates: (List<KhutbahOutline>) -> Unit,
     /** استيراد حزمة القوالب كاملة — يستبدل الثلاثة (تأكيدٌ قبلها) */
-    onImportTemplates: (List<KhutbahTemplate>, List<KhutbahTemplate>, List<KhutbahOutline>) -> Unit,
+    onImportTemplates: (List<KhutbahTemplate>, List<KhutbahTemplate>) -> Unit,
     /** فتح المحرر الكامل الشاشة — بذرة قالب هيكلٍ أو فارغة (يقرأ المحفوظ) */
     onOpenEditor: (KhutbahEditorSeed?) -> Unit,
 ) {
@@ -422,7 +418,6 @@ fun KhutbahEditorContent(
 
     // شاشة المركز الحالية — القائمة أولًا (alpha62) ففتحُ القسم خفيفٌ
     var view by remember { mutableStateOf(KhutbahView.MENU) }
-    var pendingOutline by remember { mutableStateOf<KhutbahOutline?>(null) }
     var pendingImport by remember { mutableStateOf<KhutbahTemplatesPack?>(null) }
     var importNotice by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -437,7 +432,7 @@ fun KhutbahEditorContent(
             scope.launch(Dispatchers.IO) {
                 runCatching {
                     val json = KhutbahTemplates.packToJson(
-                        KhutbahTemplatesPack(intros = introTemplates, conclusions = conclusionTemplates, outlines = outlineTemplates),
+                        KhutbahTemplatesPack(intros = introTemplates, conclusions = conclusionTemplates),
                     )
                     context.contentResolver.openOutputStream(uri)?.use { out ->
                         out.write(json.toByteArray(Charsets.UTF_8))
@@ -474,13 +469,6 @@ fun KhutbahEditorContent(
     }
 
     val accent = MaterialTheme.colorScheme.primary
-
-    // بذرة فتح المحرر من قالب هيكل — عنوان الخطبة + نص الهيكل المعتمد
-    // (أمر المالك: «يفتح محرر خطبة جديد معبأ بالهيكل، ويكتب الإمام
-    // باقي المحتوى») — والبذرة الفارغة تفتح المحرر على المحفوظ
-    val outlineSeed: (KhutbahOutline) -> KhutbahEditorSeed = { outline ->
-        KhutbahEditorSeed(title = outline.title, text = KhutbahTemplates.outlineToSermonText(outline))
-    }
 
     Column(Modifier.fillMaxWidth()) {
         when (view) {
@@ -640,36 +628,6 @@ fun KhutbahEditorContent(
                 Spacer(Modifier.height(20.dp))
             }
 
-            // ===== قوالب الخطبة — الهياكل — البند ٢ من أمر المالك 2026-12-26 =====
-            // استخدام الهيكل يفتح **المحرر الكامل الشاشة** معبّأً به (2026-12-28)
-            KhutbahView.OUTLINES -> {
-                SheetChip(
-                    text = "رجوع إلى القائمة",
-                    accent = accent,
-                    filled = false,
-                    modifier = Modifier,
-                    onClick = { view = KhutbahView.MENU; pendingOutline = null },
-                )
-                Spacer(Modifier.height(10.dp))
-                KhutbahOutlinesView(
-                    accent = accent,
-                    outlines = outlineTemplates,
-                    onSaveList = onSetOutlineTemplates,
-                    onUse = { outline ->
-                        // النص الفارغ يفتح المحرر المعبّأ فورًا، وغير الفارغ
-                        // يطلب التأكيد أولًا فلا يُضيع ما كتبه الإمام
-                        if (savedText.isBlank()) onOpenEditor(outlineSeed(outline)) else pendingOutline = outline
-                    },
-                    confirmOutline = pendingOutline,
-                    onConfirmUse = {
-                        pendingOutline?.let { onOpenEditor(outlineSeed(it)) }
-                        pendingOutline = null
-                    },
-                    onCancelUse = { pendingOutline = null },
-                )
-                Spacer(Modifier.height(20.dp))
-            }
-
             // ===== مكتبة الخطب المحفوظة =====
             KhutbahView.SAVED -> {
                 SheetChip(
@@ -707,7 +665,6 @@ fun KhutbahEditorContent(
                     accent = accent,
                     intros = introTemplates,
                     conclusions = conclusionTemplates,
-                    outlines = outlineTemplates,
                     onExport = {
                         CrashLog.breadcrumb("خطبة: فتح منتقي حفظ الملف")
                         exportLauncher.launch(KhutbahTemplates.EXPORT_FILENAME)
@@ -721,7 +678,7 @@ fun KhutbahEditorContent(
                     onConfirmImport = {
                         CrashLog.breadcrumb("خطبة: تأكيد استيراد القوالب")
                         pendingImport?.let { pack ->
-                            onImportTemplates(pack.intros, pack.conclusions, pack.outlines)
+                            onImportTemplates(pack.intros, pack.conclusions)
                         }
                         pendingImport = null
                         importNotice = null

@@ -97,7 +97,6 @@ import com.sawan4art.noor.data.update.UpdateUiState
 import com.sawan4art.noor.data.update.UpdateNotifier
 import com.sawan4art.noor.domain.mushaf.QuranReciters
 import com.sawan4art.noor.domain.prayer.CalculationMethod
-import com.sawan4art.noor.domain.khutbah.KhutbahOutline
 import com.sawan4art.noor.domain.khutbah.KhutbahSavedSermon
 import com.sawan4art.noor.domain.khutbah.KhutbahTemplate
 import com.sawan4art.noor.ui.home.KhutbahEditorContent
@@ -187,16 +186,12 @@ fun SettingsScreen(
     khutbahIntroTemplates: List<KhutbahTemplate>,
     /** قوالب الخاتمة — بنفس مبدأ قوالب المقدمة */
     khutbahConclusionTemplates: List<KhutbahTemplate>,
-    /** قوالب هياكل الخطبة — هياكل وليست خطباً جاهزة */
-    khutbahOutlineTemplates: List<KhutbahOutline>,
     /** حفظ قوالب المقدمة */
     onSetKhutbahIntroTemplates: (List<KhutbahTemplate>) -> Unit,
     /** حفظ قوالب الخاتمة */
     onSetKhutbahConclusionTemplates: (List<KhutbahTemplate>) -> Unit,
-    /** حفظ قوالب هياكل الخطبة */
-    onSetKhutbahOutlineTemplates: (List<KhutbahOutline>) -> Unit,
     /** استيراد حزمة القوالب كاملة (تأكيدٌ قبلها) */
-    onImportKhutbahTemplates: (List<KhutbahTemplate>, List<KhutbahTemplate>, List<KhutbahOutline>) -> Unit,
+    onImportKhutbahTemplates: (List<KhutbahTemplate>, List<KhutbahTemplate>) -> Unit,
     /** فتح المحرر الكامل الشاشة — البند ٢ من أمر المالك 2026-12-28 */
     onOpenKhutbahEditor: (KhutbahEditorSeed?) -> Unit,
     /** إشعار التشغيل السريع — شريط الإشعارات (بلاغ 2026-11-11) */
@@ -423,10 +418,8 @@ fun SettingsScreen(
                     onSelectSavedSermon = onSelectKhutbahSavedSermon,
                     introTemplates = khutbahIntroTemplates,
                     conclusionTemplates = khutbahConclusionTemplates,
-                    outlineTemplates = khutbahOutlineTemplates,
                     onSetIntroTemplates = onSetKhutbahIntroTemplates,
                     onSetConclusionTemplates = onSetKhutbahConclusionTemplates,
-                    onSetOutlineTemplates = onSetKhutbahOutlineTemplates,
                     onImportTemplates = onImportKhutbahTemplates,
                     onOpenEditor = onOpenKhutbahEditor,
                 )
@@ -2317,16 +2310,12 @@ private fun KhutbahSettingsSection(
     introTemplates: List<KhutbahTemplate>,
     /** قوالب الخاتمة — بنفس مبدأ قوالب المقدمة */
     conclusionTemplates: List<KhutbahTemplate>,
-    /** قوالب هياكل الخطبة */
-    outlineTemplates: List<KhutbahOutline>,
     /** حفظ قوالب المقدمة */
     onSetIntroTemplates: (List<KhutbahTemplate>) -> Unit,
     /** حفظ قوالب الخاتمة */
     onSetConclusionTemplates: (List<KhutbahTemplate>) -> Unit,
-    /** حفظ قوالب هياكل الخطبة */
-    onSetOutlineTemplates: (List<KhutbahOutline>) -> Unit,
     /** استيراد حزمة القوالب كاملة */
-    onImportTemplates: (List<KhutbahTemplate>, List<KhutbahTemplate>, List<KhutbahOutline>) -> Unit,
+    onImportTemplates: (List<KhutbahTemplate>, List<KhutbahTemplate>) -> Unit,
     /** فتح المحرر الكامل الشاشة — بذرة قالب هيكلٍ أو فارغة (المحفوظ) */
     onOpenEditor: (KhutbahEditorSeed?) -> Unit,
 ) {
@@ -2389,7 +2378,6 @@ private fun KhutbahSettingsSection(
             savedImages = savedImages,
             introTemplates = introTemplates,
             conclusionTemplates = conclusionTemplates,
-            outlineTemplates = outlineTemplates,
             savedSermons = savedSermons,
             onAddSavedSermon = onAddSavedSermon,
             onUpdateSavedSermon = onUpdateSavedSermon,
@@ -2397,7 +2385,6 @@ private fun KhutbahSettingsSection(
             onSelectSavedSermon = onSelectSavedSermon,
             onSetIntroTemplates = onSetIntroTemplates,
             onSetConclusionTemplates = onSetConclusionTemplates,
-            onSetOutlineTemplates = onSetOutlineTemplates,
             onImportTemplates = onImportTemplates,
             onOpenEditor = onOpenEditor,
         )

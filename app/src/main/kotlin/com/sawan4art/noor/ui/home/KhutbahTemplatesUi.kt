@@ -30,8 +30,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.sawan4art.noor.domain.khutbah.KhutbahOutline
-import com.sawan4art.noor.domain.khutbah.KhutbahOutlineSection
 import com.sawan4art.noor.domain.khutbah.KhutbahTemplate
 import com.sawan4art.noor.domain.khutbah.KhutbahTemplates
 import com.sawan4art.noor.domain.khutbah.KhutbahTemplatesPack
@@ -43,8 +41,6 @@ import com.sawan4art.noor.domain.khutbah.KhutbahTemplatesPack
  *   في شاشة كتابة الخطبة مع معاينةٍ قبل الإدراج (البند ١).
  * - **[KhutbahSimpleTemplatesView]** — «إدارة قوالب المقدمة» و«إدارة
  *   قوالب الخاتمة»: إضافة وتعديل وحذف وإعادة ترتيب وتحديد افتراضي.
- * - **[KhutbahOutlinesView]** — «قوالب الخطبة»: هياكل بعناوينها وليست
- *   نصوص خطب جاهزة، واختيارها يفتح محرر خطبةً جديدًا معبّأً (البند ٢).
  * - **[KhutbahBackupView]** — تصدير واستيراد JSON مع تأكيدٍ قبل
  *   استبدال الموجود (البند ٣).
  *
@@ -472,415 +468,6 @@ internal fun KhutbahSimpleTemplatesView(
     }
 }
 
-/** صف هيكل داخل شاشة «قوالب الخطبة» — اسمٌ وعنوانٌ وعدد عناصر الهيكل */
-@Composable
-private fun KhutbahOutlineRow(
-    accent: Color,
-    outline: KhutbahOutline,
-    onUse: () -> Unit,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            if (outline.isDefault) accent.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.28f),
-        ),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = outline.name,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                if (outline.isDefault) {
-                    Spacer(Modifier.width(8.dp))
-                    KhutbahBadge("افتراضي", accent)
-                }
-            }
-            if (outline.title.isNotBlank()) {
-                Text(
-                    text = "عنوان الخطبة: ${outline.title}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = accent,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            if (outline.description.isNotBlank()) {
-                Text(
-                    text = outline.description,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Text(
-                text = "هيكل من ${outline.sections.size} عنصر: " +
-                    outline.sections.joinToString("، ") { it.heading.trim().ifEmpty { "بلا عنوان" } },
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                SheetChip("استخدام", filled = true, accent = accent, modifier = Modifier.weight(1f), onClick = onUse)
-                SheetChip("تعديل", filled = false, accent = accent, modifier = Modifier.weight(1f), onClick = onEdit)
-                SheetChip("حذف", filled = false, accent = accent, modifier = Modifier.weight(1f), onClick = onDelete)
-            }
-        }
-    }
-}
-
-/**
- * **محرر هيكل الخطبة مضمّن** — اسم القالب والوصف الاختياري وعنوان
- * الخطبة وقائمة العناصر (عنوانٌ وملاحظات) بإضافةٍ وحذفٍ وترتيبٍ حرّ.
- */
-@Composable
-private fun KhutbahOutlineEditor(
-    accent: Color,
-    initial: KhutbahOutline?,
-    onSave: (KhutbahOutline) -> Unit,
-    onCancel: () -> Unit,
-) {
-    var name by remember { mutableStateOf(initial?.name ?: "") }
-    var description by remember { mutableStateOf(initial?.description ?: "") }
-    var title by remember { mutableStateOf(initial?.title ?: "") }
-    var sections by remember {
-        mutableStateOf(initial?.sections ?: listOf(KhutbahOutlineSection(heading = "")))
-    }
-    var error by remember { mutableStateOf<String?>(null) }
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.45f)),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(Modifier.padding(12.dp)) {
-            Text(
-                text = if (initial == null) "قالب هيكل جديد" else "تعديل قالب الهيكل",
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Bold,
-                color = accent,
-            )
-            Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it; error = null },
-                singleLine = true,
-                label = { Text("اسم القالب") },
-                placeholder = { Text("مثال: هيكل خطبة عن الزكاة") },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
-                value = description,
-                onValueChange = { description = it },
-                singleLine = true,
-                label = { Text("وصف اختياري") },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
-                value = title,
-                onValueChange = { title = it },
-                singleLine = true,
-                label = { Text("عنوان الخطبة") },
-                placeholder = { Text("يملأ خانة عنوان الخطبة عند الاستخدام") },
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = "عناصر الهيكل والملاحظات — ليست نصّ خطبةٍ جاهزة، بل ما يفتتح به محرر الخطبة:",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(6.dp))
-            sections.forEachIndexed { index, section ->
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(Modifier.padding(8.dp)) {
-                        OutlinedTextField(
-                            value = section.heading,
-                            onValueChange = {
-                                sections = sections.toMutableList().apply {
-                                    set(index, section.copy(heading = it))
-                                }
-                                error = null
-                            },
-                            singleLine = true,
-                            label = { Text("عنوان العنصر ${index + 1}") },
-                            placeholder = { Text("مثال: المقدمة — آية — حديث — موضوع") },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        OutlinedTextField(
-                            value = section.notes,
-                            onValueChange = {
-                                sections = sections.toMutableList().apply {
-                                    set(index, section.copy(notes = it))
-                                }
-                            },
-                            label = { Text("ملاحظات (اختياري)") },
-                            minLines = 2,
-                            maxLines = 6,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            SheetChip(
-                                "أعلى", filled = false, accent = accent,
-                                enabled = index > 0,
-                                modifier = Modifier.weight(1f),
-                                onClick = { sections = KhutbahTemplates.move(sections, index, -1) },
-                            )
-                            SheetChip(
-                                "أسفل", filled = false, accent = accent,
-                                enabled = index < sections.lastIndex,
-                                modifier = Modifier.weight(1f),
-                                onClick = { sections = KhutbahTemplates.move(sections, index, 1) },
-                            )
-                            SheetChip(
-                                "حذف العنصر", filled = false, accent = accent,
-                                modifier = Modifier.weight(1f),
-                                onClick = { sections = sections.filterIndexed { i, _ -> i != index } },
-                            )
-                        }
-                    }
-                }
-                Spacer(Modifier.height(6.dp))
-            }
-            SheetChip(
-                "إضافة عنصر", filled = false, accent = accent,
-                modifier = Modifier.fillMaxWidth(),
-                onClick = { sections = sections + KhutbahOutlineSection(heading = "") },
-            )
-            error?.let {
-                Spacer(Modifier.height(6.dp))
-                Text(text = it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SheetChip(
-                    text = "حفظ القالب",
-                    filled = true,
-                    accent = accent,
-                    modifier = Modifier.weight(1f),
-                    onClick = {
-                        if (name.isBlank()) {
-                            error = "اكتب اسم القالب أولًا"
-                        } else if (sections.none { it.heading.isNotBlank() || it.notes.isNotBlank() }) {
-                            error = "أضف عنصرًا واحدًا على الأقل بعنوانٍ أو ملاحظات"
-                        } else {
-                            onSave(
-                                (initial ?: KhutbahOutline(id = KhutbahTemplates.newId(), name = ""))
-                                    .copy(
-                                        name = name.trim(),
-                                        description = description.trim(),
-                                        title = title.trim(),
-                                        sections = sections.map { it.copy(heading = it.heading.trim(), notes = it.notes.trim()) },
-                                    ),
-                            )
-                        }
-                    },
-                )
-                SheetChip("إلغاء", filled = false, accent = accent, modifier = Modifier.weight(1f), onClick = onCancel)
-            }
-        }
-    }
-}
-
-/**
- * **شاشة «قوالب الخطبة»** — البند ٢ من أمر المالك: هياكلٌ بعناوينها
- * وليست نصوص خطب جاهزة — إضافة وتعديل وحذف وترتيب وتحديد افتراضي،
- * و«استخدام» تفتح محرر خطبةً جديدًا معبّأً بالهيكل (التأكيد قبل
- * استبدال نصٍّ موجودٍ غير فارغ).
- */
-@Composable
-internal fun KhutbahOutlinesView(
-    accent: Color,
-    outlines: List<KhutbahOutline>,
-    onSaveList: (List<KhutbahOutline>) -> Unit,
-    onUse: (KhutbahOutline) -> Unit,
-    confirmOutline: KhutbahOutline?,
-    onConfirmUse: () -> Unit,
-    onCancelUse: () -> Unit,
-) {
-    var editingIndex by remember { mutableIntStateOf(-1) }
-    var editingOutline by remember { mutableStateOf<KhutbahOutline?>(null) }
-    var deletePending by remember { mutableStateOf<Int?>(null) }
-
-    Column {
-        Text(
-            text = "كل قالبٍ هنا هيكلٌ وملاحظات (عنوان الخطبة وعناصرها) وليس نصّ خطبةٍ جاهزة — «استخدام» يفتح محرر خطبةً جديدًا معبّأً بالهيكل فتكتب بقية المحتوى.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(10.dp))
-
-        when {
-            editingIndex >= 0 -> {
-                KhutbahOutlineEditor(
-                    accent = accent,
-                    initial = editingOutline,
-                    onSave = { saved ->
-                        val list = outlines.toMutableList()
-                        if (editingOutline == null) list.add(saved) else list[editingIndex] = saved
-                        onSaveList(
-                            KhutbahTemplates.withSingleDefault(
-                                list,
-                                { it.isDefault },
-                                { t, d -> t.copy(isDefault = d) },
-                            ),
-                        )
-                        editingIndex = -1
-                        editingOutline = null
-                    },
-                    onCancel = { editingIndex = -1; editingOutline = null },
-                )
-            }
-
-            else -> {
-                if (confirmOutline != null) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = accent.copy(alpha = 0.10f),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, accent.copy(alpha = 0.4f)),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(Modifier.padding(10.dp)) {
-                            Text(
-                                text = "استخدام قالب «${confirmOutline.name}» يفتح محررًا جديدًا معبّأً بالهيكل ويستبدل النص الموجود — متابعة؟",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                SheetChip(
-                                    "تأكيد الاستخدام", filled = true, accent = accent,
-                                    modifier = Modifier.weight(1f),
-                                    onClick = onConfirmUse,
-                                )
-                                SheetChip(
-                                    "إلغاء", filled = false, accent = accent,
-                                    modifier = Modifier.weight(1f),
-                                    onClick = onCancelUse,
-                                )
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                }
-                if (deletePending != null) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(Modifier.padding(10.dp)) {
-                            Text(
-                                text = "حذف قالب الهيكل «${outlines[deletePending!!].name}»؟ لا يمكن الرجوع بعد الحفظ.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                SheetChip(
-                                    text = "تأكيد الحذف",
-                                    filled = true,
-                                    accent = accent,
-                                    modifier = Modifier.weight(1f),
-                                    onClick = {
-                                        val list = outlines.toMutableList()
-                                        list.removeAt(deletePending!!)
-                                        onSaveList(
-                                            KhutbahTemplates.withSingleDefault(
-                                                list,
-                                                { it.isDefault },
-                                                { t, d -> t.copy(isDefault = d) },
-                                            ),
-                                        )
-                                        deletePending = null
-                                    },
-                                )
-                                SheetChip(
-                                    "إلغاء", filled = false, accent = accent,
-                                    modifier = Modifier.weight(1f),
-                                    onClick = { deletePending = null },
-                                )
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                }
-                if (outlines.isEmpty()) {
-                    Text(
-                        text = "لا توجد قوالب هياكل بعد — أضف أول قالبٍ بالزر أدناه.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                }
-                outlines.forEachIndexed { index, outline ->
-                    KhutbahOutlineRow(
-                        accent = accent,
-                        outline = outline,
-                        onUse = { onUse(outline) },
-                        onEdit = { editingIndex = index; editingOutline = outline },
-                        onDelete = { deletePending = index },
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        SheetChip(
-                            "أعلى", filled = false, accent = accent,
-                            enabled = index > 0,
-                            modifier = Modifier.weight(1f),
-                            onClick = { onSaveList(KhutbahTemplates.move(outlines, index, -1)) },
-                        )
-                        SheetChip(
-                            "أسفل", filled = false, accent = accent,
-                            enabled = index < outlines.lastIndex,
-                            modifier = Modifier.weight(1f),
-                            onClick = { onSaveList(KhutbahTemplates.move(outlines, index, 1)) },
-                        )
-                        SheetChip(
-                            "اجعله الافتراضي", filled = false, accent = accent,
-                            enabled = !outline.isDefault,
-                            modifier = Modifier.weight(2f),
-                            onClick = {
-                                onSaveList(
-                                    outlines.mapIndexed { i, t -> t.copy(isDefault = i == index) },
-                                )
-                            },
-                        )
-                    }
-                    Spacer(Modifier.height(10.dp))
-                }
-                SheetChip(
-                    text = "إضافة قالب هيكل",
-                    filled = true,
-                    accent = accent,
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = { editingIndex = outlines.size; editingOutline = null },
-                )
-            }
-        }
-    }
-}
-
 /**
  * **شاشة التصدير والاستيراد** — البند ٣ من أمر المالك: «تصدير يحفظ
  * كل القوالب في ملف JSON» و«استيراد يقرأ الملف ويعيد القوالب مع
@@ -892,7 +479,6 @@ internal fun KhutbahBackupView(
     accent: Color,
     intros: List<KhutbahTemplate>,
     conclusions: List<KhutbahTemplate>,
-    outlines: List<KhutbahOutline>,
     onExport: () -> Unit,
     onImportPick: () -> Unit,
     pendingImport: KhutbahTemplatesPack?,
@@ -902,7 +488,7 @@ internal fun KhutbahBackupView(
 ) {
     Column {
         Text(
-            text = "نسخة احتياطية من كل قوالبك (المقدمات والخواتم والهياكل) في ملفٍ واحد، واستعادتها في أي وقت — والاستيراد يستبدل القوالب الحالية كلها بعد تأكيدك.",
+            text = "نسخة احتياطية من قوالب المقدمة والخاتمة في ملفٍ واحد، واستعادتها في أي وقت — والاستيراد يستبدل القوالب الحالية بعد تأكيدك.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -924,7 +510,7 @@ internal fun KhutbahBackupView(
             )
         }
         Text(
-            text = "الملف الحالي: ${intros.size} مقدمة، ${conclusions.size} خاتمة، ${outlines.size} هيكل",
+            text = "الملف الحالي: ${intros.size} مقدمة، ${conclusions.size} خاتمة",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 8.dp),
@@ -943,8 +529,7 @@ internal fun KhutbahBackupView(
             ) {
                 Column(Modifier.padding(10.dp)) {
                     Text(
-                        text = "الملف صالح ويحمل: ${pack.intros.size} مقدمة، ${pack.conclusions.size} خاتمة، " +
-                            "${pack.outlines.size} هيكل — الاستيراد يستبدل كل قوالبك الحالية بلا رجوع. متابعة؟",
+                        text = "الملف صالح ويحمل: ${pack.intros.size} مقدمة، ${pack.conclusions.size} خاتمة — الاستيراد يستبدل قوالبك الحالية بلا رجوع. متابعة؟",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface,
                     )

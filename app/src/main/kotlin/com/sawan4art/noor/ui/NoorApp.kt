@@ -70,7 +70,6 @@ import com.sawan4art.noor.ui.theme.ThemeDialOverlay
 import com.sawan4art.noor.ui.theme.ThemeDialState
 import com.sawan4art.noor.ui.settings.adhan.AdhanActions
 import com.sawan4art.noor.domain.location.LocationGate
-import com.sawan4art.noor.domain.khutbah.KhutbahOutline
 import com.sawan4art.noor.domain.khutbah.KhutbahTemplate
 import com.sawan4art.noor.ui.notice.NoorNoticeDialog
 import com.sawan4art.noor.ui.update.UpdateDialog
@@ -262,7 +261,6 @@ private fun NoorRoot(
                     khutbahOutlineTemplates = uiState.settings.khutbahOutlineTemplates,
                     onSetKhutbahIntroTemplates = viewModel::setKhutbahIntroTemplates,
                     onSetKhutbahConclusionTemplates = viewModel::setKhutbahConclusionTemplates,
-                    onSetKhutbahOutlineTemplates = viewModel::setKhutbahOutlineTemplates,
                     onImportKhutbahTemplates = viewModel::importKhutbahTemplates,
                     onImportKhutbahImage = viewModel::importKhutbahImage,
                     onDeleteKhutbahImage = viewModel::deleteKhutbahImage,
@@ -399,7 +397,6 @@ private fun NoorRoot(
                             khutbahOutlineTemplates = uiState.settings.khutbahOutlineTemplates,
                             onSetKhutbahIntroTemplates = viewModel::setKhutbahIntroTemplates,
                             onSetKhutbahConclusionTemplates = viewModel::setKhutbahConclusionTemplates,
-                            onSetKhutbahOutlineTemplates = viewModel::setKhutbahOutlineTemplates,
                             onImportKhutbahTemplates = viewModel::importKhutbahTemplates,
                             onImportKhutbahImage = viewModel::importKhutbahImage,
                             onDeleteKhutbahImage = viewModel::deleteKhutbahImage,
@@ -628,11 +625,9 @@ private fun NoorBody(
     /** نظام قوالب الخطبة (أمر المالك 2026-12-26): قوالب المقدمة والخاتمة والهياكل */
     khutbahIntroTemplates: List<KhutbahTemplate>,
     khutbahConclusionTemplates: List<KhutbahTemplate>,
-    khutbahOutlineTemplates: List<KhutbahOutline>,
     onSetKhutbahIntroTemplates: (List<KhutbahTemplate>) -> Unit,
     onSetKhutbahConclusionTemplates: (List<KhutbahTemplate>) -> Unit,
-    onSetKhutbahOutlineTemplates: (List<KhutbahOutline>) -> Unit,
-    onImportKhutbahTemplates: (List<KhutbahTemplate>, List<KhutbahTemplate>, List<KhutbahOutline>) -> Unit,
+    onImportKhutbahTemplates: (List<KhutbahTemplate>, List<KhutbahTemplate>) -> Unit,
     /** **المحرر الكامل الشاشة** (أمر المالك 2026-12-28 البند ٢) — الحالة والبذرة والأفعال */
     khutbahEditorOpen: Boolean,
     khutbahEditorSeed: KhutbahEditorSeed?,
@@ -731,7 +726,6 @@ private fun NoorBody(
                         khutbahOutlineTemplates = khutbahOutlineTemplates,
                         onSetKhutbahIntroTemplates = onSetKhutbahIntroTemplates,
                         onSetKhutbahConclusionTemplates = onSetKhutbahConclusionTemplates,
-                        onSetKhutbahOutlineTemplates = onSetKhutbahOutlineTemplates,
                         onImportKhutbahTemplates = onImportKhutbahTemplates,
                         reciterId = reciterId,
                         onSetReciter = onSetReciter,
