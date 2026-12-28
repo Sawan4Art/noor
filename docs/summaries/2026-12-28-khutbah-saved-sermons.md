@@ -16,6 +16,10 @@
 - versionCode: 50141
 
 ## التحقق والنشر
-- لم يُسجّل نجاح بناء أو اختبار في هذا الملخص.
-- المطلوب التالي: تشغيل اختبارات Release وبناء APK موقّع، ثم رفعه كـ Draft Release فقط.
-- لا يُنشر إصدار Latest ولا تُعدّل أصول الموقع أو docs/version.json.
+- **نجحت اختبارات Debug وRelease**، ثم نجح بناء APK موقّع والتحقق من بصمة التوقيع والحزمة.
+- GitHub Actions run 32: `https://github.com/Sawan4Art/noor-secrets/actions/runs/52400714429`
+- Draft Release: https://github.com/Sawan4Art/noor-secrets/releases/tag/untagged-d1db904c5fb1da27d117
+- APK: https://github.com/Sawan4Art/noor-secrets/releases/download/untagged-d1db904c5fb1da27d117/noor-almuslim-2.5.3-vc50141-ghrun52400714429.apk
+- SHA-256: `5d5d031338ef9aae13a511a688619e58c1a0a8c68752fe553d938b5430834ccd`
+- الحجم: `199681627` بايت.
+- لم يُنشر إصدار Latest ولم تُعدّل أصول الموقع أو `docs/version.json`.
