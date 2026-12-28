@@ -17,7 +17,6 @@ import com.sawan4art.noor.data.location.AutoLocationWorker
 import com.sawan4art.noor.domain.adhan.AdhanSoundKind
 import com.sawan4art.noor.domain.adhan.PrayerReminder
 import com.sawan4art.noor.domain.khutbah.KhutbahLibrary
-import com.sawan4art.noor.domain.khutbah.KhutbahOutline
 import com.sawan4art.noor.domain.khutbah.KhutbahTemplate
 import com.sawan4art.noor.domain.location.CityGeocoder
 import com.sawan4art.noor.domain.location.LocationGate
@@ -261,17 +260,30 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), c
     fun setKhutbahConclusionTemplates(templates: List<KhutbahTemplate>) =
         viewModelScope.launch { repository.setKhutbahConclusionTemplates(templates) }
 
-    /** حفظ قوالب هياكل الخطبة */
-    fun setKhutbahOutlineTemplates(templates: List<KhutbahOutline>) =
-        viewModelScope.launch { repository.setKhutbahOutlineTemplates(templates) }
+    /** إضافة نسخةٍ من خطبة اليوم إلى الخطب المحفوظة (أمر المالك 2026-12-29 البند ٦) */
+    fun addKhutbahSavedSermon(title: String, text: String) = viewModelScope.launch {
+        repository.addKhutbahSavedSermon(title, text, System.currentTimeMillis())
+    }
 
-    /** استيراد حزمة القوالب كاملة — يستبدل الثلاثة في كتابةٍ واحدةٍ ذرّية */
+    /** حفظ تعديل خطبةٍ محفوظة — والمحددة للجمعة تنعكس على خطبة اليوم ذرّيًّا */
+    fun updateKhutbahSavedSermon(id: String, title: String, text: String) = viewModelScope.launch {
+        repository.saveKhutbahSavedSermon(id, title, text, System.currentTimeMillis())
+    }
+
+    /** تحديد خطبة الجمعة القادمة — تنسخ محتواها إلى خطبة اليوم ذرّيًّا */
+    fun selectKhutbahSavedSermon(id: String) =
+        viewModelScope.launch { repository.selectKhutbahSavedSermon(id) }
+
+    /** حذف خطبةٍ محفوظة من المكتبة */
+    fun deleteKhutbahSavedSermon(id: String) =
+        viewModelScope.launch { repository.deleteKhutbahSavedSermon(id) }
+
+    /** استيراد حزمة القوالب — يستبدل المقدمات والخواتم في كتابةٍ واحدةٍ ذرّية */
     fun importKhutbahTemplates(
         intros: List<KhutbahTemplate>,
         conclusions: List<KhutbahTemplate>,
-        outlines: List<KhutbahOutline>,
     ) = viewModelScope.launch {
-        repository.importKhutbahTemplates(intros, conclusions, outlines)
+        repository.importKhutbahTemplates(intros, conclusions)
     }
 
     /** إتمام شاشة الترحيب — أول تشغيل فقط (alpha56) */
