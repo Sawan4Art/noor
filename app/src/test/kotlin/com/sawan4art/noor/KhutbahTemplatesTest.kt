@@ -1,8 +1,6 @@
 package com.sawan4art.noor
 
 import com.sawan4art.noor.domain.khutbah.KhutbahLibrary
-import com.sawan4art.noor.domain.khutbah.KhutbahOutline
-import com.sawan4art.noor.domain.khutbah.KhutbahOutlineSection
 import com.sawan4art.noor.domain.khutbah.KhutbahTemplate
 import com.sawan4art.noor.domain.khutbah.KhutbahTemplates
 import com.sawan4art.noor.domain.khutbah.KhutbahTemplatesPack
@@ -15,8 +13,7 @@ import org.junit.Test
 
 /**
  * اختبارات **نظام قوالب خطبة الجمعة** — أمر المالك 2026-12-26:
- * قوالب المقدمة والخاتمة (إدارة حرة بلا سقف)، وقوالب هياكل الخطبة
- * (هياكل وليست خطباً جاهزة)، وتصدير واستيراد JSON بكل القوالب.
+ * قوالب المقدمة والخاتمة (إدارة حرة بلا سقف)، وتصدير واستيراد JSON.
  *
  * العقد الحاكم: ملف التصدير يحمل بصمة kind فلا ملفٌ غريبٌ يستبدل
  * القوالب، والهجرة تحفظ تعديلَ المالك القديم قالباً افتراضياً أولًا،
@@ -69,41 +66,6 @@ class KhutbahTemplatesTest {
         assertEquals("قديم", list[0].text)
     }
 
-    // ===== 2) قوالب الهياكل =====
-
-    @Test
-    fun `default outline has the six known elements`() {
-        val outlines = KhutbahTemplates.defaultOutlines()
-        assertEquals(1, outlines.size)
-        assertTrue(outlines[0].isDefault)
-        val headings = outlines[0].sections.map { it.heading }
-        assertTrue(headings.contains("المقدمة"))
-        assertTrue(headings.contains("الآية"))
-        assertTrue(headings.contains("الحديث"))
-        assertTrue(headings.contains("الخاتمة"))
-    }
-
-    @Test
-    fun `outline fills a new editor with structure not a ready sermon`() {
-        val outline = KhutbahOutline(
-            id = "o1",
-            name = "هيكل",
-            title = "فضل التقوى",
-            sections = listOf(
-                KhutbahOutlineSection("المقدمة", "افتتح بالحمد"),
-                KhutbahOutlineSection("الآية", ""),
-                KhutbahOutlineSection("", "ملاحظة بلا عنوان"),
-                KhutbahOutlineSection(" ", "   "), // فارغٌ كليًا يُتخطى
-            ),
-        )
-        val text = KhutbahTemplates.outlineToSermonText(outline)
-        val blocks = text.split("\n\n")
-        assertEquals(3, blocks.size)
-        assertEquals("المقدمة\nافتتح بالحمد", blocks[0])
-        assertEquals("الآية", blocks[1])
-        assertEquals("ملاحظة بلا عنوان", blocks[2])
-    }
-
     // ===== 3) التصدير والاستيراد =====
 
     @Test
@@ -114,33 +76,16 @@ class KhutbahTemplatesTest {
                 tpl("م٢", "نص٢"),
             ),
             conclusions = listOf(tpl("خ١", "نصخ١", def = true)),
-            outlines = listOf(
-                KhutbahOutline(
-                    id = "o1",
-                    name = "هيكل١",
-                    title = "عنوان",
-                    description = "وصف",
-                    sections = listOf(
-                        KhutbahOutlineSection("المقدمة", "ملاحظة"),
-                        KhutbahOutlineSection("الخاتمة", ""),
-                    ),
-                    isDefault = true,
-                ),
-            ),
         )
         val json = KhutbahTemplates.packToJson(pack)
         val parsed = KhutbahTemplates.packFromJson(json)
         assertNotNull(parsed)
         assertEquals(2, parsed!!.intros.size)
         assertEquals(1, parsed.conclusions.size)
-        assertEquals(1, parsed.outlines.size)
         assertEquals("م١", parsed.intros[0].name)
         assertTrue(parsed.intros[0].isDefault)
         assertFalse(parsed.intros[1].isDefault)
         assertEquals("دائم", parsed.intros[0].description)
-        assertEquals("عنوان", parsed.outlines[0].title)
-        assertEquals(2, parsed.outlines[0].sections.size)
-        assertEquals("ملاحظة", parsed.outlines[0].sections[0].notes)
     }
 
     @Test
