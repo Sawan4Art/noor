@@ -10,6 +10,12 @@ package com.sawan4art.noor.domain.khutbah
  * ولا يُضافان إذا كانت الخانة فارغة قبل الإدراج. والفاصل سطرُ مدٍّ
  * (تطويل) يُرسَم خطاً أفقياً متصلاً ويتلوّن بلون الإطار في العرض
  * الكامل، والهامش عن حواف الإطار مضمونٌ بحشوة النص الداخلية.
+ *
+ * ومنع تكرار القسم نفسه (أمر المالك 2026-12-29): «مسموح بإضافة أكثر
+ * من مقدمة (مختلفة) وأكثر من خاتمة (مختلفة)، وممنوع إضافة نفس
+ * المقدمة أو نفس الخاتمة مرتين في نفس الخطبة» — الفحص عبر
+ * [containsSection] قبل الإدراج، وحذفُ القالب من النص يدوياً يعيد
+ * فتح باب الإدراج تلقائياً فلا قفلَ دائماً.
  */
 object KhutbahSectionMark {
 
@@ -37,5 +43,32 @@ object KhutbahSectionMark {
         val closing = template.trim()
         if (current.isBlank()) return closing
         return "${current.trimEnd()}\n\nالخاتمة\n$SEPARATOR\n$closing"
+    }
+
+    /**
+     * هل نصُّ القالب موجودٌ حرفيًّا في الخطبة؟ — أمر المالك 2026-12-29:
+     * «ممنوع إضافة نفس المقدمة أو نفس الخاتمة مرتين في نفس الخطبة».
+     *
+     * المطابقة **بأسطرٍ متتابعةٍ كاملة** لا بجزءٍ من سطرٍ — فلا يخدعُ
+     * قالبٌ قصيرٌ قالباً أطول يشترك معه في بداية سطر، والأسطر الفارغة
+     * لا تُحسب في الطرفين فتقابل قالباً أدخِل مع فواصل أسطرٍ مختلفة.
+     * القالب الفارغ لا يطابق شيئاً، والخانة الفارغة لا تحوي شيئاً.
+     */
+    fun containsSection(current: String, template: String): Boolean {
+        val needle = template.trim().lines().map { it.trim() }.filter { it.isNotEmpty() }
+        if (needle.isEmpty() || current.isBlank()) return false
+        val hay = current.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        if (needle.size > hay.size) return false
+        for (i in 0..hay.size - needle.size) {
+            var matched = true
+            for (j in needle.indices) {
+                if (hay[i + j] != needle[j]) {
+                    matched = false
+                    break
+                }
+            }
+            if (matched) return true
+        }
+        return false
     }
 }
