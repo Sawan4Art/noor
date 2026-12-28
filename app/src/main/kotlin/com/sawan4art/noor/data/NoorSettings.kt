@@ -168,7 +168,7 @@ data class AdhanPrefs(
      * **v2.5.0 — بطاقة صلاة الجمعة** (بلاغ المالك): قاعدة الجمعة تُخزَّن
      * بمفتاحٍ خاصٍّ [FRIDAY_REMINDER_RULE_KEY] في خريطة التنبيهات ذاتها، ويوم
      * الجمعة تستخدم إعدادات الجمعة **بدلاً من تنبيه الظهر** إن وُجدت
-     * (وإن غابت يعود تنبيه الظهر كالعادة)، وبقية الأيام الظهر كالعادة
+     * (وإن غابت يعود تنبيه الظهر كالعادية)، وبقية الأيام الظهر كالعادة
      * — والوقت الرئيسي يظل يعرض «الجمعة» كما هو.
      */
     fun reminderFor(key: PrayerTimeKey, isFriday: Boolean): PrayerReminder.Rule? {
@@ -411,7 +411,7 @@ class SettingsRepository(private val context: Context) {
         val UPDATE_AUTO_ENABLED = booleanPreferencesKey("update_auto_enabled")
         val UPDATE_AUTO_WIFI_ONLY = booleanPreferencesKey("update_auto_wifi_only")
         val HADITH_FAVORITES = stringPreferencesKey("hadith_favorites")
-        // v2.5.3 — تاريخ البحث في مكتبة الأحاديث (DataStore محلياً فقط)
+        // v2.5.3 — تاريخ البحث في مكتبة الأحداث (DataStore محلياً فقط)
         val HADITH_SEARCH_HISTORY = stringPreferencesKey("hadith_search_history")
         // الأذان والإقامة
         val ADHAN_ENABLED = booleanPreferencesKey("adhan_enabled")
@@ -833,7 +833,7 @@ class SettingsRepository(private val context: Context) {
      * يُقرأ عند كل فتح: فالمعطي لا يُزاح أبداً حتى بعد التحديث، والممنوح
      * الذي فُقد يُطلب مرة، والرافض لا يُلحّ — وبلاغ المالك:
      * «طالما الاوذنات كلها تعمل لا يطلب التطبيق الاذن مره اخرى الا اذا
-     * تم الغاء اذونات منها … ألا اذا اضفنا اذن اخر مستقبلاً».
+     * تم الغاء اذونات منها … ألا اذا اضفنا اذن اخر مستقبلا».
      */
     val permissionGateJson: Flow<String> = context.noorDataStore.data.map { p ->
         p[Keys.PERMISSION_GATE_JSON] ?: ""
@@ -1163,7 +1163,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     /**
-     * معرفات الأحاديث المحفوظة (alpha38 توجيه المالك: «زر نجمه للحفظ
+     * معرفات الأحداث المحفوظة (alpha38 توجيه المالك: «زر نجمه للحفظ
      * في قائمه المفضله») — سلسلة مفصولة بفواصل بترتيب الحفظ الأحدث
      * أولاً فتظهر قائمة المفضلة بأحدث ما حفظه المستخدم أعلاها.
      */
@@ -1192,7 +1192,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     /**
-     * **v2.5.3 — مسح مفضلة الأحاديث مرةً واحدة** عند ترقية قاعدة المكتبة
+     * **v2.5.3 — مسح مفضلة الأحداث مرةً واحدة** عند ترقية قاعدة المكتبة
      * (أمر المالك: «احذف بيانات الأحداث الحالية بالكامل بما فيها المفضلة
      * المرتبطة بها إن تعذرت مطابقتها») — معرفات القاعدة القديمة لا تُطابق
      * معرفات isnady الجديدة إطلاقاً فالإبقاء عليها يعرض محفوظاً مفقوداً.
