@@ -10,10 +10,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -993,7 +993,7 @@ private fun decodeKhutbahImage(path: String, targetPx: Int): ImageBitmap? = runC
 // ════════════════════════════════════════════════════════════════════
 // **المحرر الكامل الشاشة** — أمر المالك 2026-12-28 (خمسة بنود):
 // 1) زر «تنسيق النص» صار في الشريط السفلي باسمٍ أوضح «تحويل الاختصارات»
-//    بأيقونة عصا السحر، وتلميح الصيغة سطرٌ رقيقٌ فوق الشريط دائم الظهور.
+//    بأيقونة عصا السحر.
 // 2) المحرر يفتح كامل الشاشة: بلا عنوانٍ علوي، بزر رجوعٍ صغير، وشريط
 //    التنقل السفلي للتطبيق مخفيٌّ خلفه (تراكبٌ كامل)، وشريط الأدوات
 //    فوق الكيبورد دائماً عبر WindowInsets.safeDrawing — اتحادُ الكيبورد
@@ -1003,6 +1003,12 @@ private fun decodeKhutbahImage(path: String, targetPx: Int): ImageBitmap? = runC
 // 4) إضافة صورة من المعرض أو الكاميرا من الشريط السفلي، والضغطة على
 //    الصورة تفتح العارض المكبَّر، والاستبدال والحذف تحت كل صورة.
 // 5) تلميح الاختصارات في Placeholder الحقل الفارغ + زر «؟» يشرحها.
+//
+// تعديل 2026-12-29 (أمر المالك): النص الإرشادي الذي كان فوق زر
+// «تحويل الاختصارات» أُزيل نهائيًّا — الشرح كاملٌ عبر زر «؟» حصراً؛
+// والشريط بلا تمريرٍ أفقيٍّ نهائيًّا — أزرار الوظائف تتدفق تلقائياً
+// على سطرين حين تضيق المساحة، ورموز ﷺ و( ) : * سطرٌ خاصٌّ أسفل
+// على اليمين لسهولة الكتابة؛ ومنع تكرار نفس المقدمة/الخاتمة.
 // ════════════════════════════════════════════════════════════════════
 
 /** حجم خط الآية داخل المحرر — أوضحُ من متن الكتابة (١٤sp) بقليل */
@@ -1165,7 +1171,8 @@ fun KhutbahEditorSheet(
         cameraLauncher.launch(uri)
     }
 
-    // إدراج رمز الاختصار السريع عند مؤشر الكتابة (البند ٢)
+    // إدراج رمز الاختصار السريع أو الرمز ﷺ عند مؤشر الكتابة (أمر المالك
+    // 2026-12-29: زر ﷺ يُدرج الرمز في موضع المؤشر كالرموز الأربعة)
     fun insertSymbol(symbol: String) {
         val sel = textValue.selection.min.coerceIn(0, textValue.text.length)
         val endSel = textValue.selection.max.coerceIn(sel, textValue.text.length)
@@ -1254,7 +1261,9 @@ fun KhutbahEditorSheet(
             }
             // حقل النص — يملأ المساحة المتبقية ويتمرر داخلياً (حقلٌ بحدود
             // مغلقة فلا تمريرٌ متداخلٌ — درس الجلتش alpha58/63)، وتلميحُ
-            // الاختصارات يظهر حين يكون فارغاً (البند ٥)
+            // الاختصارات يظهر حين يكون فارغاً (البند ٥). لا maxLines ولا
+            // قصٍّ ولا تمريرٍ أفقيٍّ — فالآيات المحوّلة تلفّ تلقائياً على
+            // الأسطر وتظهر كاملةً، والمرجع [السورة: الآية] يظهر كاملاً
             OutlinedTextField(
                 value = textValue,
                 onValueChange = {
@@ -1318,9 +1327,18 @@ fun KhutbahEditorSheet(
                                 title = "اختر مقدمة تُدرج في صدر الخطبة",
                                 templates = introTemplates,
                                 onPick = { tpl ->
-                                    val newText = KhutbahSectionMark.insertIntro(textValue.text, tpl.text)
-                                    textValue = TextFieldValue(newText, TextRange(newText.length))
-                                    panel = null
+                                    // منع تكرار نفس المقدمة (أمر المالك
+                                    // 2026-12-29): المقدمة المختلفة مسموحة
+                                    // والمُكرَّرة تُنَبَّه بلا إدراجٍ ثانٍ —
+                                    // وحذفُها من النص يعيد فتح الإدراج
+                                    if (KhutbahSectionMark.containsSection(textValue.text, tpl.text)) {
+                                        formatNotice = "المقدمة موجودة بالفعل"
+                                        panel = null
+                                    } else {
+                                        val newText = KhutbahSectionMark.insertIntro(textValue.text, tpl.text)
+                                        textValue = TextFieldValue(newText, TextRange(newText.length))
+                                        panel = null
+                                    }
                                 },
                                 onDismiss = { panel = null },
                             )
@@ -1329,9 +1347,15 @@ fun KhutbahEditorSheet(
                                 title = "اختر خاتمة تُدرج في ذيل الخطبة",
                                 templates = conclusionTemplates,
                                 onPick = { tpl ->
-                                    val newText = KhutbahSectionMark.insertConclusion(textValue.text, tpl.text)
-                                    textValue = TextFieldValue(newText, TextRange(newText.length))
-                                    panel = null
+                                    // منع تكرار نفس الخاتمة بنفس مبدأ المقدمة
+                                    if (KhutbahSectionMark.containsSection(textValue.text, tpl.text)) {
+                                        formatNotice = "الخاتمة موجودة بالفعل"
+                                        panel = null
+                                    } else {
+                                        val newText = KhutbahSectionMark.insertConclusion(textValue.text, tpl.text)
+                                        textValue = TextFieldValue(newText, TextRange(newText.length))
+                                        panel = null
+                                    }
                                 },
                                 onDismiss = { panel = null },
                             )
@@ -1356,24 +1380,15 @@ fun KhutbahEditorSheet(
                 }
             }
             Spacer(Modifier.height(6.dp))
-            // تلميح الصيغة — سطرٌ رقيقٌ فوق الشريط بجانب زر التحويل (البند ١)
-            Text(
-                text = KHUTBAH_FORMAT_HINT,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(4.dp))
-            // **الشريط السفلي للمحرر** — أزرارٌ موحّدة الحجم وأيقوناتٌ متجهية
-            // ونصوصٌ بلا كسرٍ لسطرين، والتمرير الأفقي حين تضيق المساحة
-            Row(
+            // **الشريط السفلي للمحرر** — أمر المالك 2026-12-29: إلغاء
+            // التمرير الأفقي نهائيًّا؛ أزرار الوظائف تتدفق تلقائياً (FlowRow)
+            // على سطرين حين تضيق المساحة فتظهر كلها بلا قصٍّ ولا تمرير،
+            // والنص الإرشادي الذي كان فوق الزر أُزيل — الشرح كاملٌ عبر «؟»
+            FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
                     .padding(vertical = 4.dp),
             ) {
                 KhutbahToolButton(
@@ -1418,6 +1433,19 @@ fun KhutbahEditorSheet(
                     enabled = canShow,
                     onClick = { panel = null; saveNow(); onShow() },
                 )
+            }
+            Spacer(Modifier.height(4.dp))
+            // صف الرموز — أسفل الشريط على اليمين (بداية السطر في RTL):
+            // ﷺ يُدرج عند موضع المؤشر، وأقواس صيغة الاختصار ( ) : *
+            // بجواره لسهولة الكتابة — بلا تمريرٍ أيضًا (أمر المالك 2026-12-29)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Arrangement.Start),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp),
+            ) {
+                KhutbahSymbolButton(symbol = "ﷺ") { insertSymbol("\uFDFA") }
                 KhutbahSymbolButton(symbol = "(") { insertSymbol("(") }
                 KhutbahSymbolButton(symbol = ")") { insertSymbol(")") }
                 KhutbahSymbolButton(symbol = ":") { insertSymbol(":") }
@@ -1431,10 +1459,6 @@ fun KhutbahEditorSheet(
 /** تلميح الحقل الفارغ — البند ٥ من أمر المالك 2026-12-28 نصاً */
 private const val KHUTBAH_EDITOR_HINT =
     "اكتب (البقرة:255) لإدراج آية، أو (البخاري:1) لإدراج حديث، ثم اضغط «تحويل الاختصارات»."
-
-/** تلميح الصيغة فوق الشريط السفلي — البند 1: «تلميحاً بجانبه يوضح الصيغة» */
-private const val KHUTBAH_FORMAT_HINT =
-    "الصيغة: (السورة:الآية) أو (الكتاب:الحديث) — والنجمة تحصر النطاق: (البقرة:255*258)"
 
 /** لوحة مصدر الصورة — المعرض أو الكاميرا (البند ٤) */
 @Composable
@@ -1496,6 +1520,11 @@ private fun KhutbahHelpPanel(accent: Color, muted: Color) {
     )
     Text(
         text = "نطاق: (البقرة:255*258) تُدرج الآيات المتتالية من 255 إلى 258، و(البخاري:1*5) كذلك.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurface,
+    )
+    Text(
+        text = "في نطاق الآيات المتعددة يُرسَم رقم كل آية بين الآيات — ﴿…﴾ (255) ﴿…﴾ (256)… — والمرجع النهائي يبقى في الذيل.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurface,
     )
@@ -1612,7 +1641,7 @@ private fun KhutbahToolButton(
     }
 }
 
-/** زر الرموز السريعة ( ) : * — مربعٌ موحّد الارتفاع مع أزرار الشريط */
+/** زر الرموز السريعة ( ) : * و ﷺ — مربعٌ موحّد الارتفاع مع أزرار الشريط */
 @Composable
 private fun KhutbahSymbolButton(
     symbol: String,
