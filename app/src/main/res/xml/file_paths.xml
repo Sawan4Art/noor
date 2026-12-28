@@ -7,4 +7,12 @@
     <external-files-path
         name="updates"
         path="updates/" />
+    <!--
+      صور خطبة الجمعة (2026-12-28): التصوير بالكاميرا يكتب ملفاً مؤقتاً
+      داخل مجلد صور الخطبة عبر موفّر الملفات نفسه — فلا إذنَ RUNTIME
+      ولا وصولاً لمساراتٍ عامة، ومسارٌ داخليٌّ للتطبيق وحده.
+    -->
+    <files-path
+        name="khutbah_images"
+        path="khutbah_images/" />
 </paths>
