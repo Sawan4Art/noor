@@ -14,7 +14,8 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.sawan4art.noor.domain.adhan.AdhanGaps
 import com.sawan4art.noor.domain.adhan.PrayerReminder
 import com.sawan4art.noor.domain.adhan.PrayerVoiceMaps
-import com.sawan4art.noor.domain.khutbah.KhutbahOutline
+import com.sawan4art.noor.domain.khutbah.KhutbahSavedSermon
+import com.sawan4art.noor.domain.khutbah.KhutbahSavedSermons
 import com.sawan4art.noor.domain.khutbah.KhutbahTemplate
 import com.sawan4art.noor.domain.khutbah.KhutbahTemplates
 import com.sawan4art.noor.domain.mushaf.MushafPages
@@ -167,7 +168,7 @@ data class AdhanPrefs(
      * **v2.5.0 — بطاقة صلاة الجمعة** (بلاغ المالك): قاعدة الجمعة تُخزَّن
      * بمفتاحٍ خاصٍّ [FRIDAY_REMINDER_RULE_KEY] في خريطة التنبيهات ذاتها، ويوم
      * الجمعة تستخدم إعدادات الجمعة **بدلاً من تنبيه الظهر** إن وُجدت
-     * (وإن غابت يعود تنبيه الظهر كالعادية)، وبقية الأيام الظهر كالعادة
+     * (وإن غابت يعود تنبيه الظهر كالعادة)، وبقية الأيام الظهر كالعادة
      * — والوقت الرئيسي يظل يعرض «الجمعة» كما هو.
      */
     fun reminderFor(key: PrayerTimeKey, isFriday: Boolean): PrayerReminder.Rule? {
@@ -268,12 +269,14 @@ data class NoorSettingsState(
     /** **قوالب الخاتمة** — بنفس مبدأ قوالب المقدمة */
     val khutbahConclusionTemplates: List<KhutbahTemplate> = emptyList(),
     /**
-     * **قوالب هياكل الخطبة** — أمر المالك 2026-12-26: «شاشة قوالب
-     * الخطبة — كل قالب هيكل/ملاحظات (ليس نص خطبة جاهز): عنوان
-     * الخطبة وعناصر/ملاحظات» — اختيار القالب يفتح محرر خطبةٍ
-     * جديداً معبّأً بالهيكل فيكتب الإمام بقية المحتوى.
+     * **الخطب المحفوظة** — أمر المالك 2026-12-29 البند ٦: «استبدل قسم
+     * «قوالب هياكل الخطبة» بالكامل بقسم «الخطب المحفوظة»: حفظ أكثر من
+     * خطبةٍ كلٌّ منها بعنوانها وتاريخها، وقائمةٌ للاختيار بينها، وفتح
+     * أي خطبةٍ للتعديل/العرض/الحذف، وتحديد خطبةٍ لتكون خطبة الجمعة
+     * القادمة» — والتحديد ينسخ محتواها إلى خطبة اليوم ذرّيًّا
+     * (شاهد [SettingsRepository.selectKhutbahSavedSermon]).
      */
-    val khutbahOutlineTemplates: List<KhutbahOutline> = emptyList(),
+    val khutbahSavedSermons: List<KhutbahSavedSermon> = emptyList(),
     /**
      * زر خطبة الجمعة في الرئيسية مفعّل؟ (alpha56) — قسم «خطبة الجمعة»
      * في الإعدادات: من أراد إخفاء الزر عن الرئيسية يطفئه من هنا.
@@ -378,10 +381,11 @@ class SettingsRepository(private val context: Context) {
         // المقدمة والخاتمة الجاهزتان الفرديتان القديمتان — مصدر الهجرة فقط (أمر المالك 2026-12-26)
         val KHUTBAH_INTRO_TEMPLATE = stringPreferencesKey("khutbah_intro_template")
         val KHUTBAH_CONCLUSION_TEMPLATE = stringPreferencesKey("khutbah_conclusion_template")
-        // **نظام قوالب الخطبة** (أمر المالك 2026-12-26): صفوف JSON للقوالب الثلاثة
+        // **نظام قوالب الخطبة** (أمر المالك 2026-12-26): صفوف JSON —
+        // قوالب المقدمة والخاتمة، والخطب المحفوظة (أمر 2026-12-29)
         val KHUTBAH_INTRO_TEMPLATES = stringPreferencesKey("khutbah_intro_templates")
         val KHUTBAH_CONCLUSION_TEMPLATES = stringPreferencesKey("khutbah_conclusion_templates")
-        val KHUTBAH_OUTLINE_TEMPLATES = stringPreferencesKey("khutbah_outline_templates")
+        val KHUTBAH_SAVED_SERMONS = stringPreferencesKey("khutbah_saved_sermons")
         // زر خطبة الجمعة وشاشة الترحيب (alpha56)
         val KHUTBAH_BUTTON_ENABLED = booleanPreferencesKey("khutbah_button_enabled")
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
@@ -499,8 +503,8 @@ class SettingsRepository(private val context: Context) {
                 p[Keys.KHUTBAH_CONCLUSION_TEMPLATES],
                 p[Keys.KHUTBAH_CONCLUSION_TEMPLATE],
             ),
-            khutbahOutlineTemplates = KhutbahTemplates.loadOutlineTemplates(
-                p[Keys.KHUTBAH_OUTLINE_TEMPLATES],
+            khutbahSavedSermons = KhutbahSavedSermons.load(
+                p[Keys.KHUTBAH_SAVED_SERMONS],
             ),
             khutbahButtonEnabled = p[Keys.KHUTBAH_BUTTON_ENABLED] ?: true,
             onboardingDone = p[Keys.ONBOARDING_DONE] ?: false,
@@ -829,7 +833,7 @@ class SettingsRepository(private val context: Context) {
      * يُقرأ عند كل فتح: فالمعطي لا يُزاح أبداً حتى بعد التحديث، والممنوح
      * الذي فُقد يُطلب مرة، والرافض لا يُلحّ — وبلاغ المالك:
      * «طالما الاوذنات كلها تعمل لا يطلب التطبيق الاذن مره اخرى الا اذا
-     * تم الغاء اذونات منها … ألا اذا اضفنا اذن اخر مستقبلا».
+     * تم الغاء اذونات منها … ألا اذا اضفنا اذن اخر مستقبلاً».
      */
     val permissionGateJson: Flow<String> = context.noorDataStore.data.map { p ->
         p[Keys.PERMISSION_GATE_JSON] ?: ""
@@ -969,28 +973,88 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
-    /** حفظ قوالب هياكل الخطبة */
-    suspend fun setKhutbahOutlineTemplates(templates: List<KhutbahOutline>) {
+    /** حفظ قائمة الخطب المحفوظة كاملة كما هي — للعمليات المركّبة */
+    suspend fun setKhutbahSavedSermons(sermons: List<KhutbahSavedSermon>) {
         context.noorDataStore.edit {
-            it[Keys.KHUTBAH_OUTLINE_TEMPLATES] = KhutbahTemplates.outlinesArrayToJson(
-                KhutbahTemplates.withSingleDefault(
-                    templates,
-                    { it.isDefault },
-                    { t, d -> t.copy(isDefault = d) },
-                ),
+            it[Keys.KHUTBAH_SAVED_SERMONS] = KhutbahSavedSermons.toJson(sermons).toString()
+        }
+    }
+
+    /**
+     * **إضافة نسخةٍ من خطبة اليوم إلى المحفوظة** — أمر المالك 2026-12-29
+     * البند ٦: «السماح بحفظ أكثر من خطبة (كل خطبة بعنوان وتاريخ)» —
+     * نسخةٌ مستقلةٌ لا تختل بخطبة اليوم، والخطبة الفارغة لا تُحفظ.
+     */
+    suspend fun addKhutbahSavedSermon(title: String, text: String, nowMillis: Long) {
+        context.noorDataStore.edit { p ->
+            val updated = KhutbahSavedSermons.addCopy(
+                KhutbahSavedSermons.load(p[Keys.KHUTBAH_SAVED_SERMONS]),
+                title,
+                text,
+                nowMillis,
+            ) ?: return@edit
+            p[Keys.KHUTBAH_SAVED_SERMONS] = KhutbahSavedSermons.toJson(updated).toString()
+        }
+    }
+
+    /**
+     * **حفظ تعديل خطبةٍ محفوظة** — «فتح أي خطبة محفوظة للتعديل»:
+     * التعديل يعود إلى صاحبته في المكتبة، والخطبة المحددة خطبةً للجمعة
+     * ينعكس تعديلها على خطبة اليوم في الكتابة الذرّية نفسها فلا تفرق
+     * نسخةُ العرض عن المكتبة لحظةَ الجمعة.
+     */
+    suspend fun saveKhutbahSavedSermon(id: String, title: String, text: String, nowMillis: Long) {
+        context.noorDataStore.edit { p ->
+            val list = KhutbahSavedSermons.load(p[Keys.KHUTBAH_SAVED_SERMONS])
+            val updated = KhutbahSavedSermons.upsert(list, id, title, text, nowMillis)
+            if (updated === list) return@edit
+            p[Keys.KHUTBAH_SAVED_SERMONS] = KhutbahSavedSermons.toJson(updated).toString()
+            val saved = updated.firstOrNull { it.id == id }
+            if (saved?.isNext == true) {
+                p[Keys.KHUTBAH_TITLE] = saved.title
+                p[Keys.KHUTBAH_TEXT] = saved.text
+            }
+        }
+    }
+
+    /**
+     * **تحديد خطبة الجمعة القادمة** — أمر المالك: «إمكانية اختيار خطبة
+     * محددة لتكون خطبة الجمعة القادمة (تحديدها كخطبة اليوم/القادمة)» —
+     * شارةٌ واحدةٌ في المكتبة ومحتواها يُنسخ إلى خطبة اليوم في كتابةٍ
+     * ذرّيةٍ واحدةٍ فتعرضها زرُ الرئيسية يوم الجمعة.
+     */
+    suspend fun selectKhutbahSavedSermon(id: String) {
+        context.noorDataStore.edit { p ->
+            val list = KhutbahSavedSermons.load(p[Keys.KHUTBAH_SAVED_SERMONS])
+            val updated = KhutbahSavedSermons.withSelection(list, id)
+            if (updated === list) return@edit
+            p[Keys.KHUTBAH_SAVED_SERMONS] = KhutbahSavedSermons.toJson(updated).toString()
+            updated.firstOrNull { it.id == id }?.let { chosen ->
+                p[Keys.KHUTBAH_TITLE] = chosen.title
+                p[Keys.KHUTBAH_TEXT] = chosen.text
+            }
+        }
+    }
+
+    /** حذف خطبةٍ محفوظةٍ من المكتبة — خطبة اليوم تبقى كما هي */
+    suspend fun deleteKhutbahSavedSermon(id: String) {
+        context.noorDataStore.edit { p ->
+            val list = KhutbahSavedSermons.load(p[Keys.KHUTBAH_SAVED_SERMONS])
+            p[Keys.KHUTBAH_SAVED_SERMONS] = KhutbahSavedSermons.toJson(
+                KhutbahSavedSermons.without(list, id),
             ).toString()
         }
     }
 
     /**
-     * **استيراد الحزمة كاملة** — البند 3 من أمر المالك 2026-12-26:
-     * الاستيراد يستبدل القوالب الثلاثة كلها في كتابةٍ واحدةٍ ذرّية
-     * (edit واحد) — التأكيد قبلها من الواجهة.
+     * **استيراد الحزمة** — البند 3 من أمر المالك 2026-12-26:
+     * الاستيراد يستبدل قوالب المقدمة والخاتمة في كتابةٍ واحدةٍ ذرّيةٍ
+     * (edit واحد) — التأكيد قبلها من الواجهة؛ وقائمة «outlines» في
+     * ملفات الإصدارات السابقة تُهمَل (الهياكل أُزيلت — 2026-12-29).
      */
     suspend fun importKhutbahTemplates(
         intros: List<KhutbahTemplate>,
         conclusions: List<KhutbahTemplate>,
-        outlines: List<KhutbahOutline>,
     ) {
         context.noorDataStore.edit {
             it[Keys.KHUTBAH_INTRO_TEMPLATES] = KhutbahTemplates.templatesArrayToJson(
@@ -1003,13 +1067,6 @@ class SettingsRepository(private val context: Context) {
             it[Keys.KHUTBAH_CONCLUSION_TEMPLATES] = KhutbahTemplates.templatesArrayToJson(
                 KhutbahTemplates.withSingleDefault(
                     conclusions,
-                    { it.isDefault },
-                    { t, d -> t.copy(isDefault = d) },
-                ),
-            ).toString()
-            it[Keys.KHUTBAH_OUTLINE_TEMPLATES] = KhutbahTemplates.outlinesArrayToJson(
-                KhutbahTemplates.withSingleDefault(
-                    outlines,
                     { it.isDefault },
                     { t, d -> t.copy(isDefault = d) },
                 ),
@@ -1136,7 +1193,7 @@ class SettingsRepository(private val context: Context) {
 
     /**
      * **v2.5.3 — مسح مفضلة الأحاديث مرةً واحدة** عند ترقية قاعدة المكتبة
-     * (أمر المالك: «احذف بيانات الأحاديث الحالية بالكامل بما فيها المفضلة
+     * (أمر المالك: «احذف بيانات الأحداث الحالية بالكامل بما فيها المفضلة
      * المرتبطة بها إن تعذرت مطابقتها») — معرفات القاعدة القديمة لا تُطابق
      * معرفات isnady الجديدة إطلاقاً فالإبقاء عليها يعرض محفوظاً مفقوداً.
      * أدخار الأذكار ومصحف التطبيق لا يمسّ هذا المفتاح حصراً.
@@ -1146,7 +1203,7 @@ class SettingsRepository(private val context: Context) {
     }
 
     /**
-     * تاريخ البحث في مكتبة الأحاديث — أسطر مفصولة بـ\n بترتيب الأحدث
+     * تاريخ البحث في مكتبة الأحداث — أسطر مفصولة بـ\n بترتيب الأحدث
      * أولاً (محلياً في DataStore فقط — توجيه المالك 2026-12-21)، بسقف
      * ٢٠ استعلاماً فلا يتضخم ولا يتكرر.
      */
