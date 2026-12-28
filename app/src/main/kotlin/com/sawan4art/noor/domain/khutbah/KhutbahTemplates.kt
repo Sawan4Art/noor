@@ -12,11 +12,13 @@ import java.util.UUID
  *    قوائمٌ يديرها الإمام — كل قالبٍ اسمٌ ونصٌّ ووصفٌ اختياري، مع
  *    إضافةٍ وتعديلٍ وحذفٍ وإعادة ترتيبٍ وتحديدٍ لقالبٍ افتراضي، وعند
  *    الإدراج في شاشة الكتابة قائمةٌ بكل القوالب مع معاينةٍ قبل الإدراج.
- * 2. **قوالب هياكل الخطبة بعناوينها**: كل قالبٍ هيكلٌ وملاحظاتٌ (ليس
- *    نصّ خطبةٍ جاهزاً) — عنوان الخطبة وعناصرها (مقدمة، آية، حديث،
- *    موضوع ١، موضوع ٢، خاتمة… أو حقول نصية حرة)، واختيار القالب يفتح
- *    محرر خطبةً جديدًا معبّأً بالهيكل فيكتب الإمام بقية المحتوى.
- * 3. **تصدير واستيراد**: ملفٌ JSON واحدٌ يحمل القوالب الثلاثة كلها.
+ * 2. **تصدير واستيراد**: ملفٌ JSON واحدٌ يحمل قوالب المقدمة والخاتمة.
+ *
+ * **قوالب هياكل الخطبة أُزيلت نهائيًّا** — أمر المالك 2026-12-29 البند ٦:
+ * «استبدل قسم «قوالب هياكل الخطبة» بالكامل بقسم «الخطب المحفوظة»» —
+ * مكتبة الخطب الكاملة في [KhutbahSavedSermons] مكانها، وملفات التصدير
+ * القديمة التي تحمل قائمة «outlines» تُستورد عاديًّا وتُهمَل قائمةُ
+ * الهياكل فيها بلا إخلالٍ بالمقدمات والخواتم.
  *
  * القوالب قائمةٌ حرةٌ بلا سقفٍ مسبق، وتُحفظ في DataStore صفوفاً JSON
  * (لا قاعدةَ بياناتٍ جديدةً ولا وزناً على الـAPK)، والهجرة من القالبين
@@ -32,30 +34,10 @@ data class KhutbahTemplate(
     val isDefault: Boolean = false,
 )
 
-/** عنصر هيكل الخطبة — عنوان القسم وملاحظات الإمام تحته */
-data class KhutbahOutlineSection(
-    val heading: String,
-    val notes: String = "",
-)
-
-/**
- * قالب هيكل خطبة — **ليس نصّ خطبةٍ جاهزاً** بل عنوانٌ وعناصرٌ وملاحظات
- * يفتتح بها الإمام خطبته فيكتب المحتوى بنفسه.
- */
-data class KhutbahOutline(
-    val id: String,
-    val name: String,
-    val title: String = "",
-    val sections: List<KhutbahOutlineSection> = emptyList(),
-    val description: String = "",
-    val isDefault: Boolean = false,
-)
-
-/** حزمة القوالب الثلاثة معاً — شكل ملف التصدير والاستيراد */
+/** حزمة قوالب التصدير والاستيراد — المقدمات والخواتم (أمر 2026-12-29) */
 data class KhutbahTemplatesPack(
     val intros: List<KhutbahTemplate> = emptyList(),
     val conclusions: List<KhutbahTemplate> = emptyList(),
-    val outlines: List<KhutbahOutline> = emptyList(),
 )
 
 object KhutbahTemplates {
@@ -74,9 +56,6 @@ object KhutbahTemplates {
 
     /** اسم قالب الخاتمة الافتراضي المنقول من القالب المعهد */
     const val DEFAULT_CONCLUSION_NAME = "الخاتمة الافتراضية"
-
-    /** اسم قالب الهيكل الافتراضي */
-    const val DEFAULT_OUTLINE_NAME = "هيكل الخطبة الافتراضي"
 
     /** معرّف جديد فريد للقالب */
     fun newId(): String = "kt-" + UUID.randomUUID().toString().substring(0, 8)
@@ -137,68 +116,23 @@ object KhutbahTemplates {
         return listOf(KhutbahTemplate(id = newId(), name = name, text = text, isDefault = true))
     }
 
-    // ===== قوالب الهياكل =====
-
-    /**
-     * تحميل قوالب الهياكل: المخزَّن JSON أولًا، وإن غاب فالقالب
-     * الافتراضي المبذور (عناصر الخطبة الستة المعروفة بملاحظات إرشادية).
-     */
-    fun loadOutlineTemplates(storedJson: String?): List<KhutbahOutline> =
-        storedJson?.takeIf { it.isNotBlank() }
-            ?.let { parseOutlines(it) }
-            ?: defaultOutlines()
-
-    /** القالب الافتراضي المبذور — الهيكل الست عناصرٍ بملاحظات إرشادية */
-    fun defaultOutlines(): List<KhutbahOutline> = listOf(
-        KhutbahOutline(
-            id = newId(),
-            name = DEFAULT_OUTLINE_NAME,
-            title = "",
-            sections = listOf(
-                KhutbahOutlineSection("المقدمة", "افتتح بالحمد لله والصلاة على النبي ﷺ ثم أعلن الموضوع"),
-                KhutbahOutlineSection("الآية", "الآية الكريمة التي تُبنى عليها الخطبة"),
-                KhutbahOutlineSection("الحديث", "الحديث النبوي الداعم للموضوع"),
-                KhutbahOutlineSection("الموضوع الأول", ""),
-                KhutbahOutlineSection("الموضوع الثاني", ""),
-                KhutbahOutlineSection("الخاتمة", "الاستغفار والدعاء ثم تسليم السلام"),
-            ),
-            isDefault = true,
-        ),
-    )
-
-    /**
-     * تحويل الهيكل إلى نصِّ خطبةٍ قابلٍ للتحرير يملأ محرراً جديداً:
-     * كل عنصرٍ سطرُ عنوانٍ وملاحظاته تحته، والفارغ منهما يُتخطى.
-     */
-    fun outlineToSermonText(outline: KhutbahOutline): String = outline.sections
-        .map { s ->
-            val heading = s.heading.trim()
-            val notes = s.notes.trim()
-            when {
-                heading.isEmpty() -> notes
-                notes.isEmpty() -> heading
-                else -> heading + "\n" + notes
-            }
-        }
-        .filter { it.isNotBlank() }
-        .joinToString("\n\n")
-
     // ===== ملف التصدير والاستيراد — JSON =====
 
-    /** بناء ملف التصدير الكامل من القوالب الثلاثة */
+    /** بناء ملف التصدير من قوالب المقدمة والخاتمة (أمر 2026-12-29) */
     fun packToJson(pack: KhutbahTemplatesPack): String {
         val root = JSONObject()
         root.put("kind", EXPORT_KIND)
         root.put("version", EXPORT_VERSION)
         root.put("intros", templatesArrayToJson(pack.intros))
         root.put("conclusions", templatesArrayToJson(pack.conclusions))
-        root.put("outlines", outlinesArrayToJson(pack.outlines))
         return root.toString(2)
     }
 
     /**
      * قراءة ملف الاستيراد — الملف الغريبُ أو التالفُ أو غير الحامل
-     * لبصمة [EXPORT_KIND] يعود بصفرٍ (null) فلا يُستبدل شيء.
+     * لبصمة [EXPORT_KIND] يعود بصفرٍ (null) فلا يُستبدل شيء؛ وقائمة
+     * «outlines» في ملفات الإصدارات السابقة تُهمَل (الهياكل أُزيلت —
+     * أمر المالك 2026-12-29 البند ٦) ولا تُفسد المقدمات والخواتم.
      */
     fun packFromJson(json: String): KhutbahTemplatesPack? = runCatching {
         val root = JSONObject(json)
@@ -206,7 +140,6 @@ object KhutbahTemplates {
         KhutbahTemplatesPack(
             intros = parseTemplates(root.optJSONArray("intros") ?: newTemplatesArray()),
             conclusions = parseTemplates(root.optJSONArray("conclusions") ?: newTemplatesArray()),
-            outlines = parseOutlines(root.optJSONArray("outlines") ?: newOutlinesArray()),
         )
     }.getOrNull()
 
@@ -225,40 +158,11 @@ object KhutbahTemplates {
         return array
     }
 
-    /** صف هياكل إلى JSON — بنفس مبدأ القوالب النصية */
-    fun outlinesArrayToJson(outlines: List<KhutbahOutline>): JSONArray {
-        val array = JSONArray()
-        for (o in outlines) {
-            val obj = JSONObject()
-            obj.put("id", o.id)
-            obj.put("name", o.name)
-            if (o.title.isNotBlank()) obj.put("title", o.title)
-            if (o.description.isNotBlank()) obj.put("description", o.description)
-            if (o.isDefault) obj.put("isDefault", true)
-            val sections = JSONArray()
-            for (s in o.sections) {
-                val so = JSONObject()
-                so.put("heading", s.heading)
-                if (s.notes.isNotBlank()) so.put("notes", s.notes)
-                sections.put(so)
-            }
-            obj.put("sections", sections)
-            array.put(obj)
-        }
-        return array
-    }
-
     private fun newTemplatesArray() = JSONArray()
-    private fun newOutlinesArray() = JSONArray()
 
     /** قراءة صف قوالب نصية — التالف يعود بقائمةٍ فارغةٍ آمنة */
     fun parseTemplates(json: String): List<KhutbahTemplate>? = runCatching {
         parseTemplates(JSONArray(json))
-    }.getOrNull()
-
-    /** قراءة صف هياكل — التالف يعود بصفرٍ فتعود البذور */
-    fun parseOutlines(json: String): List<KhutbahOutline>? = runCatching {
-        parseOutlines(JSONArray(json))
     }.getOrNull()
 
     private fun parseTemplates(array: JSONArray): List<KhutbahTemplate> {
@@ -273,37 +177,6 @@ object KhutbahTemplates {
                     id = o.optString("id").ifBlank { newId() },
                     name = name,
                     text = text,
-                    description = o.optString("description").trim(),
-                    isDefault = o.optBoolean("isDefault", false),
-                ),
-            )
-        }
-        return result
-    }
-
-    private fun parseOutlines(array: JSONArray): List<KhutbahOutline> {
-        val result = mutableListOf<KhutbahOutline>()
-        for (i in 0 until array.length()) {
-            val o = array.optJSONObject(i) ?: continue
-            val name = o.optString("name").trim()
-            if (name.isEmpty()) continue
-            val sections = mutableListOf<KhutbahOutlineSection>()
-            val sa = o.optJSONArray("sections")
-            if (sa != null) {
-                for (j in 0 until sa.length()) {
-                    val so = sa.optJSONObject(j) ?: continue
-                    val heading = so.optString("heading").trim()
-                    val notes = so.optString("notes").trim()
-                    if (heading.isEmpty() && notes.isEmpty()) continue
-                    sections.add(KhutbahOutlineSection(heading = heading, notes = notes))
-                }
-            }
-            result.add(
-                KhutbahOutline(
-                    id = o.optString("id").ifBlank { newId() },
-                    name = name,
-                    title = o.optString("title").trim(),
-                    sections = sections,
                     description = o.optString("description").trim(),
                     isDefault = o.optBoolean("isDefault", false),
                 ),
