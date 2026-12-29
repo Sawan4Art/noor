@@ -1,6 +1,0 @@
-    /** حفظ قوالب الخاتمة */
-    onSetConclusionTemplates: (List<KhutbahTemplate>) -> Unit,
-    /** استيراد حزمة القوالب — المقدمات والخواتم حصراً (تأكيدٌ قبلها) */
-    onImportTemplates: (List<KhutbahTemplate>, List<KhutbahTemplate>) -> Unit,
-    /** فتح المحرر الكامل الشاشة — بذرةٌ اختياريةٌ أو فارغة (يقرأ المحفوظ) */
-    onOpenEditor: (KhutbahEditorSeed?) -> Unit,
