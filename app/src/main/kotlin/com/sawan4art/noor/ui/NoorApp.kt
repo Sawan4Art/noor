@@ -186,7 +186,7 @@ private fun NoorRoot(
     var khutbahOpen by remember { mutableStateOf(false) }
     // **المحرر الكامل الشاشة** (أمر المالك 2026-12-28 البند ٢): الحالة
     // مرفوعةٌ إلى الجذر كي يغطي المحرر شريطَ التنقل ويُخفى مزلاج الثيم،
-    // والبذرة تحمل هيكل قالبٍ معبّأً حين يُفتح من «قوالب الخطبة»
+    // والبذرة عنوانٌ ونصٌّ يُفتَح بهما المحرر — فارغةٌ اليوم (يقرأ المحفوظ)
     var khutbahEditorOpen by remember { mutableStateOf(false) }
     var khutbahEditorSeed by remember { mutableStateOf<KhutbahEditorSeed?>(null) }
     // **العارض المكبَّر للصور** (البند ٤): اسم ملف الصورة المعروضة أو null

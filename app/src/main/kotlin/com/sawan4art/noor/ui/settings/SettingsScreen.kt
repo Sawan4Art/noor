@@ -2316,7 +2316,7 @@ private fun KhutbahSettingsSection(
     onSetConclusionTemplates: (List<KhutbahTemplate>) -> Unit,
     /** استيراد حزمة القوالب كاملة */
     onImportTemplates: (List<KhutbahTemplate>, List<KhutbahTemplate>) -> Unit,
-    /** فتح المحرر الكامل الشاشة — بذرة قالب هيكلٍ أو فارغة (المحفوظ) */
+    /** فتح المحرر الكامل الشاشة — بذرة عنوانٍ ونصٍّ أو فارغة (المحفوظ) */
     onOpenEditor: (KhutbahEditorSeed?) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme

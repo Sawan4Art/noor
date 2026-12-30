@@ -25,8 +25,8 @@ class KhutbahSavedSermonsTest {
     @Test
     fun `النسخة الفارغة تُرفض والقائمة تعود بلا تغيير`() {
         val list = listOf(sermon("a"))
-        assertNull(KhutbahSavedSermons.addCopy(list, "  ", ""))
-        assertNull(KhutbahSavedSermons.addCopy(list, "", "  \n "))
+        assertNull(KhutbahSavedSermons.addCopy(list, "  ", "", 1_000L))
+        assertNull(KhutbahSavedSermons.addCopy(list, "", "  \n ", 1_000L))
         assertEquals(1, list.size)
     }
 
