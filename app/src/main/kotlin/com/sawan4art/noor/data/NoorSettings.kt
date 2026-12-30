@@ -987,7 +987,7 @@ class SettingsRepository(private val context: Context) {
      */
     suspend fun addKhutbahSavedSermon(title: String, text: String, nowMillis: Long) {
         context.noorDataStore.edit { p ->
-            val updated = KhutbahSavedSermons.addCopy(
+            val updated = KhutbahSavedSermons.addCopyIfChanged(
                 KhutbahSavedSermons.load(p[Keys.KHUTBAH_SAVED_SERMONS]),
                 title,
                 text,

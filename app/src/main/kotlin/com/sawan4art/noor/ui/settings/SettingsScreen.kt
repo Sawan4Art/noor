@@ -178,7 +178,6 @@ fun SettingsScreen(
     /** حفظ خطبة الجمعة المكتوبة */
     onSetKhutbah: (String, String) -> Unit,
     khutbahSavedSermons: List<KhutbahSavedSermon>,
-    onAddKhutbahSavedSermon: (String, String) -> Unit,
     onUpdateKhutbahSavedSermon: (String, String, String) -> Unit,
     onDeleteKhutbahSavedSermon: (String) -> Unit,
     onSelectKhutbahSavedSermon: (String) -> Unit,
@@ -412,7 +411,6 @@ fun SettingsScreen(
                     savedImages = khutbahImages,
                     onSetKhutbah = onSetKhutbah,
                     savedSermons = khutbahSavedSermons,
-                    onAddSavedSermon = onAddKhutbahSavedSermon,
                     onUpdateSavedSermon = onUpdateKhutbahSavedSermon,
                     onDeleteSavedSermon = onDeleteKhutbahSavedSermon,
                     onSelectSavedSermon = onSelectKhutbahSavedSermon,
@@ -527,17 +525,17 @@ private fun SettingsHome(
             onOpen = { onOpen("tafasir") },
         )
         SectionRow(
-            icon = NoorIcons.QuranBookmarkOutline,
+            icon = NoorIcons.Minbar,
             title = "خطبة الجمعة",
             summary = when {
                 !khutbahEnabled -> "متوقفة — زر الخطبة مخفي عن الرئيسية"
                 khutbahReady -> "جاهزة — تُحرَّر من هنا وتُعرض من زر الرئيسية يوم الجمعة"
-                else -> "اكتبها أو اعتمد خطبةً جاهزة أو صوراً — والعرض من زر الرئيسية"
+                else -> "اكتب خطبتك وأضف صورها — والعرض من زر الرئيسية"
             },
             onOpen = { onOpen("khutbah") },
         )
         SectionRow(
-            icon = NoorIcons.PrayerTimes,
+            icon = NoorIcons.WidgetPhone,
             title = "الويدجت",
             summary = "ويدجت واحدة قابلة للتخصيص بالكامل — العناصر والألوان والشفافية والفقاعات",
             onOpen = { onOpen("widgets") },
@@ -545,7 +543,7 @@ private fun SettingsHome(
         // قسم عرض التلفاز — v2.1.5 (بلاغ المالك: قسمٌ جديدٌ كاملٌ بالثيمات
         // والنص المخصص ومفاتيح الشريط الثلاثة وزرّ فتح الشاشة)
         SectionRow(
-            icon = NoorIcons.PrayerTimes,
+            icon = NoorIcons.ScreenCast,
             title = "عرض التلفاز",
             summary = "شاشة الآيات بأسلوب قنوات القرآن — خمسة ثيمات فاخرة وشريطٌ للعدّاد والمواقيت ونصك المخصص",
             onOpen = { onOpen("tv") },
@@ -2302,7 +2300,6 @@ private fun KhutbahSettingsSection(
     onSetKhutbah: (String, String) -> Unit,
     /** مكتبة الخطب المحفوظة */
     savedSermons: List<KhutbahSavedSermon>,
-    onAddSavedSermon: (String, String) -> Unit,
     onUpdateSavedSermon: (String, String, String) -> Unit,
     onDeleteSavedSermon: (String) -> Unit,
     onSelectSavedSermon: (String) -> Unit,
@@ -2336,7 +2333,7 @@ private fun KhutbahSettingsSection(
                 .padding(horizontal = 16.dp, vertical = 10.dp),
         ) {
             Icon(
-                imageVector = NoorIcons.QuranBookmarkOutline,
+                imageVector = NoorIcons.Minbar,
                 contentDescription = null,
                 tint = scheme.primary,
                 modifier = Modifier.size(22.dp),
@@ -2379,7 +2376,6 @@ private fun KhutbahSettingsSection(
             introTemplates = introTemplates,
             conclusionTemplates = conclusionTemplates,
             savedSermons = savedSermons,
-            onAddSavedSermon = onAddSavedSermon,
             onUpdateSavedSermon = onUpdateSavedSermon,
             onDeleteSavedSermon = onDeleteSavedSermon,
             onSelectSavedSermon = onSelectSavedSermon,

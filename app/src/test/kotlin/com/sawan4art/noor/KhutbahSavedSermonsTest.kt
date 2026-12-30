@@ -31,6 +31,23 @@ class KhutbahSavedSermonsTest {
     }
 
     @Test
+    fun `الحفظ التلقائي لا يكرر النسخة المطابقة تماماً`() {
+        val first = KhutbahSavedSermons.addCopyIfChanged(emptyList(), "خطبة الجمعة", "نص", 1_000L)!!
+        assertEquals(1, first.size)
+        // حفظٌ ثانٍ لنفس الخطبة — بلا نسخةٍ مكررة
+        assertNull(KhutbahSavedSermons.addCopyIfChanged(first, " خطبة الجمعة ", "نص", 2_000L))
+        assertEquals(1, first.size)
+    }
+
+    @Test
+    fun `الحفظ التلقائي يضيف نسخةً عند تغيّر النص ويرفض الفارغ`() {
+        val first = KhutbahSavedSermons.addCopyIfChanged(emptyList(), "خطبة", "نص", 1_000L)!!
+        val second = KhutbahSavedSermons.addCopyIfChanged(first, "خطبة", "نصٌّ معدَّل", 2_000L)!!
+        assertEquals(2, second.size)
+        assertNull(KhutbahSavedSermons.addCopyIfChanged(first, "  ", "", 3_000L))
+    }
+
+    @Test
     fun `الإضافة تسجل نسخةً بمعرفٍ جديدٍ وعنوانٍ مقصوصٍ وتاريخ اللحظة`() {
         val out = KhutbahSavedSermons.addCopy(emptyList(), " خطبة الجمعة ", "نص", 777_777L)!!
         assertEquals(1, out.size)

@@ -758,6 +758,61 @@ object NoorIcons {
         }
     }
 
+    /** منبر — أيقونة «خطبة الجمعة» (توجيه المالك 2026-12-31: بدل العلامة المرجعية) */
+    val Minbar: ImageVector by lazy {
+        noorIcon("Minbar") {
+            filled {
+                // القبة الصغيرة فوق السقف
+                circle(12f, 1.8f, 0.75f)
+                // السقف — لوح عريض فوق الجسم والدرج
+                slab(5.5f, 2.6f, 19.0f, 4.0f, 0.7f)
+                // الدرج الصاعد إلى المنبر — أربع درجات
+                slab(4.3f, 18.4f, 12.8f, 19.8f, 0.5f)
+                slab(5.8f, 15.8f, 12.8f, 17.2f, 0.5f)
+                slab(7.3f, 13.2f, 12.8f, 14.6f, 0.5f)
+                slab(8.8f, 10.6f, 12.8f, 12.0f, 0.5f)
+            }
+            filled(PathFillType.EvenOdd) {
+                // جسم المنبر — صندوق مجوّف
+                slab(12.8f, 4.6f, 18.6f, 21.0f, 0.8f)
+                slab(14.3f, 6.1f, 17.1f, 19.5f, 0.5f)
+            }
+        }
+    }
+
+    /** هاتف ومربع ويدجت — أيقونة «الويدجت» (توجيه المالك 2026-12-31: بدل الساعة) */
+    val WidgetPhone: ImageVector by lazy {
+        noorIcon("WidgetPhone") {
+            filled {
+                // مربع الويدجت المثبّت عند ركن الهاتف
+                slab(2.6f, 12.8f, 9.6f, 20.0f, 1.6f)
+            }
+            filled(PathFillType.EvenOdd) {
+                // الهاتف — إطار مستطيل مستدير مجوّف
+                slab(9.6f, 2.8f, 20.2f, 21.2f, 2.0f)
+                slab(11.4f, 4.6f, 18.4f, 19.4f, 1.0f)
+            }
+        }
+    }
+
+    /** بث الشاشة — أيقونة «عرض التلفاز» (توجيه المالك 2026-12-31: بدل الساعة) */
+    val ScreenCast: ImageVector by lazy {
+        noorIcon("ScreenCast") {
+            filled {
+                // إطار الشاشة — أربعة أضلاع والركن السفلي مفتوحٌ للموجات
+                slab(3.0f, 4.4f, 21.0f, 6.0f, 0.8f)
+                slab(19.4f, 4.4f, 21.0f, 16.6f, 0.8f)
+                slab(9.2f, 15.0f, 21.0f, 16.6f, 0.8f)
+                slab(3.0f, 4.4f, 4.6f, 10.4f, 0.8f)
+                // موجتا البث من الركن السفلي — ربعا حلقة
+                quarterWave(3.0f, 16.6f, outerR = 3.8f, innerR = 2.3f)
+                quarterWave(3.0f, 16.6f, outerR = 6.6f, innerR = 5.1f)
+                // نقطة البث عند الركن
+                circle(3.85f, 15.75f, 0.75f)
+            }
+        }
+    }
+
     // ===== أدوات الرسم =====
 
     /** هندسة شمس مبدّل المظهر — قرص وأشعة (نفس أرقام المولّد) */
@@ -813,6 +868,19 @@ object NoorIcons {
         curveTo(x1 + r - k, y2, x1, y2 - r + k, x1, y2 - r)
         lineTo(x1, y1 + r)
         curveTo(x1, y1 + r - k, x1 + r - k, y1, x1 + r, y1)
+        close()
+    }
+
+    /** ربع حلقة موجات البث — قوسان بيزيه بمعامل الدائرة القياسي */
+    private fun PathBuilder.quarterWave(cx: Float, cy: Float, outerR: Float, innerR: Float) {
+        val ko = 0.552284749831f * outerR
+        val ki = 0.552284749831f * innerR
+        // القوس الخارجي من أعلى الركن إلى يمين الركن
+        moveTo(cx, cy - outerR)
+        curveTo(cx + ko, cy - outerR, cx + outerR, cy - ko, cx + outerR, cy)
+        // الحافة اليمنى ثم القوس الداخلي عائدًا إلى أعلى الركن
+        lineTo(cx + innerR, cy)
+        curveTo(cx + innerR, cy - ki, cx + ki, cy - innerR, cx, cy - innerR)
         close()
     }
 

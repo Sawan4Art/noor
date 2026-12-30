@@ -56,6 +56,30 @@ object KhutbahSavedSermons {
     }
 
     /**
+     * إضافةٌ بحصانةٍ من التكرار — للحفظ التلقائي من المحرر (أمر المالك
+     * 2026-12-31: «عند الحفظ تظهر الخطبة تلقائياً في الخطب المحفوظة»):
+     * ضغطات «حفظ» متتالية على نفس الخطبة لا تنسخ نسخاً مكررةً — النسخة
+     * المطابقة تماماً (عنوان مقصوص ونص) موجودةً تعود بالقائمة بلا تغيير،
+     * والمتغيّرة تُضاف نسخةً جديدةً بتاريخ اللحظة.
+     */
+    fun addCopyIfChanged(
+        list: List<KhutbahSavedSermon>,
+        title: String,
+        text: String,
+        nowMillis: Long,
+    ): List<KhutbahSavedSermon>? {
+        if (title.isBlank() && text.isBlank()) return null
+        val trimmed = title.trim()
+        if (list.any { it.title == trimmed && it.text == text }) return null
+        return list + KhutbahSavedSermon(
+            id = newId(),
+            title = trimmed,
+            text = text,
+            dateMillis = nowMillis,
+        )
+    }
+
+    /**
      * حفظ تعديل خطبةٍ محفوظةٍ بالمعرّف — المعرّف الغريب يعود بالقائمة
      * كما هي بلا تغيير (تحصين)، والتاريخ يُحدَّث لحظة الحفظ كي يعكس
      * آخر تعديل، وشارة التحديد تبقى على صاحبتها.
