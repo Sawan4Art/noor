@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -46,10 +47,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -65,10 +69,14 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -82,10 +90,12 @@ import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.zIndex
 import com.sawan4art.noor.data.khutbah.KhutbahShortcutResolver
 import com.sawan4art.noor.data.mushaf.MushafDb
 import com.sawan4art.noor.domain.khutbah.KhutbahAyahStyler
@@ -96,6 +106,7 @@ import com.sawan4art.noor.domain.khutbah.KhutbahShortcut
 import com.sawan4art.noor.domain.khutbah.KhutbahTemplate
 import com.sawan4art.noor.domain.khutbah.KhutbahTemplates
 import com.sawan4art.noor.domain.khutbah.KhutbahTemplatesPack
+import com.sawan4art.noor.domain.khutbah.KhutbahToolbarPrefs
 import com.sawan4art.noor.domain.mushaf.MushafSearch
 import com.sawan4art.noor.ui.theme.NoorUthmani
 import com.sawan4art.noor.util.CrashLog
@@ -1196,15 +1207,25 @@ private fun decodeKhutbahImage(path: String, targetPx: Int): ImageBitmap? = runC
 // على اليمين لسهولة الكتابة؛ ومنع تكرار نفس المقدمة/الخاتمة.
 //
 // إعادة التصميم (توجيه المالك 2026-12-30): الشريط السفلي سطرٌ واحدٌ
-// من ستة أزرار أيقونيةٍ صغيرةٍ بلا نصوص — مقدمةٌ وخاتمةٌ وتحويلُ
-// الاختصارات وصورةٌ وعرضٌ وحفظٌ، وزر «التعليمات» فوق الشريط يفتح
+// من أزرار أيقونيةٍ صغيرةٍ بلا نصوص، وزر «التعليمات» مدموجٌ فيه ويفتح
 // نافذة شرحٍ كاملةً (~٨٠٪ من الشاشة): الأيقونات ثم صيغ الاختصارات
-// ثم النجمة (*) = من…إلى ثم الأمثلة — ورموز ﷺ و( ) : * سطرٌ صغيرٌ
-// مستقلٌّ تحته على اليمين كما هو، وتلميح الحقل الفارغ يبدأ بـ«مثال:».
+// ثم النجمة (*) = من…إلى ثم الرموز الدينية ثم الأمثلة، وتلميح الحقل
+// الفارغ يبدأ بـ«مثال:».
+//
+// توجيه المالك 2026-12-31 (الجولة الثانية): (١) سطرُ الرموز أبقِ فيه
+// ( ) : * وﷺ وﷻ وزر البسملة فقط فحُذفت ؓ وؒ؛ (٢) ﷺ وﷻ بلا عريضٍ
+// وبحجمٍ أكبر قليلاً واضحتين؛ (٣) أزرار الشريط الثمانية تُرتَّب
+// بالضغط المطول ثم السحب والإفلات ويُحفظ الترتيب تلقائياً في تفضيلات
+// القسم (KhutbahToolbarPrefs)؛ (٤) أيقونة التعليمات لمبةٌ؛ (٥) زر
+// «حجم الخط» في السطر الذي يعلو سطر الرموز يفتح أربع درجاتٍ (١٤/١٦/١٨/٢٠)
+// ويُحفظ الاختيار تلقائياً — والآيات العثمانية تتبع الحجمَ (+٣ نقاط).
 // ════════════════════════════════════════════════════════════════════
 
-/** حجم خط الآية داخل المحرر — أوضحُ من متن الكتابة (١٤sp) بقليل */
-private const val KHUTBAH_EDITOR_VERSE_SP = 17f
+/** حجم خط الآية داخل المحرر — أوضحُ من متن الكتابة بثلاث نقاطٍ مهما كبر الحجم المختار */
+private const val KHUTBAH_EDITOR_VERSE_EXTRA_SP = 3f
+
+/** نسبة ارتفاع سطر المحرر إلى حجم خطه — ٢٦/١٤ كما في التصميم الأصلي فلا تغيّر الإيقاع */
+private const val KHUTBAH_EDITOR_LINE_RATIO = 26f / 14f
 
 /** سقف ارتفاع بطاقة الصورة داخل المحرر/العرض بالـdp */
 private const val KHUTBAH_IMAGE_CARD_MAX_DP = 280
@@ -1215,8 +1236,11 @@ private const val KHUTBAH_IMAGE_CARD_PX = 1080
 /** حافة فك صورة العارض المكبَّر — الملفات مخزّنةٌ حتى ١٦٠٠px أصلًا */
 private const val KHUTBAH_VIEWER_TARGET_PX = 1600
 
-/** لوحات المحرر السفلية — قالبُ مقدمةٍ أو خاتمةٍ أو مصدرُ الصورة */
-private enum class KhutbahPanel { INTRO, CONCLUSION, SOURCE }
+/** حجم رمزي ﷺ وﷻ في أزرار الصف الرمزي — أكبر قليلاً من العنوان الصغير كي تظهرا واضحتين */
+private const val KHUTBAH_HONORIFIC_SP = 17f
+
+/** لوحات المحرر السفلية — قالبُ مقدمةٍ أو خاتمةٍ أو مصدرُ الصورة أو حجم الخط */
+private enum class KhutbahPanel { INTRO, CONCLUSION, SOURCE, FONTSIZE }
 
 /**
  * **المحرر الكامل الشاشة لكتابة خطبة الجمعة** — أمر المالك 2026-12-28.
@@ -1259,6 +1283,23 @@ fun KhutbahEditorSheet(
     var formatNotice by remember { mutableStateOf<String?>(null) }
     var savedNotice by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    // توجيه المالك 2026-12-31 (البندان ٣ و٥): ترتيب أزرار الشريط السفلي
+    // بالضغط المطول والسحب وحجم خط المحرر — كلاهما يُحفظ تلقائياً في
+    // تفضيلاتٍ صغيرةٍ مستقلةٍ داخل قسم الخطبة فلا يُلمس أي تخزينٍ آخر
+    var toolbarOrder by remember { mutableStateOf(KhutbahToolbarPrefs.sanitizeOrder(null)) }
+    var editorFontSp by remember { mutableStateOf(KhutbahToolbarPrefs.DEFAULT_FONT_SP) }
+    LaunchedEffect(Unit) {
+        val savedOrder = withContext(Dispatchers.IO) { KhutbahToolbarPrefs.loadOrder(context) }
+        toolbarOrder = KhutbahToolbarPrefs.sanitizeOrder(savedOrder)
+        editorFontSp = withContext(Dispatchers.IO) { KhutbahToolbarPrefs.loadFontSp(context) }
+    }
+    // الحفظ التلقائي للترتيب — كل تبديلٍ أو إفلاتٍ يكتب فوراً (الكتابة
+    // صغيرةٌ وفوريةٌ في الذاكرة والقرص لاحقاً — لا انتظارَ ولا زرَّ حفظ)
+    LaunchedEffect(toolbarOrder) {
+        withContext(Dispatchers.IO) {
+            runCatching { KhutbahToolbarPrefs.saveOrder(context, toolbarOrder) }
+        }
+    }
 
     // الحفظ محصَّن — الرجوع والعرض والحفظ كلها تمرّ به فلا ضياعَ أبدًا
     fun saveNow() {
@@ -1377,6 +1418,31 @@ fun KhutbahEditorSheet(
     }
 
     val canShow = textValue.text.isNotBlank() || savedImages.isNotEmpty()
+
+    // وصف أزرار الشريط السفلي بترتيبها المحفوظ — التنقية تضمن أن كل
+    // معرّفٍ معلومٍ فلا فرعَ مجهولاً ولا زرَّ فاضياً أبداً
+    val toolbarActions = remember(toolbarOrder, canShow) {
+        toolbarOrder.map { id ->
+            when (id) {
+                KhutbahToolbarPrefs.ACTION_HELP ->
+                    KhutbahToolbarAction(id, KhutbahHelpIcon, "التعليمات")
+                KhutbahToolbarPrefs.ACTION_INTRO ->
+                    KhutbahToolbarAction(id, KhutbahIntroIcon, "مقدمة")
+                KhutbahToolbarPrefs.ACTION_CONCLUSION ->
+                    KhutbahToolbarAction(id, KhutbahConclusionIcon, "خاتمة")
+                KhutbahToolbarPrefs.ACTION_TRANSFORM ->
+                    KhutbahToolbarAction(id, KhutbahWandIcon, "تحويل الاختصارات")
+                KhutbahToolbarPrefs.ACTION_IMAGE ->
+                    KhutbahToolbarAction(id, KhutbahImageIcon, "صورة")
+                KhutbahToolbarPrefs.ACTION_FONT_SIZE ->
+                    KhutbahToolbarAction(id, KhutbahFontSizeIcon, "حجم الخط")
+                KhutbahToolbarPrefs.ACTION_SHOW ->
+                    KhutbahToolbarAction(id, KhutbahEyeIcon, "عرض", enabled = canShow)
+                else -> // ACTION_SAVE — الفرع الأخير المعروف
+                    KhutbahToolbarAction(id, KhutbahSaveIcon, "حفظ", filled = true)
+            }
+        }
+    }
 
     Surface(
         modifier = Modifier
@@ -1498,11 +1564,12 @@ fun KhutbahEditorSheet(
                     cursorColor = accent,
                 ),
                 // البند ٣ — التلوين أثناء الكتابة + الآيات المحوّلة ﴾…﴿
-                // بالخط العثماني المشكّل داخل المحرر نفسه
-                visualTransformation = khutbahEditorTransformation(accent, muted),
+                // بالخط العثماني المشكّل داخل المحرر نفسه — وحجمُ الخط
+                // المختار يُطبَّق هنا (توجيه المالك 2026-12-31 البند ٥)
+                visualTransformation = khutbahEditorTransformation(accent, muted, editorFontSp),
                 textStyle = TextStyle(
-                    fontSize = 14.sp,
-                    lineHeight = 26.sp,
+                    fontSize = editorFontSp.sp,
+                    lineHeight = (editorFontSp * KHUTBAH_EDITOR_LINE_RATIO).sp,
                     color = MaterialTheme.colorScheme.onSurface,
                 ),
                 minLines = 4,
@@ -1587,86 +1654,71 @@ fun KhutbahEditorSheet(
                                 },
                                 onCancel = { panel = null },
                             )
+                            KhutbahPanel.FONTSIZE -> KhutbahFontSizePanel(
+                                accent = accent,
+                                currentSp = editorFontSp,
+                                onPick = { sp ->
+                                    // تطبيقٌ فوريٌّ على المحرر + حفظٌ تلقائيٌّ
+                                    // للحجم المختار (توجيه المالك 2026-12-31)
+                                    editorFontSp = sp
+                                    scope.launch(Dispatchers.IO) {
+                                        runCatching { KhutbahToolbarPrefs.saveFontSp(context, sp) }
+                                    }
+                                    panel = null
+                                },
+                                onDismiss = { panel = null },
+                            )
                         }
                     }
                 }
             }
             Spacer(Modifier.height(6.dp))
-            // **الشريط السفلي — سطرٌ واحدٌ من سبعة أزرار أيقونيةٍ صغيرةٍ بلا
-            // نصوص** (توجيه المالك 2026-12-31): التعليمات ومقدمةٌ وخاتمةٌ
-            // وتحويلُ الاختصارات وصورةٌ وعرضٌ وحفظٌ بأحجامٍ أصغرٍ وحشوةٍ
-            // أضيقٍ فلا يأخذ الشريط سوى ~٢٠-٢٥٪ من الشاشة، وزر التعليمات
-            // مدموجٌ داخل السطر نفسه بدل شارةٍ فوقه
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.Start),
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 2.dp),
-            ) {
-                KhutbahIconButton(
-                    icon = KhutbahHelpIcon,
-                    desc = "التعليمات",
-                    accent = accent,
-                    onClick = { panel = null; showHelp = true },
-                )
-                KhutbahIconButton(
-                    icon = KhutbahIntroIcon,
-                    desc = "مقدمة",
-                    accent = accent,
-                    onClick = { panel = if (panel == KhutbahPanel.INTRO) null else KhutbahPanel.INTRO },
-                )
-                KhutbahIconButton(
-                    icon = KhutbahConclusionIcon,
-                    desc = "خاتمة",
-                    accent = accent,
-                    onClick = { panel = if (panel == KhutbahPanel.CONCLUSION) null else KhutbahPanel.CONCLUSION },
-                )
-                KhutbahIconButton(
-                    icon = KhutbahWandIcon,
-                    desc = "تحويل الاختصارات",
-                    accent = accent,
-                    onClick = { panel = null; transformNow() },
-                )
-                KhutbahIconButton(
-                    icon = KhutbahImageIcon,
-                    desc = "صورة",
-                    accent = accent,
-                    onClick = {
-                        replaceTarget = null
-                        panel = if (panel == KhutbahPanel.SOURCE) null else KhutbahPanel.SOURCE
-                    },
-                )
-                KhutbahIconButton(
-                    icon = KhutbahEyeIcon,
-                    desc = "عرض",
-                    accent = accent,
-                    enabled = canShow,
-                    onClick = { panel = null; saveNow(); onShow() },
-                )
-                KhutbahIconButton(
-                    icon = KhutbahSaveIcon,
-                    desc = "حفظ",
-                    accent = accent,
-                    filled = true,
-                    onClick = {
-                        panel = null
-                        saveNow()
-                        // الحفظ التلقائي للخطب المحفوظة — بلا خطوةٍ إضافية
-                        // (توجيه المالك 2026-12-31: «عند الحفظ تظهر تلقائياً»)
-                        onAddSavedSermon(
-                            title.take(MAX_KHUTBAH_CHARS),
-                            textValue.text.take(MAX_KHUTBAH_CHARS),
-                        )
-                        savedNotice = true
-                    },
-                )
-            }
+            // **الشريط السفلي — ثمانية أزرار أيقونيةٍ صغيرةٍ قابلةٌ للترتيب
+            // بالضغط المطول ثم السحب والإفلات** (توجيه المالك 2026-12-31
+            // البندان ٣ و٥): التعليمات بأيقونة اللمبة ومقدمةٌ وخاتمةٌ
+            // وتحويلُ الاختصارات وصورةٌ وحجمُ خطٍّ وعرضٌ وحفظٌ — كل إفلاتٍ
+            // يحفظ الترتيب تلقائياً فتبقى الأزرار كما رتّبها الإمام
+            KhutbahToolbarRow(
+                accent = accent,
+                actions = toolbarActions,
+                onMove = { from, to ->
+                    toolbarOrder = KhutbahToolbarPrefs.move(toolbarOrder, from, to)
+                },
+                onAction = { id ->
+                    when (id) {
+                        KhutbahToolbarPrefs.ACTION_HELP -> { panel = null; showHelp = true }
+                        KhutbahToolbarPrefs.ACTION_INTRO ->
+                            panel = if (panel == KhutbahPanel.INTRO) null else KhutbahPanel.INTRO
+                        KhutbahToolbarPrefs.ACTION_CONCLUSION ->
+                            panel = if (panel == KhutbahPanel.CONCLUSION) null else KhutbahPanel.CONCLUSION
+                        KhutbahToolbarPrefs.ACTION_TRANSFORM -> { panel = null; transformNow() }
+                        KhutbahToolbarPrefs.ACTION_IMAGE -> {
+                            replaceTarget = null
+                            panel = if (panel == KhutbahPanel.SOURCE) null else KhutbahPanel.SOURCE
+                        }
+                        KhutbahToolbarPrefs.ACTION_FONT_SIZE ->
+                            panel = if (panel == KhutbahPanel.FONTSIZE) null else KhutbahPanel.FONTSIZE
+                        KhutbahToolbarPrefs.ACTION_SHOW -> { panel = null; saveNow(); onShow() }
+                        KhutbahToolbarPrefs.ACTION_SAVE -> {
+                            panel = null
+                            saveNow()
+                            // الحفظ التلقائي للخطب المحفوظة — بلا خطوةٍ إضافية
+                            // (توجيه المالك 2026-12-31: «عند الحفظ تظهر تلقائياً»)
+                            onAddSavedSermon(
+                                title.take(MAX_KHUTBAH_CHARS),
+                                textValue.text.take(MAX_KHUTBAH_CHARS),
+                            )
+                            savedNotice = true
+                        }
+                    }
+                },
+            )
             Spacer(Modifier.height(2.dp))
-            // صف الرموز — أسفل الشريط (توجيه المالك 2026-12-31): ﷺ وﷻ وؓ
-            // وؒ تُدرج عند موضع المؤشر، وأقواس صيغة الاختصار ( ) : * بجوارها
-            // كما هي، وزر «البسملة» يُدرج النص الكامل بخطٍّ عثمانيٍّ جميل —
-            // أزرارٌ مرنةٌ تشارك عرض السطر بالوزن فلا تفيض ولا تحتاج تمريراً
+            // صف الرموز — أسفل الشريط (توجيه المالك 2026-12-31: «أبقِ في
+            // سطر الرموز فقط ( ) : * وﷺ وﷻ وزر البسملة»): ؓ وؒ أُزيلتا
+            // من الصف فبقي سبعة، والرمزان الدينيان بلا عريضٍ وبحجمٍ أكبر
+            // قليلاً كي تظهرا واضحتين — أزرارٌ مرنةٌ تشارك عرض السطر
+            // بالوزن فلا تفيض ولا تحتاج تمريراً
             Row(
                 horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.Start),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1674,10 +1726,8 @@ fun KhutbahEditorSheet(
                     .fillMaxWidth()
                     .padding(vertical = 2.dp),
             ) {
-                KhutbahSymbolButton(symbol = "ﷺ", modifier = Modifier.weight(1f)) { insertSymbol("\uFDFA") }
-                KhutbahSymbolButton(symbol = "ﷻ", modifier = Modifier.weight(1f)) { insertSymbol("\uFDFB") }
-                KhutbahSymbolButton(symbol = "ؓ", modifier = Modifier.weight(1f)) { insertSymbol("\u0613") }
-                KhutbahSymbolButton(symbol = "ؒ", modifier = Modifier.weight(1f)) { insertSymbol("\u0614") }
+                KhutbahSymbolButton(symbol = "ﷺ", larger = true, modifier = Modifier.weight(1f)) { insertSymbol("\uFDFA") }
+                KhutbahSymbolButton(symbol = "ﷻ", larger = true, modifier = Modifier.weight(1f)) { insertSymbol("\uFDFB") }
                 KhutbahSymbolButton(symbol = "(", modifier = Modifier.weight(1f)) { insertSymbol("(") }
                 KhutbahSymbolButton(symbol = ")", modifier = Modifier.weight(1f)) { insertSymbol(")") }
                 KhutbahSymbolButton(symbol = ":", modifier = Modifier.weight(1f)) { insertSymbol(":") }
@@ -1736,10 +1786,12 @@ private fun KhutbahSourcePanel(
 }
 
 /**
- * **نافذة التعليمات الكاملة** — إعادة التصميم (توجيه المالك 2026-12-30):
- * نافذة Compose (~٨٠٪ من الشاشة) تشرح بالترتيب: أيقونات الشريط الستة،
- * ثم صيغ الاختصارات الأربع، ثم النجمة (*) بمعناها «من…إلى»، ثم أمثلة
- * تطبيقية — بالاتجاه من اليمين لليسار وبألوان الثيم، وقابلةٌ للتمرير.
+ * **نافذة التعليمات الكاملة** — إعادة التصميم (توجيه المالك 2026-12-30
+ * وتحديثه 2026-12-31): نافذة Compose (~٨٠٪ من الشاشة) تشرح بالترتيب:
+ * أيقونات الشريط الثمانية وترتيبها بالسحب وحجم الخط، ثم صيغ الاختصارات
+ * الأربع، ثم النجمة (*) بمعناها «من…إلى»، ثم الرموز الدينية وزر
+ * البسملة، ثم أمثلة تطبيقية — بالاتجاه من اليمين لليسار وبألوان الثيم،
+ * وقابلةٌ للتمرير.
  */
 @Composable
 private fun KhutbahHelpDialog(accent: Color, muted: Color, onDismiss: () -> Unit) {
@@ -1799,7 +1851,7 @@ private fun KhutbahHelpDialog(accent: Color, muted: Color, onDismiss: () -> Unit
                             .padding(horizontal = 16.dp)
                             .padding(bottom = 16.dp),
                     ) {
-                        // ١ — أيقونات الشريط الستة
+                        // ١ — أيقونات الشريط الثمانية
                         KhutbahHelpSectionTitle("أيقونات الشريط السفلي")
                         KhutbahHelpIconLine(
                             KhutbahHelpIcon,
@@ -1827,6 +1879,11 @@ private fun KhutbahHelpDialog(accent: Color, muted: Color, onDismiss: () -> Unit
                             "يضيف صورةً للخطبة من المعرض أو بالتصوير، والضغطة على الصورة تفتح العارض المكبَّر.",
                         )
                         KhutbahHelpIconLine(
+                            KhutbahFontSizeIcon,
+                            "حجم الخط",
+                            "يفتح درجات حجم خط المحرر — ١٤ عادي و١٦ متوسط و١٨ كبير و٢٠ أكبر — والاختيار يُحفظ تلقائياً ويبقى للمرات القادمة.",
+                        )
+                        KhutbahHelpIconLine(
                             KhutbahEyeIcon,
                             "عرض",
                             "يعرض الخطبة كاملة الشاشة كما ستُقرأ من زر الرئيسية يوم الجمعة — ويحفظ قبل العرض.",
@@ -1835,6 +1892,10 @@ private fun KhutbahHelpDialog(accent: Color, muted: Color, onDismiss: () -> Unit
                             KhutbahSaveIcon,
                             "حفظ",
                             "يحفظ الخطبة فوراً ويضيفها تلقائياً إلى «الخطب المحفوظة» — والرجوع من المحرر يحفظ كذلك فلا يضيع حرفٌ.",
+                        )
+                        KhutbahHelpLine(
+                            "ترتيب الأزرار — اضغط مطولاً على أي زرٍ من الشريط السفلي ثم اسحبه وأفلته حيث تشاء؛ الترتيب الجديد يُحفظ تلقائياً ويبقى في المرات القادمة.",
+                            muted,
                         )
                         // ٢ — صيغ الاختصارات
                         KhutbahHelpSectionTitle("صيغ الاختصارات")
@@ -1859,8 +1920,6 @@ private fun KhutbahHelpDialog(accent: Color, muted: Color, onDismiss: () -> Unit
                         KhutbahHelpSectionTitle("الرموز الدينية وزر البسملة")
                         KhutbahHelpLine("ﷺ — صلى الله عليه وسلم: تُدرج في موضع المؤشر.")
                         KhutbahHelpLine("ﷻ — جل جلاله: تُدرج في موضع المؤشر.")
-                        KhutbahHelpLine("ؓ — رضي الله عنه: تُدرج في موضع المؤشر.")
-                        KhutbahHelpLine("ؒ — رحمه الله: تُدرج في موضع المؤشر.")
                         KhutbahHelpLine(
                             "زر «البسملة» — يُدرج النص الكامل «بسم الله الرحمن الرحيم» بين ﴿ ﴾ "
                                 + "فيُعرض بخط KFGQPC Uthmanic HAFS العثماني المشكّل في المحرر وشاشة العرض معاً.",
@@ -1952,9 +2011,11 @@ private fun KhutbahHelpLine(text: String, color: Color = MaterialTheme.colorSche
  * «)» أو نهاية النص بلون الثيم) ومرجع الناتج […] رماديٌّ خفيف، **والآيات
  * المحوّلة ﴾…﴿ بخط KFGQPC Uthmanic Script HAFS بخصائص OpenType داخل
  * المحرر نفسه** (البند ٣ من أمر المالك 2026-12-28 — نفس نمط شاشة العرض
- * الكامل) — عرضٌ بصريٌّ خالصٌ لا يغيّر حرفاً واحداً.
+ * الكامل) — عرضٌ بصريٌّ خالصٌ لا يغيّر حرفاً واحداً، وحجمُ الآية يتبع
+ * حجمَ متن المحرر المختار (المتن + ٣ نقاطٍ) كي يبقى أوضحَ منه في كل درجة
+ * (توجيه المالك 2026-12-31 البند ٥).
  */
-private fun khutbahEditorTransformation(accent: Color, muted: Color): VisualTransformation = VisualTransformation { an ->
+private fun khutbahEditorTransformation(accent: Color, muted: Color, fontSp: Float): VisualTransformation = VisualTransformation { an ->
     val b = AnnotatedString.Builder(an.text)
     for ((s, e, mark) in KhutbahShortcut.marks(an.text)) {
         when (mark) {
@@ -1982,7 +2043,7 @@ private fun khutbahEditorTransformation(accent: Color, muted: Color): VisualTran
             SpanStyle(
                 fontFamily = NoorUthmani.FAMILY,
                 fontFeatureSettings = NoorUthmani.FEATURES,
-                fontSize = KHUTBAH_EDITOR_VERSE_SP.sp,
+                fontSize = (fontSp + KHUTBAH_EDITOR_VERSE_EXTRA_SP).sp,
             ),
             open,
             end,
@@ -2042,54 +2103,225 @@ private fun KhutbahToolButton(
     }
 }
 
-/**
- * زر أيقونة الشريط السفلي — إعادة التصميم (توجيه المالك 2026-12-31):
- * أيقونةٌ صغيرةٌ بلا نصٍّ في مربعٍ موحّدٍ بحجم أزرار الشريط السبعة،
- * والحفظ ممتلئٌ بلون الثيم تمييزاً له، والمعطَّل يخفت أيقونةً وخلفية.
- */
-@Composable
-private fun KhutbahIconButton(
-    icon: ImageVector,
-    desc: String,
-    accent: Color,
-    modifier: Modifier = Modifier,
-    filled: Boolean = false,
-    enabled: Boolean = true,
-    onClick: () -> Unit,
-) {
-    val alpha = if (enabled) 1f else 0.38f
-    val bg = if (filled) accent else MaterialTheme.colorScheme.outline.copy(alpha = 0.10f)
-    val fg = if (filled) {
-        MaterialTheme.colorScheme.onPrimary.copy(alpha = alpha)
-    } else {
-        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f * alpha)
-    }
-    Box(
-        modifier = modifier
-            .size(36.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(bg)
-            .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = desc,
-            tint = fg,
-            modifier = Modifier.size(18.dp),
-        )
-    }
-}
-
-
 /** نص البسملة الكامل — بين ﴿ ﴾ فيُعرض بخط Uthmanic في المحرر والعرض */
 private const val KHUTBAH_BASMALA = "\uFD3Fبسم الله الرحمن الرحيم\uFD3E"
 
-/** زر الرموز السريعة ﷺ ﷻ ؓ ؒ و ( ) : * — يشارك عرض السطر بالوزن (2026-12-31) */
+/** وصف زرٍ في الشريط السفلي القابل للترتيب — معرّفٌ وأيقونةٌ وشرحٌ وحالتا امتلاءٍ وتفعيل */
+private data class KhutbahToolbarAction(
+    val id: String,
+    val icon: ImageVector,
+    val desc: String,
+    val filled: Boolean = false,
+    val enabled: Boolean = true,
+)
+
+/** خطوة الانتقال بين زرَّين متجاورين — عرض الزر الموحّد زائد الفاصل (٣٦+٥) */
+private const val KHUTBAH_TOOL_PITCH_DP = 41f
+
+/**
+ * **صف أدوات المحرر القابل للترتيب** — توجيه المالك 2026-12-31 البند ٣:
+ * «أضف إمكانية ترتيب أزرار الشريط السفلي بالضغط المطول ثم السحب
+ * والإفلات، مع حفظ الترتيب تلقائياً».
+ *
+ * الضغط المطول يرفع الزر (هزةٌ لمسيةٌ وتمييزٌ بصريٌّ بالتكبير والخلفية
+ * الأزهى) فتسحبه حيث تشاء والترتيب يتحدث حياً تحت إصبعك، والإفلات
+ * يعيده حجمه. الرياضيات: الأزرار موحّدة العرض فخطوةُ الانتقال ثابتةٌ
+ * (٤١dp)، والإزاحة المتراكمة مقسومةٌ على الخطوة تعطي عدد الانتقالات —
+ * واتجاهُ RTL معكوسٌ بإشارةٍ واحدةٍ فالسلوكُ واحدٌ في الاتجاهين،
+ * والتعويض اللحظي عند كل تبديلٍ يُبقي الزر تحت الإصبع فلا قفزةً ولا
+ * وهجاً. الحفظ ليس هنا: كل تبديلٍ يُبلغ [onMove] فتحفظه حالةُ المحرر
+ * تلقائياً في تفضيلات القسم.
+ */
+@Composable
+private fun KhutbahToolbarRow(
+    accent: Color,
+    actions: List<KhutbahToolbarAction>,
+    onMove: (fromIndex: Int, toIndex: Int) -> Unit,
+    onAction: (String) -> Unit,
+) {
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    // إشارة الاتجاه: سحبٌ يميناً (+x بالبكسل) في LTR يزيد الفهرس وفي RTL ينقصه
+    val dirSign = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1f else -1f
+    val pitchPx = with(density) { KHUTBAH_TOOL_PITCH_DP.dp.toPx() }
+
+    var draggingId by remember { mutableStateOf<String?>(null) }
+    // إزاحة الزر المرفوع عن موضعه الحالي بالبكسل — للرسم فقط (مُعوَّضة)
+    var dragVisualX by remember { mutableFloatStateOf(0f) }
+    // مجموع إزاحة الإصبع الخام بالبكسل — للقرار (بلا تعويض)
+    var rawOffsetX by remember { mutableFloatStateOf(0f) }
+    // الفهرس الحالي للزر المرفوع — يُحدَّث مع كل تبديلٍ لحظياً
+    // فهرس البداية عند لحظة الرفع — مثبّتٌ طوال السحبة فتُقاس منه الانتقالات
+    var startIndex by remember { mutableIntStateOf(-1) }
+    var currentIndex by remember { mutableIntStateOf(-1) }
+    val count = actions.size
+
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.Start),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp),
+    ) {
+        actions.forEachIndexed { index, action ->
+            val dragging = draggingId == action.id
+            // آخر قيم الفهرس والقائمة لحظة كل تركيبٍ — تُقرأ من داخل
+            // إيماءةٍ طويلة الأجلٍ فلا توقّةَ قديمةٍ (نمط rememberUpdatedState)
+            val latestIndex by rememberUpdatedState(index)
+            // مفتاح المعرّف: كي ينتقل مع الزر مكانَه في الجدول الفُسيلي
+            // فتبقى حالةُ التذكر والإيماءةُ الجارية حيّةً عبر كل تبديلٍ
+            key(action.id) {
+            Box(
+                modifier = Modifier
+                    .zIndex(if (dragging) 2f else 0f)
+                    .graphicsLayer {
+                        if (dragging) {
+                            translationX = dragVisualX
+                            scaleX = 1.12f
+                            scaleY = 1.12f
+                        }
+                    }
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(
+                        if (action.filled) {
+                            accent
+                        } else {
+                            MaterialTheme.colorScheme.outline
+                                .copy(alpha = if (dragging) 0.22f else 0.10f)
+                        },
+                    )
+                    .clickable(
+                        enabled = action.enabled && draggingId == null,
+                    ) { onAction(action.id) }
+                    .pointerInput(action.id) {
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = { _ ->
+                                if (draggingId == null) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    draggingId = action.id
+                                    startIndex = latestIndex
+                                    currentIndex = latestIndex
+                                    rawOffsetX = 0f
+                                    dragVisualX = 0f
+                                    CrashLog.breadcrumb("خطبة: بدء ترتيب زر الشريط بالسحب")
+                                }
+                            },
+                            onDrag = { change, dragAmount ->
+                                if (draggingId == action.id) {
+                                    rawOffsetX += dragAmount.x
+                                    // عدد الانتقالات من فهرس البداية — مقصومٌ
+                                    // داخل القائمة فلا فهرساً خارجاً أبداً
+                                    val steps = (kotlin.math.round(rawOffsetX / pitchPx) * dirSign)
+                                        .toInt()
+                                        .coerceIn(-startIndex, count - 1 - startIndex)
+                                    val target = startIndex + steps
+                                    if (target != currentIndex) {
+                                        onMove(currentIndex, target)
+                                        currentIndex = target
+                                    }
+                                    // الرسم: الإزاحة الخام ناقص ما تحرّكه
+                                    // التخطيطُ بالفعل من البداية — الزر تحت الإصبع
+                                    dragVisualX = rawOffsetX - steps * pitchPx * dirSign
+                                }
+                            },
+                            onDragEnd = {
+                                if (draggingId == action.id) {
+                                    draggingId = null
+                                    dragVisualX = 0f
+                                    rawOffsetX = 0f
+                                    currentIndex = -1
+                                    CrashLog.breadcrumb("خطبة: إفلات زر الشريط وحفظ الترتيب")
+                                }
+                            },
+                            onDragCancel = {
+                                if (draggingId == action.id) {
+                                    // الإلغاء لا يرجع الترتيب — ما تطبَّق
+                                    // حياً محفوظٌ تلقائياً كما هو
+                                    draggingId = null
+                                    dragVisualX = 0f
+                                    rawOffsetX = 0f
+                                    currentIndex = -1
+                                }
+                            },
+                        )
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = action.icon,
+                    contentDescription = action.desc,
+                    tint = if (action.filled) {
+                        MaterialTheme.colorScheme.onPrimary
+                            .copy(alpha = if (action.enabled) 1f else 0.38f)
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                            .copy(alpha = 0.85f * if (action.enabled) 1f else 0.38f)
+                    },
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            }
+        }
+    }
+}
+
+/**
+ * **لوحة حجم خط المحرر** — توجيه المالك 2026-12-31 البند ٥: «أضف زرًا
+ * في السطر الذي يعلو سطر الرموز لتغيير حجم الخط، مع حفظ الحجم المختار
+ * تلقائيًا» — أربع درجاتٍ واضحة، والدرجة الحالية ممتلئةٌ بلون الثيم،
+ * واللمسة تطبّق فوراً وتحفظ تلقائياً فتبقى في المرات القادمة.
+ */
+@Composable
+private fun KhutbahFontSizePanel(
+    accent: Color,
+    currentSp: Float,
+    onPick: (Float) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = "حجم خط المحرر",
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold,
+            color = accent,
+            modifier = Modifier.weight(1f),
+        )
+        SheetChip("إغلاق", filled = false, accent = accent, onClick = onDismiss)
+    }
+    Spacer(Modifier.height(10.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        KhutbahToolbarPrefs.FONT_SIZES.forEachIndexed { i, sp ->
+            val label = when (i) {
+                0 -> "١٤ عادي"
+                1 -> "١٦ متوسط"
+                2 -> "١٨ كبير"
+                else -> "٢٠ أكبر"
+            }
+            SheetChip(
+                text = label,
+                filled = kotlin.math.abs(currentSp - sp) < 0.5f,
+                accent = accent,
+                modifier = Modifier.weight(1f),
+                onClick = { onPick(sp) },
+            )
+        }
+    }
+    Spacer(Modifier.height(6.dp))
+    Text(
+        text = "الاختيار يُحفظ تلقائياً ويبقى حجمَ خطِّ المحرر في المرات القادمة.",
+        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+        style = MaterialTheme.typography.bodySmall,
+    )
+}
+
+/** زر الرموز السريعة ﷺ ﷻ و ( ) : * — يشارك عرض السطر بالوزن (2026-12-31) */
 @Composable
 private fun KhutbahSymbolButton(
     symbol: String,
     modifier: Modifier = Modifier,
+    /** الرمزان الدينيان ﷺ وﷻ — بلا عريضٍ وبحجمٍ أكبر قليلاً كي تظهرا واضحتين (البند ٢) */
+    larger: Boolean = false,
     onClick: () -> Unit,
 ) {
     Box(
@@ -2104,7 +2336,11 @@ private fun KhutbahSymbolButton(
             text = symbol,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
             style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
+            // البند ٢ (توجيه المالك 2026-12-31): «أزل الخط العريض وكبّر
+            // حجمها قليلاً واجعلها واضحة» — الرمزان الدينيان عاديان
+            // وبارزان بأربعة عشر نقطةً إضافيةً، وما عداها عريضٌ كما هو
+            fontWeight = if (larger) FontWeight.Normal else FontWeight.Bold,
+            fontSize = if (larger) KHUTBAH_HONORIFIC_SP.sp else TextUnit.Unspecified,
             maxLines = 1,
         )
     }
@@ -2414,22 +2650,37 @@ private val KhutbahEyeIcon: ImageVector = khutbahToolIcon("KhutbahEye") {
     arcTo(2.8f, 2.8f, 0f, false, false, 14.8f, 12f)
 }
 
-/** علامة استفهام عربية ؟ داخل دائرة — زر «التعليمات» (توجيه المالك 2026-12-31) */
+/** لمبةٌ — زر «التعليمات» (توجيه المالك 2026-12-31 البند ٤: أيقونة اللمبة بدل علامة الاستفهام) */
 private val KhutbahHelpIcon: ImageVector = khutbahToolIcon("KhutbahHelp") {
-    // الدائرة — أربعة أرباع كحدقة العين
-    moveTo(20.8f, 12f)
-    arcTo(8.8f, 8.8f, 0f, false, false, 12f, 20.8f)
-    arcTo(8.8f, 8.8f, 0f, false, false, 3.2f, 12f)
-    arcTo(8.8f, 8.8f, 0f, false, false, 12f, 3.2f)
-    arcTo(8.8f, 8.8f, 0f, false, false, 20.8f, 12f)
-    // جسم علامة الاستفهام العربية
-    moveTo(14.6f, 9.2f)
-    quadTo(14.2f, 6.2f, 11.8f, 6.4f)
-    quadTo(9.2f, 6.6f, 9.4f, 9.0f)
-    quadTo(9.6f, 11.2f, 11.9f, 12.0f)
-    // نقطة الاستفهام
-    moveTo(11.9f, 15.8f)
-    lineTo(11.9f, 16.0f)
+    // رأس اللمبة — دائرة كاملة
+    moveTo(12f, 4.4f)
+    arcTo(5f, 5f, 0f, false, false, 17f, 9.4f)
+    arcTo(5f, 5f, 0f, false, false, 12f, 14.4f)
+    arcTo(5f, 5f, 0f, false, false, 7f, 9.4f)
+    arcTo(5f, 5f, 0f, false, false, 12f, 4.4f)
+    // قاعدة اللمبة — خطّان
+    moveTo(9.8f, 17f)
+    lineTo(14.2f, 17f)
+    moveTo(10.6f, 19.4f)
+    lineTo(13.4f, 19.4f)
+}
+
+/** حرفا A بحجمين — زر «حجم الخط» (توجيه المالك 2026-12-31 البند ٥) */
+private val KhutbahFontSizeIcon: ImageVector = khutbahToolIcon("KhutbahFontSize") {
+    // الـA الكبيرة — قمّتان وساقان وعارضة
+    moveTo(8.6f, 4.2f)
+    lineTo(3.6f, 19.6f)
+    moveTo(8.6f, 4.2f)
+    lineTo(13.6f, 19.6f)
+    moveTo(5.2f, 13.8f)
+    lineTo(12f, 13.8f)
+    // الـA الصغيرة — يمينها أسفل
+    moveTo(18.6f, 10.8f)
+    lineTo(15.6f, 19.6f)
+    moveTo(18.6f, 10.8f)
+    lineTo(21.6f, 19.6f)
+    moveTo(16.8f, 16.8f)
+    lineTo(20.4f, 16.8f)
 }
 
 /** رقاقة زر صغيرة داخل لوحة الخطبة — بلون الثيم */
