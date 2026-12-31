@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -91,13 +94,13 @@ private fun KhutbahTemplateRow(
     ) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+                // vc50145 البند ٨: عنوان القالب كاملاً بلا Ellipsis —
+                // يلتفّ إلى الأسطر التي يحتاجها فلا يُقصّ الاسم أبداً
                 Text(
                     text = template.name,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
                 if (template.isDefault && showDefault) {
@@ -174,13 +177,12 @@ internal fun KhutbahTemplateChooserPanel(
                 for (tpl in ordered) {
                     Column(Modifier.padding(vertical = 6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
+                            // vc50145 البند ٨: اسم القالب كاملاً بلا Ellipsis
                             Text(
                                 text = tpl.name,
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false),
                             )
                             if (tpl.isDefault) {
@@ -430,23 +432,41 @@ internal fun KhutbahSimpleTemplatesView(
                         onDelete = { deletePending = index },
                     )
                     Spacer(Modifier.height(6.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        SheetChip(
-                            "أعلى", filled = false, accent = accent,
+                    // صفّ الأزرار الموحّد — vc50145 البند ٨: أعلى وأسفل
+                    // بأيقونتين لا تنكسران، و«افتراضي» بنصٍّ قصيرٍ سطرٍ
+                    // واحدٍ، والثلاثة بعرضٍ وارتفاعٍ وحشوٍ وحجم خطٍّ واحد
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        SheetChipIcon(
+                            icon = Icons.Filled.KeyboardArrowUp,
+                            contentDescription = "أعلى",
+                            filled = false,
+                            accent = accent,
                             enabled = index > 0,
                             modifier = Modifier.weight(1f),
+                            chipHeight = 34.dp,
                             onClick = { onSaveList(KhutbahTemplates.move(templates, index, -1)) },
                         )
-                        SheetChip(
-                            "أسفل", filled = false, accent = accent,
+                        SheetChipIcon(
+                            icon = Icons.Filled.KeyboardArrowDown,
+                            contentDescription = "أسفل",
+                            filled = false,
+                            accent = accent,
                             enabled = index < templates.lastIndex,
                             modifier = Modifier.weight(1f),
+                            chipHeight = 34.dp,
                             onClick = { onSaveList(KhutbahTemplates.move(templates, index, 1)) },
                         )
                         SheetChip(
-                            "اجعله الافتراضي", filled = false, accent = accent,
+                            text = "افتراضي",
+                            filled = false,
+                            accent = accent,
                             enabled = !template.isDefault,
                             modifier = Modifier.weight(2f),
+                            singleLine = true,
+                            chipHeight = 34.dp,
                             onClick = {
                                 onSaveList(
                                     templates.mapIndexed { i, t -> t.copy(isDefault = i == index) },
@@ -493,19 +513,25 @@ internal fun KhutbahBackupView(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // vc50145 البند ٨: زرّا التصدير والاستيراد مكدّسان بكامل العرض
+        // بارتفاعٍ موحّدٍ وسطرٍ واحدٍ — فلا كسرَ نصٍّ ولا تفاوتَ في الحجم
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             SheetChip(
                 text = "تصدير القوالب (JSON)",
                 filled = true,
                 accent = accent,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                chipHeight = 38.dp,
                 onClick = onExport,
             )
             SheetChip(
                 text = "استيراد ملف",
                 filled = false,
                 accent = accent,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                chipHeight = 38.dp,
                 onClick = onImportPick,
             )
         }
