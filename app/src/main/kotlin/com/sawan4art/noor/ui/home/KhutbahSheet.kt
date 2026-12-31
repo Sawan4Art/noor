@@ -327,12 +327,21 @@ private fun KhutbahSavedSermonsView(
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             Spacer(Modifier.height(8.dp))
+                            // **البند ١ (توجيه المالك 2026-12-31)**: الأزرار
+                            // الثلاثة متساوية بالعرض والارتفاع والحشو وحجم
+                            // الخط — العرض بتقاسم الوزن، والارتفاع بـ
+                            // chipHeight موحّد (٣٨dp كما رقائق القوالب)،
+                            // والحشو والخط من SheetChip نفسها، ونص «تحديد»
+                            // القصير بسطرٍ واحدٍ فلا تكسّرُ كلماتٍ ولا زرٌّ
+                            // عموديٌّ نحيف مهما كبر خطّ النظام
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 SheetChip(
                                     text = "تعديل",
                                     filled = false,
                                     accent = accent,
                                     modifier = Modifier.weight(1f),
+                                    singleLine = true,
+                                    chipHeight = 38.dp,
                                     onClick = {
                                         title = sermon.title
                                         text = sermon.text
@@ -340,10 +349,12 @@ private fun KhutbahSavedSermonsView(
                                     },
                                 )
                                 SheetChip(
-                                    text = "تحديد للجمعة القادمة",
+                                    text = "تحديد",
                                     filled = true,
                                     accent = accent,
                                     modifier = Modifier.weight(1f),
+                                    singleLine = true,
+                                    chipHeight = 38.dp,
                                     enabled = !sermon.isNext,
                                     onClick = { onSelect(sermon.id) },
                                 )
@@ -352,6 +363,8 @@ private fun KhutbahSavedSermonsView(
                                     filled = false,
                                     accent = accent,
                                     modifier = Modifier.weight(1f),
+                                    singleLine = true,
+                                    chipHeight = 38.dp,
                                     onClick = { deleteId = sermon.id },
                                 )
                             }
@@ -1507,52 +1520,15 @@ fun KhutbahEditorSheet(
 
     val canShow = textValue.text.isNotBlank() || savedImages.isNotEmpty()
 
-    // وصف أزرار الصف العلوي بترتيبها المحفوظ — التنقية تضمن أن كل
-    // معرّفٍ معلومٍ فلا فرعَ مجهولاً ولا زرَّ فاضياً أبداً؛ وزر
-    // «التعليمات» بلون الثيم ممتلئاً كزر «حفظ» (توجيه المالك vc50145)
+    // وصف أزرار الصف العلوي بترتيبها المحفوظ — **الهويّة تتبع المعرّف لا
+    // الصفّ** (إصلاح البند ٥): أي معرّفٍ ناقلٍ إلى هذا الصف يُرسم بهويّته
+    // الصحيحة — رمزاً أو أيقونة — فلا زرَّ مكرراً ولا تحوّلَ هوية
     val topActions = remember(topOrder, canShow) {
-        topOrder.map { id ->
-            when (id) {
-                KhutbahToolbarPrefs.ACTION_HELP ->
-                    KhutbahToolbarAction(id, KhutbahHelpIcon, "التعليمات", filled = true)
-                KhutbahToolbarPrefs.ACTION_INTRO ->
-                    KhutbahToolbarAction(id, KhutbahIntroIcon, "مقدمة")
-                KhutbahToolbarPrefs.ACTION_CONCLUSION ->
-                    KhutbahToolbarAction(id, KhutbahConclusionIcon, "خاتمة")
-                KhutbahToolbarPrefs.ACTION_TRANSFORM ->
-                    KhutbahToolbarAction(id, KhutbahWandIcon, "تحويل الاختصارات")
-                KhutbahToolbarPrefs.ACTION_IMAGE ->
-                    KhutbahToolbarAction(id, KhutbahImageIcon, "صورة")
-                KhutbahToolbarPrefs.ACTION_FONT_SIZE ->
-                    KhutbahToolbarAction(id, KhutbahFontSizeIcon, "حجم الخط")
-                KhutbahToolbarPrefs.ACTION_SHOW ->
-                    KhutbahToolbarAction(id, KhutbahEyeIcon, "عرض", enabled = canShow)
-                else -> // ACTION_SAVE — الفرع الأخير المعروف
-                    KhutbahToolbarAction(id, KhutbahSaveIcon, "حفظ", filled = true)
-            }
-        }
+        topOrder.mapNotNull { id -> toolbarButtonFor(id, canShow) }
     }
-    // وصف أزرار سطر الرموز بترتيبها المحفوظ — الصف السفلي صار قابلاً
-    // للترتيب بالسحب والنقل بين الصفّين كالصف العلوي (vc50145)
+    // وصف أزرار سطر الرموز بترتيبها المحفوظ — بنفس قاعدة الهويّة الثابتة
     val bottomActions = remember(bottomOrder) {
-        bottomOrder.map { id ->
-            when (id) {
-                KhutbahToolbarPrefs.SYM_SAWS ->
-                    KhutbahSymbolAction(id, "ﷺ", larger = true, insert = "\uFDFA")
-                KhutbahToolbarPrefs.SYM_JALLA ->
-                    KhutbahSymbolAction(id, "ﷻ", larger = true, insert = "\uFDFB")
-                KhutbahToolbarPrefs.SYM_LPAREN ->
-                    KhutbahSymbolAction(id, "(", insert = "(")
-                KhutbahToolbarPrefs.SYM_RPAREN ->
-                    KhutbahSymbolAction(id, ")", insert = ")")
-                KhutbahToolbarPrefs.SYM_COLON ->
-                    KhutbahSymbolAction(id, ":", insert = ":")
-                KhutbahToolbarPrefs.SYM_STAR ->
-                    KhutbahSymbolAction(id, "*", insert = "*")
-                else -> // ACTION_BASMALA — الفرع الأخير المعروف
-                    KhutbahSymbolAction(id, "البسملة", isBasmala = true, insert = KHUTBAH_BASMALA)
-            }
-        }
+        bottomOrder.mapNotNull { id -> toolbarButtonFor(id, canShow) }
     }
 
     Surface(
@@ -2232,14 +2208,78 @@ private fun KhutbahToolButton(
 /** نص البسملة الكامل — بين ﴿ ﴾ فيُعرض بخط Uthmanic في المحرر والعرض */
 private const val KHUTBAH_BASMALA = "\uFD3Fبسم الله الرحمن الرحيم\uFD3E"
 
-/** وصف زرٍ في الشريط السفلي القابل للترتيب — معرّفٌ وأيقونةٌ وشرحٌ وحالتا امتلاءٍ وتفعيل */
-private data class KhutbahToolbarAction(
-    val id: String,
-    val icon: ImageVector,
-    val desc: String,
-    val filled: Boolean = false,
-    val enabled: Boolean = true,
-)
+/**
+ * **وصف زرٍّ واحدٍ من صفّي الشريط — بهويّته الثابتة عبر الصفّين**
+ * (إصلاح البند ٥ دفعة vc50147): الزرّ إمّا أيقونةٌ لأمرٍ أو رمزٌ يُدرج
+ * — والرسم والسلوك يتبعان المعرّف لا الصفَّ الذي يُرتَّب فيه، فنقل
+ * زرٍّ بين الصفّين لا يغيّر هويتَه أبداً: هذا كان جذر تكرار زر «حفظ»
+ * واختفاء الزر الأصلي عند النقل (كان فرعُ else في كل صفٍّ يرسم أي
+ * معرّفٍ غريبٍ عنه كحفظٍ أو بسملةٍ مكررة).
+ */
+private sealed interface KhutbahToolbarButton {
+    val id: String
+
+    /** زر أمرٍ بأيقونةٍ — حفظ/مقدمة/خاتمة/تحويل/صورة/حجم الخط/عرض/تعليمات */
+    data class Action(
+        override val id: String,
+        val icon: ImageVector,
+        val desc: String,
+        val filled: Boolean = false,
+        val enabled: Boolean = true,
+    ) : KhutbahToolbarButton
+
+    /** زر رمزٍ يُدرج نصاً — ﷺ وﷻ وقوسان ونقطتان ونجمٌ وبسملة */
+    data class Symbol(
+        override val id: String,
+        val symbol: String,
+        val larger: Boolean = false,
+        val isBasmala: Boolean = false,
+        val insert: String,
+    ) : KhutbahToolbarButton
+}
+
+/**
+ * **الخريطة النقية للهويّة** — كل معرّفٍ معلومٍ يُصنَّف من [KhutbahToolbarPrefs.isSymbol]
+ * ثم يوصف وصفه الكامل — أيًّا كان الصفُّ الذي سيُرتَّب فيه؛ والمجهول يُسقَط
+ * (التنقية تضمن ألا يصل مجهولٌ أصلاً).
+ */
+private fun toolbarButtonFor(id: String, canShow: Boolean): KhutbahToolbarButton? = when {
+    KhutbahToolbarPrefs.isSymbol(id) -> when (id) {
+        KhutbahToolbarPrefs.SYM_SAWS ->
+            KhutbahToolbarButton.Symbol(id, "ﷺ", larger = true, insert = "\uFDFA")
+        KhutbahToolbarPrefs.SYM_JALLA ->
+            KhutbahToolbarButton.Symbol(id, "ﷻ", larger = true, insert = "\uFDFB")
+        KhutbahToolbarPrefs.SYM_LPAREN ->
+            KhutbahToolbarButton.Symbol(id, "(", insert = "(")
+        KhutbahToolbarPrefs.SYM_RPAREN ->
+            KhutbahToolbarButton.Symbol(id, ")", insert = ")")
+        KhutbahToolbarPrefs.SYM_COLON ->
+            KhutbahToolbarButton.Symbol(id, ":", insert = ":")
+        KhutbahToolbarPrefs.SYM_STAR ->
+            KhutbahToolbarButton.Symbol(id, "*", insert = "*")
+        else -> // ACTION_BASMALA — الفرع الرمزي الأخير المعروف
+            KhutbahToolbarButton.Symbol(id, "البسملة", isBasmala = true, insert = KHUTBAH_BASMALA)
+    }
+
+    else -> when (id) {
+        KhutbahToolbarPrefs.ACTION_HELP ->
+            KhutbahToolbarButton.Action(id, KhutbahHelpIcon, "التعليمات", filled = true)
+        KhutbahToolbarPrefs.ACTION_INTRO ->
+            KhutbahToolbarButton.Action(id, KhutbahIntroIcon, "مقدمة")
+        KhutbahToolbarPrefs.ACTION_CONCLUSION ->
+            KhutbahToolbarButton.Action(id, KhutbahConclusionIcon, "خاتمة")
+        KhutbahToolbarPrefs.ACTION_TRANSFORM ->
+            KhutbahToolbarButton.Action(id, KhutbahWandIcon, "تحويل الاختصارات")
+        KhutbahToolbarPrefs.ACTION_IMAGE ->
+            KhutbahToolbarButton.Action(id, KhutbahImageIcon, "صورة")
+        KhutbahToolbarPrefs.ACTION_FONT_SIZE ->
+            KhutbahToolbarButton.Action(id, KhutbahFontSizeIcon, "حجم الخط")
+        KhutbahToolbarPrefs.ACTION_SHOW ->
+            KhutbahToolbarButton.Action(id, KhutbahEyeIcon, "عرض", enabled = canShow)
+        else -> // ACTION_SAVE — الفرع الأخير المعروف
+            KhutbahToolbarButton.Action(id, KhutbahSaveIcon, "حفظ", filled = true)
+    }
+}
 
 /** فاصل الأزرار داخل كل صفٍّ من صفّي الشريط — موحّدٌ بين الصفّين */
 private const val KHUTBAH_ROW_SPACING_DP = 4f
@@ -2255,15 +2295,6 @@ private const val KHUTBAH_SYMBOL_BUTTON_DP = 32f
 
 /** خط «البسملة» بعد التصغير — كي تساوي أزرار سطر الرموز بلا قصٍّ */
 private const val KHUTBAH_BASMALA_FONT_SP = 10f
-
-/** وصف زرٍ رمزيٍّ في سطر الرموز — معرّفٌ ونصُّ زرٍ ونصُّ إدراجٍ وهلةُ الصورة */
-private data class KhutbahSymbolAction(
-    val id: String,
-    val symbol: String,
-    val larger: Boolean = false,
-    val isBasmala: Boolean = false,
-    val insert: String,
-)
 
 /**
  * **شريط المحرر ثنائي الصفوف القابل للترتيب** — توجيه المالك
@@ -2292,8 +2323,8 @@ private data class KhutbahSymbolAction(
 @Composable
 private fun KhutbahReorderableToolbar(
     accent: Color,
-    topActions: List<KhutbahToolbarAction>,
-    bottomActions: List<KhutbahSymbolAction>,
+    topActions: List<KhutbahToolbarButton>,
+    bottomActions: List<KhutbahToolbarButton>,
     currentFontSp: Float,
     fontMenuExpanded: Boolean,
     onFontMenuChange: (Boolean) -> Unit,
@@ -2495,12 +2526,12 @@ private fun KhutbahReorderableToolbar(
                     topRowH = it.size.height.toFloat()
                 },
         ) {
-            topActions.forEachIndexed { _, action ->
-                val isDragging = draggingId == action.id
+            topActions.forEachIndexed { _, button ->
+                val isDragging = draggingId == button.id
                 // مفتاح المعرّف: كي ينتقل مع الزر مكانَه فتبقى حالته
                 // حيّةً عبر كل تبديلٍ داخل الصف — وعند النقل بين الصفّين
                 // الإيماءةُ نفسها على الحاوية فلا تنكسر (درس البند ٣)
-                key(action.id) {
+                key(button.id) {
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -2516,41 +2547,77 @@ private fun KhutbahReorderableToolbar(
                             .height(KHUTBAH_ICON_BUTTON_DP.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .background(
-                                if (action.filled) {
-                                    accent
-                                } else {
-                                    MaterialTheme.colorScheme.outline
+                                // **البند ٥** — الخلفية بهويّة الزر لا موضعِه:
+                                // أمرٌ ممتلئٌ يبقى ممتلئاً وبسملةٌ ناقلةٌ تبقى
+                                // بلونها المميّز مهما بدّل الصفّ
+                                when {
+                                    button is KhutbahToolbarButton.Action && button.filled -> accent
+                                    button is KhutbahToolbarButton.Symbol && button.isBasmala ->
+                                        accent.copy(alpha = 0.12f)
+                                    else -> MaterialTheme.colorScheme.outline
                                         .copy(alpha = if (isDragging) 0.22f else 0.10f)
                                 },
                             )
                             .clickable(
-                                enabled = action.enabled && !isDragging && draggingId == null,
-                            ) { onAction(action.id) }
-                            .onGloballyPositioned { buttonCoords[action.id] = it },
+                                enabled = button.isEnabled && !isDragging && draggingId == null,
+                            ) {
+                                // السلوك بهويّة الزر: رمزٌ يُدرج وأمرٌ ينفذ —
+                                // في أيّ صفٍّ كان
+                                when (button) {
+                                    is KhutbahToolbarButton.Action -> onAction(button.id)
+                                    is KhutbahToolbarButton.Symbol -> onInsertSymbol(button.insert)
+                                }
+                            }
+                            .onGloballyPositioned { buttonCoords[button.id] = it },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(
-                            imageVector = action.icon,
-                            contentDescription = action.desc,
-                            tint = if (action.filled) {
-                                MaterialTheme.colorScheme.onPrimary
-                                    .copy(alpha = if (action.enabled) 1f else 0.38f)
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                                    .copy(alpha = 0.85f * if (action.enabled) 1f else 0.38f)
-                            },
-                            modifier = Modifier.size(18.dp),
-                        )
-                        // قائمة حجم الخط المنسدلة الصغيرة — تفتح من
-                        // الزر مباشرةً (توجيه المالك vc50145 البند ١)
-                        if (action.id == KhutbahToolbarPrefs.ACTION_FONT_SIZE) {
-                            KhutbahFontSizeMenu(
-                                accent = accent,
-                                expanded = fontMenuExpanded,
-                                currentSp = currentFontSp,
-                                onPick = onFontPick,
-                                onDismiss = { onFontMenuChange(false) },
-                            )
+                        when (button) {
+                            is KhutbahToolbarButton.Action -> {
+                                Icon(
+                                    imageVector = button.icon,
+                                    contentDescription = button.desc,
+                                    tint = if (button.filled) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                            .copy(alpha = if (button.enabled) 1f else 0.38f)
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                            .copy(alpha = 0.85f * if (button.enabled) 1f else 0.38f)
+                                    },
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                // قائمة حجم الخط المنسدلة الصغيرة — تفتح من
+                                // الزر مباشرةً أينما نُقل (توجيه المالك vc50145 البند ١)
+                                if (button.id == KhutbahToolbarPrefs.ACTION_FONT_SIZE) {
+                                    KhutbahFontSizeMenu(
+                                        accent = accent,
+                                        expanded = fontMenuExpanded,
+                                        currentSp = currentFontSp,
+                                        onPick = onFontPick,
+                                        onDismiss = { onFontMenuChange(false) },
+                                    )
+                                }
+                            }
+                            is KhutbahToolbarButton.Symbol -> {
+                                if (button.isBasmala) {
+                                    Text(
+                                        text = button.symbol,
+                                        color = accent,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = KHUTBAH_BASMALA_FONT_SP.sp,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                } else {
+                                    Text(
+                                        text = button.symbol,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = if (button.larger) FontWeight.Normal else FontWeight.Bold,
+                                        fontSize = if (button.larger) KHUTBAH_HONORIFIC_SP.sp else TextUnit.Unspecified,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -2568,9 +2635,9 @@ private fun KhutbahReorderableToolbar(
                     bottomRowH = it.size.height.toFloat()
                 },
         ) {
-            bottomActions.forEachIndexed { _, action ->
-                val isDragging = draggingId == action.id
-                key(action.id) {
+            bottomActions.forEachIndexed { _, button ->
+                val isDragging = draggingId == button.id
+                key(button.id) {
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -2586,41 +2653,75 @@ private fun KhutbahReorderableToolbar(
                             .height(KHUTBAH_SYMBOL_BUTTON_DP.dp)
                             .clip(RoundedCornerShape(10.dp))
                             .background(
-                                if (action.isBasmala) {
-                                    accent.copy(alpha = 0.12f)
-                                } else {
-                                    MaterialTheme.colorScheme.outline
+                                // **البند ٥** — نفس قاعدة الهويّة الثابتة
+                                when {
+                                    button is KhutbahToolbarButton.Action && button.filled -> accent
+                                    button is KhutbahToolbarButton.Symbol && button.isBasmala ->
+                                        accent.copy(alpha = 0.12f)
+                                    else -> MaterialTheme.colorScheme.outline
                                         .copy(alpha = if (isDragging) 0.22f else 0.10f)
                                 },
                             )
-                            .clickable(enabled = !isDragging && draggingId == null) {
-                                onInsertSymbol(action.insert)
+                            .clickable(
+                                enabled = button.isEnabled && !isDragging && draggingId == null,
+                            ) {
+                                when (button) {
+                                    is KhutbahToolbarButton.Action -> onAction(button.id)
+                                    is KhutbahToolbarButton.Symbol -> onInsertSymbol(button.insert)
+                                }
                             }
-                            .onGloballyPositioned { buttonCoords[action.id] = it },
+                            .onGloballyPositioned { buttonCoords[button.id] = it },
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (action.isBasmala) {
-                            // البند ٥ (vc50145): «البسملة» بمقاس باقي
-                            // أزرار سطر الرموز — الارتفاع والعرض والخط
-                            Text(
-                                text = action.symbol,
-                                color = accent,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = KHUTBAH_BASMALA_FONT_SP.sp,
-                                maxLines = 1,
-                                softWrap = false,
-                            )
-                        } else {
-                            // البند ٢ (الجولة الثانية): ﷺ وﷻ بلا عريضٍ
-                            // وبحجمٍ أكبر قليلاً — وما عداها عريضٌ كما هو
-                            Text(
-                                text = action.symbol,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = if (action.larger) FontWeight.Normal else FontWeight.Bold,
-                                fontSize = if (action.larger) KHUTBAH_HONORIFIC_SP.sp else TextUnit.Unspecified,
-                                maxLines = 1,
-                            )
+                        when (button) {
+                            is KhutbahToolbarButton.Action -> {
+                                Icon(
+                                    imageVector = button.icon,
+                                    contentDescription = button.desc,
+                                    tint = if (button.filled) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                            .copy(alpha = if (button.enabled) 1f else 0.38f)
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurface
+                                            .copy(alpha = 0.85f * if (button.enabled) 1f else 0.38f)
+                                    },
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                if (button.id == KhutbahToolbarPrefs.ACTION_FONT_SIZE) {
+                                    KhutbahFontSizeMenu(
+                                        accent = accent,
+                                        expanded = fontMenuExpanded,
+                                        currentSp = currentFontSp,
+                                        onPick = onFontPick,
+                                        onDismiss = { onFontMenuChange(false) },
+                                    )
+                                }
+                            }
+                            is KhutbahToolbarButton.Symbol -> {
+                                if (button.isBasmala) {
+                                    // البند ٥ (vc50145): «البسملة» بمقاس باقي
+                                    // أزرار سطر الرموز — الارتفاع والعرض والخط
+                                    Text(
+                                        text = button.symbol,
+                                        color = accent,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = KHUTBAH_BASMALA_FONT_SP.sp,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
+                                } else {
+                                    // البند ٢ (الجولة الثانية): ﷺ وﷻ بلا عريضٍ
+                                    // وبحجمٍ أكبر قليلاً — وما عداها عريضٌ كما هو
+                                    Text(
+                                        text = button.symbol,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = if (button.larger) FontWeight.Normal else FontWeight.Bold,
+                                        fontSize = if (button.larger) KHUTBAH_HONORIFIC_SP.sp else TextUnit.Unspecified,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -2628,6 +2729,10 @@ private fun KhutbahReorderableToolbar(
         }
     }
 }
+
+/** تفعيل الزر بهويّته — الأوامر تحترم شرطَ تفعيلها والرموز دائمةُ التفعيل */
+private val KhutbahToolbarButton.isEnabled: Boolean
+    get() = (this as? KhutbahToolbarButton.Action)?.enabled ?: true
 
 /**
  * **قائمة حجم الخط المنسدلة الصغيرة** — توجيه المالك 2026-12-31

@@ -68,6 +68,18 @@ class MainActivity : BaseActivity() {
         launchNextStep()
     }
 
+    /**
+     * **البند ٦-ب — إذن الكتابة للأجهزة ٧-٩**: حفظ نسخة التحديث في
+     * مجلد التنزيلات العام على الأجهزة القديمة يحتاج الإذن وقت
+     * التشغيل لحظةَ الحاجة الفعلية فقط — الردّ يعود لمدير التحديث
+     * فيُستكمل المسار تلقائياً بعد المنح أو يسقط لملف التطبيق الداخلي.
+     */
+    private val updateWritePermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        com.sawan4art.noor.data.update.UpdateManager.onWritePermissionResult(granted)
+    }
+
     /** خطوات صفحات النظام (المنبهات الدقيقة/كامل الشاشة/عدم الإزعاج):
      *  لا حاجة للنتيجة — الرجوع من الصفحة يكمل السلسلة بالحالة الفعلية */
     private val systemPageLauncher = registerForActivityResult(
@@ -311,6 +323,12 @@ class MainActivity : BaseActivity() {
         enableEdgeToEdge()
         applyImmersiveNav()
         handleUpdateIntent(intent)
+        // البند ٦-ب — تسجيل طالب إذن الكتابة لمسار التنزيلات (٧-٩)
+        com.sawan4art.noor.data.update.UpdateManager.writePermissionRequester = {
+            updateWritePermissionLauncher.launch(
+                com.sawan4art.noor.data.update.UpdateInstallRecovery.WRITE_PERMISSION_LEGACY,
+            )
+        }
         openWidgetSettings.value =
             intent?.action == com.sawan4art.noor.widget.NoorWidget.ACTION_OPEN_WIDGET_SETTINGS
         openWidgetId.value = if (openWidgetSettings.value) {

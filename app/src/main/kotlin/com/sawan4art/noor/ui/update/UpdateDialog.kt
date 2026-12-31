@@ -47,6 +47,10 @@ fun UpdateDialog(
     onDismiss: (versionName: String) -> Unit,
     onUpdate: (apkUrl: String) -> Unit,
     onRetry: () -> Unit,
+    /** البند ٦ — فتح مدير الملفات على النسخة المعلّقة */
+    onOpenManualInstall: () -> Unit = {},
+    /** البند ٦ — طلب إذن الكتابة على الأجهزة ٧-٩ */
+    onGrantWritePermission: () -> Unit = {},
 ) {
     val info = when (state) {
         is UpdateUiState.Available -> state.info
@@ -245,6 +249,41 @@ fun UpdateDialog(
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.secondary,
                                 )
+                            }
+                            // **البند ٦ — التثبيت اليدوي**: النسخة في التنزيلات
+                            // أو داخلياً — رسالة واضحة وزر مدير الملفات أو
+                            // منح صلاحية التخزين وعرض اسم الملف ومساره
+                            is DownloadState.ManualInstall -> {
+                                Text(
+                                    text = if (download.needsWritePermission) {
+                                        "التثبيت التلقائي غير متاح على هذا الجهاز — " +
+                                            "امنح نور صلاحية التخزين لحفظ النسخة في التنزيلات "
+                                    } else if (download.inPublicDownloads) {
+                                        "التثبيت التلقائي غير متاح على هذا الجهاز، فحُفظت " +
+                                            "النسخة في مجلد التنزيلات باسم «${download.fileName}» — " +
+                                            "افتح مدير الملفات واضغط على الملف لتثبيته "
+                                    } else {
+                                        "التثبيت التلقائي غير متاح على هذا الجهاز والنسخة " +
+                                            "باقية داخل ملفات التطبيق باسم «${download.fileName}» "
+                                    } +
+                                        (download.pathLabel?.let { "(المسار: $it) " } ?: "") +
+                                        "— ويُحذف الملف تلقائياً فور اكتمال التثبيت",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.secondary,
+                                )
+                                Spacer(Modifier.padding(top = 10.dp))
+                                when {
+                                    download.needsWritePermission ->
+                                        PrimaryButton(
+                                            text = "منح صلاحية التخزين ومتابعة",
+                                            onClick = onGrantWritePermission,
+                                        )
+                                    else ->
+                                        PrimaryButton(
+                                            text = "فتح مدير الملفات",
+                                            onClick = onOpenManualInstall,
+                                        )
+                                }
                             }
                             DownloadState.Idle -> {
                                 PrimaryButton(

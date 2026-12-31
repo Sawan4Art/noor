@@ -211,6 +211,70 @@ class KhutbahToolbarPrefsTest {
         assertEquals(top to bottom, KhutbahToolbarPrefs.moveCross(top, bottom, "ghost", toTop = true, toIndex = 0))
     }
 
+    // ===== هوية الزر الثابتة عبر الصفّين (إصلاح البند ٥ — vc50147) =====
+
+    /**
+     * جذر بلاغ المالك «يختفي الزر الأصلي ويظهر زر مكرر مكانه»: فرع
+     * else في كل صفٍّ كان يرسم أي معرّفٍ ناقلٍ كحفظٍ أو بسملةٍ مكررة.
+     * العلاج: تصنيفٌ نقيٌّ من isSymbol يقرر هوية الزر في أيّ صفٍّ —
+     * وهنا عقدُ التصنيف نفسه.
+     */
+    @Test
+    fun `تصنيف الهوية يغطي الخمسة عشر معرّفاً بلا نقصٍ ولا تداخل`() {
+        val symbols = KhutbahToolbarPrefs.DEFAULT_BOTTOM.toSet()
+        val actions = KhutbahToolbarPrefs.DEFAULT_TOP.toSet()
+        // كل رمزٍ معروفٍ رمزيٌّ وكل أمرٍ معروفٍ أمرٌ — لا ثنائية
+        symbols.forEach { id ->
+            assertTrue("رمز $id لا يُصنَّف رمزياً", KhutbahToolbarPrefs.isSymbol(id))
+        }
+        actions.forEach { id ->
+            assertTrue(
+                "أمر $id يُصنَّف رمزياً خطأً — سيظهر مكرراً عند النقل",
+                !KhutbahToolbarPrefs.isSymbol(id),
+            )
+        }
+        assertEquals(7, KhutbahToolbarPrefs.SYMBOL_IDS.size)
+        assertEquals(15, KhutbahToolbarPrefs.SYMBOL_IDS.size + actions.size)
+    }
+
+    @Test
+    fun `نقل حفظ إلى الأسفل ثم تنقية يحفظ هويتَه بلا تكرار`() {
+        val (t1, b1) = KhutbahToolbarPrefs.moveCross(
+            KhutbahToolbarPrefs.DEFAULT_TOP,
+            KhutbahToolbarPrefs.DEFAULT_BOTTOM,
+            KhutbahToolbarPrefs.ACTION_SAVE,
+            toTop = false,
+            toIndex = 0,
+        )
+        // الحفظ واحدٌ في الأسفل وغائبٌ من الأعلى — فلا زرَّ حفظٍ مكرراً
+        assertEquals(1, b1.count { it == KhutbahToolbarPrefs.ACTION_SAVE })
+        assertTrue(KhutbahToolbarPrefs.ACTION_SAVE !in t1)
+        // والتنقية بعد النقل تعيد الضمانة الكاملة: كل المعروف مرةً واحدة
+        val (t2, b2) = KhutbahToolbarPrefs.sanitizeLayout(t1, b1)
+        val all = t2 + b2
+        assertEquals(15, all.size)
+        assertEquals(15, all.distinct().size)
+        assertEquals(KhutbahToolbarPrefs.KNOWN_IDS, all.toSet())
+    }
+
+    @Test
+    fun `نقل بسملة إلى الأعلى ثم تنقية يحفظ هويتَها بلا تكرار`() {
+        val (t1, b1) = KhutbahToolbarPrefs.moveCross(
+            KhutbahToolbarPrefs.DEFAULT_TOP,
+            KhutbahToolbarPrefs.DEFAULT_BOTTOM,
+            KhutbahToolbarPrefs.ACTION_BASMALA,
+            toTop = true,
+            toIndex = 0,
+        )
+        assertEquals(1, t1.count { it == KhutbahToolbarPrefs.ACTION_BASMALA })
+        assertTrue(KhutbahToolbarPrefs.ACTION_BASMALA !in b1)
+        val (t2, b2) = KhutbahToolbarPrefs.sanitizeLayout(t1, b1)
+        val all = t2 + b2
+        assertEquals(15, all.size)
+        assertEquals(15, all.distinct().size)
+        assertEquals(KhutbahToolbarPrefs.KNOWN_IDS, all.toSet())
+    }
+
     // ===== حجم الخط =====
 
     @Test

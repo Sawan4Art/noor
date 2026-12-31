@@ -2038,6 +2038,60 @@ private fun UpdatesSection(
                         color = scheme.secondary,
                     )
                 }
+                // **البند ٦ — التثبيت اليدوي من التنزيلات** (توجيه المالك
+                // 2026-12-31): التثبيت المباشر غير متاح على الجهاز —
+                // النسخة في التنزيلات ويفتح مديرُ الملفات عليها بزر واحد،
+                // أو بقي الملف داخلياً مع «فتح باستخدام» وعرض مساره
+                is DownloadState.ManualInstall -> {
+                    Text(
+                        text = if (downloadState.needsWritePermission) {
+                            "سمح بنور بالتخزين من إعدادات الأذونات كي نحفظ النسخة " +
+                                "في مجلد التنزيلات — أو تابع بالطريق الداخلي بالأسفل"
+                        } else if (downloadState.inPublicDownloads) {
+                            "التثبيت التلقائي غير متاح على هذا الجهاز، فحُفظت النسخة " +
+                                "«${downloadState.fileName}» في مجلد التنزيلات — " +
+                                "افتح مدير الملفات واضغط على الملف لتثبيته، ويُحذف " +
+                                "الملف تلقائياً فور اكتمال التثبيت"
+                        } else {
+                            "التثبيت التلقائي غير متاح على هذا الجهاز والنسخة باقية " +
+                                "داخل ملفات التطبيق باسم «${downloadState.fileName}» — " +
+                                "افتحها بمثبّت النظام أو شاركها مع «فتح باستخدام»" +
+                                (downloadState.pathLabel?.let { "\nالمسار: $it" } ?: "")
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = scheme.secondary,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    when {
+                        downloadState.needsWritePermission -> {
+                            UpdatesButton(
+                                text = "منح صلاحية التخزين ومتابعة",
+                                onClick = {
+                                    com.sawan4art.noor.data.update.UpdateManager
+                                        .requestWritePermissionForManualInstall()
+                                },
+                            )
+                        }
+                        downloadState.inPublicDownloads -> {
+                            UpdatesButton(
+                                text = "فتح مدير الملفات",
+                                onClick = {
+                                    com.sawan4art.noor.data.update.UpdateManager
+                                        .openManualInstallLocation()
+                                },
+                            )
+                        }
+                        else -> {
+                            UpdatesButton(
+                                text = "فتح ملف النسخة («فتح باستخدام»)",
+                                onClick = {
+                                    com.sawan4art.noor.data.update.UpdateManager
+                                        .openManualInstallLocation()
+                                },
+                            )
+                        }
+                    }
+                }
                 DownloadState.Idle -> {
                     UpdatesButton(text = "تحديث الآن (${updateState.info.sizeText})", onClick = onDownloadUpdate)
                 }

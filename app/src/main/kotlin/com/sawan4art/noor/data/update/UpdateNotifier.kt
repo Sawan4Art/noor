@@ -29,9 +29,12 @@ import com.sawan4art.noor.R
 object UpdateNotifier {
 
     const val CHANNEL_ID = "app_updates"
-    private const val NOTIFICATION_ID = 3001
 
-    private const val READY_NOTIFICATION_ID = 3002
+    // معرّفا الإشعاران عامّان (ليستطع تعافي التثبيت إلغاءَهما بعد
+    // اكتمال التحديث — البند ٦-ج) — القيم نفسها التاريخية
+    const val NOTIFICATION_ID = 3001
+
+    const val READY_NOTIFICATION_ID = 3002
 
     fun ensureChannel(context: Context) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager

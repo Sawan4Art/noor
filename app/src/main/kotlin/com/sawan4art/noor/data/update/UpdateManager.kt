@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.io.File
 
 /**
  * مدير التحديثات — منسق السلسلة: فحص عند **كل فتح للتطبيق** + فحص دوري
@@ -76,6 +77,12 @@ object UpdateManager {
         repository = SettingsRepository(appContext)
         scope.launch {
             _dismissedVersion.value = repository.updatePrefs.first().dismissedVersion
+        }
+        // البند ٦-ج — الحذف التلقائي للـAPK المعلّق بعد تأكيد التثبيت:
+        // أول فتحٍ للنسخة الجديدة يمسح الملف ويُلغي الإشعار وينقي البيانات
+        // (والمستقبل MY_PACKAGE_REPLACED يفعل الأمر نفسه لحظة التحديث)
+        scope.launch {
+            runCatching { UpdateInstallRecovery.consumeIfInstalled(appContext) }
         }
     }
 
@@ -217,6 +224,14 @@ object UpdateManager {
     @Volatile
     private var pendingPermissionInfo: UpdateInfo? = null
 
+    /** نسخةٌ تنتظر إذن الكتابة على الأجهزة ٧-٩ لمسار التنزيلات (البند ٦) */
+    @Volatile
+    private var pendingManualInfo: UpdateInfo? = null
+
+    /** طالب إذن الكتابة وقت التشغيل — يسجّله MainActivity (البند ٦-ب) */
+    @Volatile
+    var writePermissionRequester: (() -> Unit)? = null
+
     /**
      * تنزيل النسخة من داخل التطبيق ثم **التثبيت بجلسة PackageInstaller**
      * (v2.4.0 — حزمة التثبيت: «استبدل Intent التثبيت القديم»): اتصال
@@ -230,10 +245,15 @@ object UpdateManager {
         when (val current = _download.value) {
             is DownloadState.Running -> return
             is DownloadState.Installing -> return
-            // الملف جاهز (أو فشل تثبيتٌ سابق والملف باقٍ) — ثبّت مباشرة
+            // الملف جاهز (أو فشل تثبيتٌ سابق والملف باقٍ) — ثبّت مباشرةً،
+            // وإلا فجهازٌ مُتذكَّرُ الفشل يذهب للمسار اليدوي فوراً (البند ٦-د)
             is DownloadState.Done, is DownloadState.InstallFailed -> {
                 if (UpdateInstaller.readyApk(appContext) != null) {
-                    startInstall(info)
+                    if (UpdateInstallRecovery.shouldSkipDirectInstall(appContext)) {
+                        enterManualInstall(info)
+                    } else {
+                        startInstall(info)
+                    }
                     return
                 }
             }
@@ -245,6 +265,9 @@ object UpdateManager {
             UpdateInstaller.openInstallPermissionSettings(appContext)
             return
         }
+        // البند ٦-ج — معلَّقٌ قديمٌ لم يُثبَّت يمضي قبل تنزيلٍ بديلٍ أحدث
+        runCatching { UpdateInstallRecovery.cleanupOldPending(appContext) }
+        pendingManualInfo = null
         _download.value = DownloadState.Running(0)
         scope.launch(Dispatchers.IO) {
             val result = UpdateInstaller.download(appContext, info) { percent ->
@@ -261,7 +284,12 @@ object UpdateManager {
                         _download.value = DownloadState.Done
                         UpdateNotifier.notifyReadyToInstall(appContext, info.versionName)
                         // **v2.4.0 — التثبيت فور الجاهزية** بجلسة PackageInstaller
-                        startInstall(info)
+                        // **البند ٦-د — جهازٌ مُتذكَّر الفشل يذهب للمسار اليدوي**
+                        if (UpdateInstallRecovery.shouldSkipDirectInstall(appContext)) {
+                            enterManualInstall(info)
+                        } else {
+                            startInstall(info)
+                        }
                     }
                     is DownloadState.Failed -> _download.value = result
                     else -> Unit
@@ -285,6 +313,8 @@ object UpdateManager {
                     is UpdateInstaller.InstallResult.Success -> {
                         Log.i(TAG, "التثبيت نجح — النسخة ${info.versionName} على الجهاز")
                         _download.value = DownloadState.Installed
+                        // البند ٦-د — النجاح المباشر يصفّر علامة «تذكّر الجهاز»
+                        UpdateInstallRecovery.resetDirectInstallFailure(appContext)
                     }
                     is UpdateInstaller.InstallResult.PendingUserAction -> {
                         // نافذة تأكيد النظام مفتوحة — الحالة تبقى «جارٍ التثبيت»
@@ -292,14 +322,147 @@ object UpdateManager {
                     }
                     is UpdateInstaller.InstallResult.Failure -> {
                         Log.w(TAG, "التثبيت فشل (كود=${result.statusCode}): ${result.message}")
-                        _download.value = DownloadState.InstallFailed(
-                            message = result.message,
-                            diag = result.diag,
-                            conflict = result.statusCode ==
-                                android.content.pm.PackageInstaller.STATUS_FAILURE_CONFLICT,
-                        )
+                        // البند ٦-د — أول فشلٍ يزرع علامة الجهاز
+                        UpdateInstallRecovery.markDirectInstallFailed(appContext)
+                        // البند ٦-ب — التعافي: التنزيلات + مدير الملفات + إشعار
+                        enterManualInstall(info)
                     }
                 }
+            }
+        }
+    }
+
+    /** كود النسخة من ملف الـAPK نفسه — أساس قرار الحذف التلقائي (٦-ج) */
+    private fun archiveVersionCode(file: File): Int {
+        val info = runCatching {
+            appContext.packageManager.getPackageArchiveInfo(file.absolutePath, 0)
+        }.getOrNull()
+        return info?.let {
+            if (android.os.Build.VERSION.SDK_INT >= 28) {
+                it.longVersionCode.toInt()
+            } else {
+                @Suppress("DEPRECATION")
+                it.versionCode
+            }
+        } ?: 0
+    }
+
+    /**
+     * **البند ٦-ب — مسار مدير الملفات**: النسخة تُحفَظ في مجلد التنزيلات
+     * العام (MediaStore على ١٠+ بلا إذن، وبإذن الكتابة على ٧-٩) ويُنشر
+     * إشعارٌ بزر «فتح مدير الملفات»، وإذا تعذّر الحفظ العام يبقى الملف
+     * الداخلي مع «فتح باستخدام» وعرض اسم الملف والمسار. بيانات الملف
+     * المعلَّق (URI/مسار + versionCode + SHA-256) تُحفَظ للحدف التلقائي.
+     */
+    private fun enterManualInstall(info: UpdateInfo) {
+        val file = UpdateInstaller.readyApk(appContext)
+        if (file == null) {
+            _download.value = DownloadState.Failed(
+                "ملف النسخة غير موجود على الجهاز — اضغط «تحديث الآن» لتنزيله من جديد",
+            )
+            return
+        }
+        _download.value = DownloadState.Installing
+        scope.launch(Dispatchers.IO) {
+            val pendingCode = archiveVersionCode(file)
+            val fileName = UpdateInstallRecovery.downloadsFileName(appContext, info.versionName)
+            when (val saved = UpdateInstallRecovery.saveApkToDownloads(appContext, file, fileName)) {
+                is UpdateInstallRecovery.SaveResult.Saved -> {
+                    // النسخة العامة في التنزيلات هي المرجع المعلَّق —
+                    // والنسخة الداخلية تكرارٌ يُمسح توفيراً للمساحة
+                    runCatching { file.delete() }
+                    UpdateInstallRecovery.recordPending(
+                        appContext,
+                        uri = saved.uri,
+                        path = null,
+                        fileName = saved.fileName,
+                        versionCode = pendingCode,
+                        versionName = info.versionName,
+                        sha256 = info.sha256,
+                    )
+                    UpdateInstallRecovery.notifyManualInstall(appContext, saved.fileName, info.versionName)
+                    _download.value = DownloadState.ManualInstall(
+                        fileName = saved.fileName,
+                        versionName = info.versionName,
+                        pathLabel = "Download/${saved.fileName}",
+                        inPublicDownloads = true,
+                    )
+                }
+                is UpdateInstallRecovery.SaveResult.NeedsWritePermission -> {
+                    // الأجهزة ٧-٩ بلا إذن كتابةٍ — يُطلب من MainActivity
+                    // ويُستكمل الحفظ تلقائياً بعد الردّ (عبر onWritePermissionResult)
+                    pendingManualInfo = info
+                    _download.value = DownloadState.ManualInstall(
+                        fileName = fileName,
+                        versionName = info.versionName,
+                        pathLabel = null,
+                        inPublicDownloads = false,
+                        needsWritePermission = true,
+                    )
+                    val hook = writePermissionRequester
+                    if (hook != null) {
+                        scope.launch { hook() }
+                    } else {
+                        // بلا طريقٍ لطلب الإذن — الملف الداخلي هو البديل فوراً
+                        manualFromPrivate(info, file, pendingCode)
+                    }
+                }
+                is UpdateInstallRecovery.SaveResult.Failed -> {
+                    manualFromPrivate(info, file, pendingCode)
+                }
+            }
+        }
+    }
+
+    /** **بديل التنزيلات غير المتاح**: الملف الداخلي هو المعلَّق مع «فتح باستخدام» */
+    private fun manualFromPrivate(info: UpdateInfo, file: File, pendingCode: Int) {
+        UpdateInstallRecovery.recordPending(
+            appContext,
+            uri = null,
+            path = file.absolutePath,
+            fileName = file.name,
+            versionCode = pendingCode,
+            versionName = info.versionName,
+            sha256 = info.sha256,
+        )
+        UpdateInstallRecovery.notifyManualInstall(appContext, file.name, info.versionName)
+        _download.value = DownloadState.ManualInstall(
+            fileName = file.name,
+            versionName = info.versionName,
+            pathLabel = file.absolutePath,
+            inPublicDownloads = false,
+        )
+    }
+
+    /** زر «فتح مدير الملفات» في الحوار/البطاقة — أو بدائله عند غيابه */
+    fun openManualInstallLocation() {
+        if (!initialized) return
+        scope.launch(Dispatchers.IO) {
+            val opened = UpdateInstallRecovery.openApkInDownloads(appContext)
+            Log.i(TAG, "فتح مدير الملفات: $opened")
+        }
+    }
+
+    /** زر «منح صلاحية التخزين» — يُعيد محاولة الحفظ في التنزيلات (٦-ب) */
+    fun requestWritePermissionForManualInstall() {
+        if (!initialized) return
+        val info = pendingManualInfo ?: return
+        enterManualInstall(info)
+    }
+
+    /** ردّ MainActivity على إذن الكتابة (٧-٩) — استكمالٌ تلقائيٌّ للمسار */
+    fun onWritePermissionResult(granted: Boolean) {
+        val info = pendingManualInfo ?: return
+        if (granted) {
+            enterManualInstall(info)
+        } else {
+            val file = UpdateInstaller.readyApk(appContext)
+            if (file != null) {
+                manualFromPrivate(info, file, archiveVersionCode(file))
+            } else {
+                _download.value = DownloadState.Failed(
+                    "تعذّر حفظ النسخة في التنزيلات — أعد «تحديث الآن» للمحاولة من جديد",
+                )
             }
         }
     }

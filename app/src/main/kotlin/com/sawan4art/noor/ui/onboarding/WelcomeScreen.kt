@@ -67,7 +67,14 @@ private data class WelcomePage(
     val points: List<String>,
 )
 
-private fun pages(): List<WelcomePage> = listOf(
+/**
+ * صفحات الترحيب — **مثبتة تُكملها صفحةٌ حيّة تتغير مع كل إصدار**
+ * (البند ٤ توجيه المالك 2026-12-31: «محتواها ثابت — حدّثه ليتغير/يتطور
+ * مع الإصدارات كما في ما الجديد»): صفحة «جديد هذه النسخة» تُبنى من
+ * قائمة المميزات نفسها التي تعرضها لوحة ما الجديد، وبها شارة رقم
+ * الإصدار — فلا عودةَ لمحتوىً جامد مهما تقدمت النسخ.
+ */
+private fun pages(versionName: String, highlights: List<String>): List<WelcomePage> = listOf(
     WelcomePage(
         icon = NoorIcons.Mosque,
         title = "أهلاً بك في نور المسلم",
@@ -109,6 +116,14 @@ private fun pages(): List<WelcomePage> = listOf(
         ),
     ),
     WelcomePage(
+        icon = NoorIcons.Update,
+        title = "جديد هذه النسخة",
+        subtitle = "أبرز ما وصل مع الإصدار $versionName — وكل تحديثٍ قادم سيحمل صفحةً من عنده",
+        points = highlights.take(3).ifEmpty {
+            listOf("تحسينات وإصلاحات عامة في كل أقسام التطبيق")
+        },
+    ),
+    WelcomePage(
         icon = NoorIcons.Palette,
         title = "كما تحب أنت",
         subtitle = "لون التطبيق واللون الأساسي من عشرين لوناً، ومظهر ليلي بنقلة شمسٍ وقمر، وويدجتات خمسة للشاشة الرئيسية بهويّتك.",
@@ -121,11 +136,17 @@ private fun pages(): List<WelcomePage> = listOf(
 )
 
 @Composable
-fun WelcomeScreen(onFinish: () -> Unit) {
+fun WelcomeScreen(
+    /** رقم النسخة المعروض في صفحة «جديد هذه النسخة» — الافتراضي النسخة الحالية */
+    versionName: String = com.sawan4art.noor.BuildConfig.VERSION_NAME,
+    /** مميزات النسخة — نفس قائمة ما الجديد فيتطور المحتوى مع كل بناء */
+    highlights: List<String> = com.sawan4art.noor.ui.onboarding.WhatsNew.highlights,
+    onFinish: () -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val pages = remember { pages() }
+    val pages = remember(versionName, highlights) { pages(versionName, highlights) }
     val pagerState = rememberPagerState(pageCount = { pages.size })
     val isLast = pagerState.currentPage == pages.lastIndex
 
@@ -139,19 +160,25 @@ fun WelcomeScreen(onFinish: () -> Unit) {
             )
             .statusBarsPadding(),
     ) {
-        // تخطي — يعلو من أول صفحة
-        Text(
-            text = "تخطي",
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold,
-            color = scheme.onSurfaceVariant,
+        // تخطي — يعلو من أول صفحة — **تباين أعلى** (البند ٤): لون السطح
+        // الكامل بدل النصف المُعتَم الذي كان يذوب في الخلفية
+        Surface(
+            onClick = onFinish,
+            shape = RoundedCornerShape(12.dp),
+            color = scheme.surface.copy(alpha = 0.85f),
+            border = BorderStroke(1.dp, scheme.outline.copy(alpha = 0.45f)),
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(20.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .clickable { onFinish() }
-                .padding(horizontal = 10.dp, vertical = 4.dp),
-        )
+                .padding(20.dp),
+        ) {
+            Text(
+                text = "تخطي",
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold,
+                color = scheme.onSurface,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            )
+        }
 
         Column(
             modifier = Modifier.fillMaxSize(),
@@ -180,7 +207,8 @@ fun WelcomeScreen(onFinish: () -> Unit) {
                             .clip(CircleShape)
                             .background(
                                 if (active) scheme.primary
-                                else scheme.onSurfaceVariant.copy(alpha = 0.35f),
+                                // **البند ٤ — نقاط الصفحات أوضح**
+                                else scheme.onSurfaceVariant.copy(alpha = 0.55f),
                             ),
                     )
                 }
@@ -272,7 +300,8 @@ private fun WelcomePageContent(page: WelcomePage) {
             modifier = Modifier
                 .size(104.dp)
                 .clip(RoundedCornerShape(32.dp))
-                .background(scheme.primary.copy(alpha = 0.12f)),
+                // **البند ٤ — تباين أعلى**: خلفية الأيقونة أوضح
+                .background(scheme.primary.copy(alpha = 0.18f)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -294,7 +323,9 @@ private fun WelcomePageContent(page: WelcomePage) {
         Text(
             text = page.subtitle,
             style = MaterialTheme.typography.bodyMedium,
-            color = scheme.onSurfaceVariant,
+            // **البند ٤ — تباين أعلى**: لون السطح الكامل بدل
+            // onSurfaceVariant الشفاف الذي كان يذوب في التدرج
+            color = scheme.onSurface.copy(alpha = 0.85f),
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(22.dp))

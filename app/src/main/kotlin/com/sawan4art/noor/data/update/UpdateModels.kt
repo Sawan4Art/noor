@@ -115,6 +115,25 @@ sealed interface DownloadState {
     /** ثُبّت بنجاح — حتى إعادة الفتح التالية تختفي الحالة */
     data object Installed : DownloadState
 
+    /**
+     * **البند ٦ — التثبيت اليدوي من التنزيلات**: التثبيت المباشر فشل
+     * (أو تخطّاه الجهازُ المُتذكَّر)، فحُفظت النسخة في مجلد التنزيلات
+     * العام ويُفتح مديرُ الملفات عليها — أو بقيت داخلياً مع «فتح
+     * باستخدام» حين يتعذر الحفظ العام.
+     */
+    data class ManualInstall(
+        /** اسم الملف الظاهر (في التنزيلات أو الداخلي) */
+        val fileName: String,
+        /** رقم النسخة المعروضة */
+        val versionName: String,
+        /** وصف المسار الظاهر — Download/… أو المسار الداخلي الكامل */
+        val pathLabel: String?,
+        /** true = النسخة في التنزيلات العامة (زر «فتح مدير الملفات») */
+        val inPublicDownloads: Boolean,
+        /** true = تنتظر إذن الكتابة على الأجهزة ٧-٩ قبل الحفظ العام */
+        val needsWritePermission: Boolean = false,
+    ) : DownloadState
+
     /** فشل التنزيل (شبكة/مساحة) — بإعادة المحاولة من الزر نفسه */
     data class Failed(val message: String) : DownloadState
 }

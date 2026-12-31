@@ -117,11 +117,18 @@ fun NoorApp(
     // فلا شيء فوقه يلمس أزراره، والمنع الإجباري المحلي في الViewModel
     // (whatsNewDismissed) يغلق الشاشة في الومضة نفسها رياضياً بغضّ
     // النظر عن أي جهازٍ أو تأخير قراءة
-    val whatsNewOnboarding by viewModel.onboardingDone.collectAsStateWithLifecycle()
     val whatsNewDismissed by viewModel.whatsNewDismissed.collectAsStateWithLifecycle()
     val whatsNewUiState by viewModel.uiState.collectAsStateWithLifecycle()
-    if (!whatsNewDismissed &&
-        whatsNewOnboarding == true &&
+    // **البند ٣ — علاج الومضة** (توجيه المالك 2026-12-31: «تظهر عند كل
+    // فتح للتطبيق لجزء من الثانية ثم تختفي»): الشرط كله من مصدرٍ واحدٍ
+    // — إعدادات uiState نفسها — فتسلسل التحميل الافتراضي (whatsNewSeen=0)
+    // لا يلتقي أبداً مع onboardingDone=true القادمة من تدفقٍ آخر في
+    // لحظةٍ سابقة؛ الحوار يظهر فقط حين تحمل الإعداداتُ المحمّلةُ فعلاً
+    // onboardingDone=true وwhatsNewSeen أقلّ من كود النسخة الحالي —
+    // أي مرةً واحدةً عند أول فتحٍ بعد تثبيت تحديثٍ جديد حصراً
+    if (
+        !whatsNewDismissed &&
+        whatsNewUiState.settings.onboardingDone &&
         whatsNewUiState.settings.whatsNewSeen <
         com.sawan4art.noor.BuildConfig.VERSION_CODE
     ) {
@@ -417,9 +424,11 @@ private fun NoorRoot(
 
             // ===== المزلاج فوق كل شيء — السائل والتوهج الخافت والأيقونة والإيماءة =====
             // في الرئيسية فقط (بطلب المالك) — بقية الصفحات بلا أيقونة ولا طبقة،
-            // **ويُخفى كلياً ما دامت شاشة الخطبة الكاملة مفتوحة** — لا يظهر
-            // ولا يأخذ مساحة ولا يتداخل مع العنوان (أمر المالك 2026-12-26)
-            if (onHome && !khutbahOpen) {
+            // **ويُخفى كلياً ما دامت شاشة الخطبة الكاملة مفتوحة أو محرر الخطبة
+            // الكامل مفتوحاً** — لا يظهر ولا يأخذ مساحة ولا يتداخل مع العنوان
+            // (أمر المالك 2026-12-26؛ **والبند ٢ 2026-12-31**: المحرر من كل
+            // مسارات دخوله — من شاشة العرض ومن القائمة العادية — يخفيه أيضاً)
+            if (onHome && !khutbahOpen && !khutbahEditorOpen) {
                 NoorTheme(
                     themeMode = uiState.settings.themeMode,
                     accent = accent,

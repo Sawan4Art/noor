@@ -137,6 +137,43 @@ class ManifestContractTest {
         )
     }
 
+    /**
+     * عقد البند ٦ (توجيه المالك 2026-12-31 — آلية التحديث الداخلي):
+     * مسار مدير الملفات عند فشل التثبيت المباشر يحفظ النسخة في مجلد
+     * التنزيلات العام — على الأجهزة ٧-٩ بإذن الكتابة وقت التشغيل معلَنٌ
+     * بmaxSdkVersion=28 (أندرويد ١٠+ يكفيه MediaStore.Downloads بلا أي
+     * إذن)، ومستقبِل اكتمال التحديث مسجَّل بلا تصديرٍ لحذف الملف
+     * تلقائياً فور اكتمال التثبيت.
+     */
+    @Test
+    fun `أذونات ومستقبل مسار مدير الملفات للتحديث معلنة`() {
+        val writes = manifest.getElementsByTagName("uses-permission").let { nodes ->
+            (0 until nodes.length).map { nodes.item(it) as Element }
+                .filter { it.getAttribute("android:name") == "android.permission.WRITE_EXTERNAL_STORAGE" }
+        }
+        assertTrue("WRITE_EXTERNAL_STORAGE مفقودة لمسار التنزيلات (٧-٩)", writes.isNotEmpty())
+        assertEquals(
+            "إذن الكتابة يجب أن ينتهي عند SDK 28 — أندرويد ١٠+ بلا أي إذن تخزين",
+            "28",
+            writes.first().getAttribute("android:maxSdkVersion"),
+        )
+        // ولا قراءةٍ للتخزين العام في أي حال (عقد alpha48 الباقي)
+        val present = permissions()
+        assertFalse(
+            "READ_EXTERNAL_STORAGE تعود خطأً",
+            "android.permission.READ_EXTERNAL_STORAGE" in present,
+        )
+        val cleanup = component("receiver", ".data.update.UpdateInstallCleanupReceiver")
+        assertEquals("false", cleanup.getAttribute("android:exported"))
+        val actions = cleanup.getElementsByTagName("action").let { nodes ->
+            (0 until nodes.length).map { (nodes.item(it) as Element).getAttribute("android:name") }
+        }
+        assertTrue(
+            "فلتر MY_PACKAGE_REPLACED ناقص — الحذف التلقائي بعد التثبيت معطّل — وجدنا: $actions",
+            "android.intent.action.MY_PACKAGE_REPLACED" in actions,
+        )
+    }
+
     @Test
     fun `مكمّلات الكفاءة معلنة — إشعال الشاشة واستثناء توفير البطارية`() {
         val present = permissions()
