@@ -737,6 +737,8 @@ fun KhutbahDisplaySheet(
     /** فتح العارض المكبَّر لصورة الخطبة — البند ٤ من أمر المالك 2026-12-28 */
     onZoomImage: (String) -> Unit,
     onDismiss: () -> Unit,
+    /** vc50146 البند ٤: فتح محرر خطبة الجمعة مباشرةً من سطر «اضغط لكتابة الخطبة الآن» */
+    onOpenEditor: () -> Unit,
 ) {
     val accent = MaterialTheme.colorScheme.primary
     val context = LocalContext.current
@@ -776,15 +778,17 @@ fun KhutbahDisplaySheet(
             // الترويسة: زر الإغلاق فقط (أمر المالك 2026-12-26) — النصان
             // التوضيحيان حُذفا وزرا الزوم نُقلا إلى أسفل الإطار، فتُستغَل
             // المساحة العلوية المتحررة كلها لتكبير الإطار لأعلى
+            // vc50146 البند ٥: زر الإكس أصغر — رمزه وحاويته وحشوُ الترويسة
+            // حوله — كي تُستغلّ المساحة العلوية أكثرَ للإطار
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
                     modifier = Modifier
-                        .size(30.dp)
+                        .size(24.dp)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.14f))
                         .clickable(onClick = onDismiss),
@@ -794,12 +798,12 @@ fun KhutbahDisplaySheet(
                         imageVector = Icons.Filled.Close,
                         contentDescription = "إغلاق",
                         tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(13.dp),
                     )
                 }
             }
 
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(2.dp))
 
             // **الإطار الثابت** — أمر المالك 2026-12-25: «يجب ألا يتأثر
             // الإطار بحجم النص إطلاقاً؛ يبقى الإطار ثابت الأبعاد والموضع،
@@ -812,7 +816,10 @@ fun KhutbahDisplaySheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    // vc50146 البند ٥ — الإطار يمتدّ لأعلى أكثر: الحشوة
+                    // العلوية للصندوق ١٠→٤dp فتُستغلّ المساحة العلوية كلها
+                    .padding(horizontal = 16.dp)
+                    .padding(top = 4.dp, bottom = 10.dp),
             ) {
                 Surface(
                     shape = RoundedCornerShape(18.dp),
@@ -859,41 +866,71 @@ fun KhutbahDisplaySheet(
                                 Spacer(Modifier.height(12.dp))
                             }
                             val empty = savedTitle.isBlank() && savedText.isBlank() && savedImages.isEmpty()
-                            val displayText = if (empty) {
-                                "لم تُجهَّز خطبة الجمعة بعد — جهّزها من الإعدادات.\n" +
-                                    "خطبة الجمعة: اكتبها أو اعتمد خطبةً جاهزة، ثم تُعرض هنا يوم الجمعة."
+                            if (empty) {
+                                // vc50146 البند ٤ — النصان الجديدان بدل الجمل القديمة:
+                                // سطرُ بيانٍ «لم تُجهَّز خطبة الجمعة بعد» ثم سطرُ
+                                // فعلٍ قابلٌ للضغط يفتح محرر خطبة الجمعة مباشرةً
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 24.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    Text(
+                                        text = "لم تُجهَّز خطبة الجمعة بعد",
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontSize = MaterialTheme.typography.bodyMedium.fontSize * textScale,
+                                            lineHeight = (KHUTBAH_BODY_LINE_SP * textScale).sp,
+                                        ),
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                    Spacer(Modifier.height(10.dp))
+                                    Text(
+                                        text = "اضغط لكتابة الخطبة الآن",
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            fontSize = MaterialTheme.typography.bodyMedium.fontSize * textScale,
+                                            lineHeight = (KHUTBAH_BODY_LINE_SP * textScale).sp,
+                                        ),
+                                        fontWeight = FontWeight.Bold,
+                                        color = accent,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .clickable(onClick = onOpenEditor)
+                                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    )
+                                }
                             } else {
-                                savedText.trim().ifBlank { "الخطبة صورٌ فقط — انظر الصور أعلاه" }
+                                // الآيات من المصدر العثماني الموثوق: الشرائح تُقطع
+                                // وتُحسم من قاعدة الطبعة عبر KhutbahAyahStyler —
+                                // قبل اكتمال القراءة تُعرض كما كُتبت ثم تُرقَّى
+                                // لحظة الوصول (كاش دائم فلا قراءة ثانية)
+                                val displayText = savedText.trim().ifBlank { "الخطبة صورٌ فقط — انظر الصور أعلاه" }
+                                val segments = remember(displayText, ayahs) {
+                                    KhutbahAyahStyler.stylize(displayText, ayahs)
+                                }
+                                val annotated = remember(segments, textScale, accent, muted) {
+                                    khutbahAnnotated(segments, textScale, accent, muted)
+                                }
+                                Text(
+                                    text = annotated,
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontSize = MaterialTheme.typography.bodyMedium.fontSize * textScale,
+                                        // ارتفاعُ سطرٍ مُرحى كي لا تُقصّ الحركاتُ
+                                        // العثمانيةُ العاليةُ أسطرَ الآيات عند الزوم
+                                        lineHeight = (KHUTBAH_BODY_LINE_SP * textScale).sp,
+                                    ),
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    // ضبطُ الفقرات على الحدَّين معاً (RTL) — فلا
+                                    // هامشٌ يغِبّ عن جهةٍ ولا نصٌّ يلاصق البرواز
+                                    textAlign = TextAlign.Justify,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
                             }
-                            // الآيات من المصدر العثماني الموثوق: الشرائح تُقطع
-                            // وتُحسم من قاعدة الطبعة عبر KhutbahAyahStyler —
-                            // قبل اكتمال القراءة تُعرض كما كُتبت ثم تُرقَّى
-                            // لحظة الوصول (كاش دائم فلا قراءة ثانية)
-                            val segments = remember(displayText, ayahs) {
-                                KhutbahAyahStyler.stylize(displayText, ayahs)
-                            }
-                            val annotated = remember(segments, textScale, accent, muted) {
-                                khutbahAnnotated(segments, textScale, accent, muted)
-                            }
-                            Text(
-                                text = annotated,
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontSize = MaterialTheme.typography.bodyMedium.fontSize * textScale,
-                                    // ارتفاعُ سطرٍ مُرحى كي لا تُقصّ الحركاتُ
-                                    // العثمانيةُ العاليةُ أسطرَ الآيات عند الزوم
-                                    lineHeight = (KHUTBAH_BODY_LINE_SP * textScale).sp,
-                                ),
-                                fontWeight = FontWeight.Bold,
-                                color = if (empty) {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                                // ضبطُ الفقرات على الحدَّين معاً (RTL) — فلا
-                                // هامشٌ يغِبّ عن جهةٍ ولا نصٌّ يلاصق البرواز
-                                textAlign = TextAlign.Justify,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
                             Spacer(Modifier.height(8.dp))
                         }
                         // شريط زوم الخط — أسفل الإطار من الداخل (أمر المالك 2026-12-26):
@@ -2982,16 +3019,20 @@ internal fun SheetChip(
     enabled: Boolean = true,
     /** سطرٌ واحدٌ بلا لفٍّ — يمنع كسر الكلمات مثل «أسف/ل» في الأزرار الضيقة */
     singleLine: Boolean = false,
-    /** ارتفاعٌ صريحٌ موحّد لكل أزرار الصف الواحد */
+    /** ارتفاعٌ موحّد لكل أزرار الصف الواحد — أدنى ارتفاعٍ لا ثابت (vc50146 البند ١) */
     chipHeight: Dp? = null,
     onClick: () -> Unit,
 ) {
     Box(
         modifier = modifier
-            .then(if (chipHeight != null) Modifier.height(chipHeight) else Modifier)
+            // vc50146 البند ١ — العلاج المطلوب: heightIn(min) بدل الارتفاع
+            // الثابت؛ فالنصّ الطويل أو الخطّ النظامي الكبير يوسّع الرقاقة
+            // ارتفاعاً بدل أن يُؤكَلَ نصُّها داخل صندوقٍ ضيقٍ ثابت
+            .then(if (chipHeight != null) Modifier.heightIn(min = chipHeight) else Modifier)
             .clip(RoundedCornerShape(14.dp))
             .background(if (filled) accent else MaterialTheme.colorScheme.outline.copy(alpha = 0.10f))
             .clickable(enabled = enabled, onClick = onClick)
+            // الحشو الرأسي هو راحةُ النصّ الحقيقية — لا صندوقٌ يضغطه
             .padding(horizontal = 14.dp, vertical = 9.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -3002,7 +3043,11 @@ internal fun SheetChip(
             } else {
                 MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 0.85f else 0.35f)
             },
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelSmall.copy(
+                // vc50146 البند ١ — lineHeight صريحٌ ثابتُ القياس فلا
+                // يتقلّص تحت نصٍّ مُركَّبٍ، وmaxLines مضبوطةٌ أدناه
+                lineHeight = 16.sp,
+            ),
             fontWeight = FontWeight.Medium,
             textAlign = TextAlign.Center,
             maxLines = if (singleLine) 1 else Int.MAX_VALUE,
@@ -3020,16 +3065,18 @@ internal fun SheetChipIcon(
     accent: Color,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    /** أدنى ارتفاعٍ لا ثابت — كSheetChip نفسها (vc50146 البند ١) */
     chipHeight: Dp? = null,
     onClick: () -> Unit,
 ) {
     Box(
         modifier = modifier
-            .then(if (chipHeight != null) Modifier.height(chipHeight) else Modifier)
+            .then(if (chipHeight != null) Modifier.heightIn(min = chipHeight) else Modifier)
             .clip(RoundedCornerShape(14.dp))
             .background(if (filled) accent else MaterialTheme.colorScheme.outline.copy(alpha = 0.10f))
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
+            // الحشو ٧ رأسياً مع الأيقونة ٢٠ = ٣٤dp بالمقاس الموحّد نفسه
+            .padding(horizontal = 10.dp, vertical = 7.dp),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -3040,7 +3087,8 @@ internal fun SheetChipIcon(
             } else {
                 MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 0.85f else 0.35f)
             },
-            modifier = Modifier.size(16.dp),
+            // vc50146 البند ٣ — السهمان أعلى/أسفل أكبر قليلاً: ١٦→٢٠dp
+            modifier = Modifier.size(20.dp),
         )
     }
 }

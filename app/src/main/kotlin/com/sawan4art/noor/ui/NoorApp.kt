@@ -792,6 +792,13 @@ private fun NoorBody(
                 savedImages = khutbahImages,
                 onZoomImage = onZoomKhutbahImage,
                 onDismiss = { onKhutbahOpenChange(false) },
+                // vc50146 البند ٤ — سطر «اضغط لكتابة الخطبة الآن» في الشاشة
+                // الفارغة يغلق العرض ويفتح محرر خطبة الجمعة مباشرةً (بلا بذرة
+                // — خطبة اليوم كما هي، كما يفعل زر الكتابة في مركز الخطبة)
+                onOpenEditor = {
+                    onKhutbahOpenChange(false)
+                    onOpenKhutbahEditor(null)
+                },
             )
         }
 
