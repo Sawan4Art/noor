@@ -56,7 +56,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), c
     private val geocoder = CityGeocoder()
 
     val settings: StateFlow<NoorSettingsState> = repository.settings
-        .stateIn(viewModelScope, SharingStarted.Eagerly, NoorSettingsState())
+        .stateIn(viewModelScope, SharingStarted.Eagerly, com.sawan4art.noor.data.ThemeSnapshot.initialState())
 
     /** تفضيلات الأذان والإقامة — مصدر الإعدادات الجديدة */
     val adhanPrefs: StateFlow<AdhanPrefs> = repository.adhanPrefs
@@ -112,7 +112,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), c
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), System.currentTimeMillis())
 
     data class HomeUiState(
-        val settings: NoorSettingsState = NoorSettingsState(),
+        // **مرآة الثيم المتزامنة** (البند ١): الافتتاض من الثيم المحفوظ
+        // المتزامن لا الافتراضي — فأول إطارٍ يُرسم بالثيم الصحيح بلا ومضة
+        val settings: NoorSettingsState = com.sawan4art.noor.data.ThemeSnapshot.initialState(),
         val nowMillis: Long = System.currentTimeMillis(),
         /** رسالة تحديد الموقع الأخيرة — null = لا رسالة (v1.102) */
         val locationMessage: String? = null,
@@ -127,7 +129,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), c
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5_000),
-        HomeUiState(NoorSettingsState(), System.currentTimeMillis()),
+        // **مرآة الثيم المتزامنة** (البند ١) — أول قيمةٍ للمصدر من الثيم المحفوظ
+        HomeUiState(com.sawan4art.noor.data.ThemeSnapshot.initialState(), System.currentTimeMillis()),
     )
 
     /** حالة تحديد الموقع الجاري (لعرض دوّار على الزر) */

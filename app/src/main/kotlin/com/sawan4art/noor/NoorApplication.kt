@@ -39,6 +39,11 @@ class NoorApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         CrashLog.install(this)
+        // **مرآة الثيم المتزامنة** (توجيه المالك 2027-01-01 البند ١) —
+        // قراءة الوضع المحفوظ **قبل أول رسمٍ للواجهة** كي تولد حالة
+        // التركيب الابتدائية من الثيم المحفوظ لا الافتراضي فلا ومضةٍ
+        // عند فتح التطبيق
+        com.sawan4art.noor.data.ThemeSnapshot.load(this)
         UpdateManager.init(this)
         UpdateNotifier.ensureChannel(this)
         UpdateWorker.schedule(this)

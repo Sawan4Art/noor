@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -209,6 +210,14 @@ import kotlin.math.sin
 
 /** المساحة المحجوزة أسفل الشاشة قبل شريط التنقل السائل (١٨+٧٦dp — alpha45) */
 private val NAV_BAR_CLEAR = 94.dp
+
+/**
+ * **الفراغ السفلي الإضافي فوق حجز شريط التنقل في الشاشة الكاملة**
+ * (توجيه المالك 2027-01-01 البند ٢: «أضف فراغاً سفلياً إضافياً أكبر من
+ * حدود شريط التنقل السفلي بحوالي 1 سم») — ١سم ≈ ٦٣dp (١٦٠dp لكل ٢٫٥٤سم)
+ * مقرَّبٌ إلى ٦٤dp.
+ */
+private val EXTRA_BOTTOM_GAP = 64.dp
 
 /**
  * خلفية بطاقات المصحف — من الثيم نفسه (توجيه المالك alpha60: «خلي شكل
@@ -514,6 +523,17 @@ fun MushafScreen(
         MushafPlayer.play(context, reciterId, sura, sequence, loop)
     }
 
+    // **v2.5.4 — الهامش العلوي بلا جمعٍ مزدوج** (البند ٥): حشوة أعلى
+    // الصفحة = الأعلى بين شريط الحالة والثقب (max لا مجموع) — فالإطار
+    // الزخرفي يقترب من أعلى الشاشة بقدر ما يقتضيه الثقب فقط ولا يتغطى
+    // ولا يُقص، والأجهزة بلا ثقب فحشوتها ارتفاع شريط الحالة نفسه
+    val mushafTopInset = with(density) {
+        maxOf(
+            WindowInsets.safeDrawing.only(WindowInsetsSides.Top).getTop(density),
+            WindowInsets.displayCutout.only(WindowInsetsSides.Top).getTop(density),
+        ).toDp()
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -537,18 +557,15 @@ fun MushafScreen(
                 // والإطار الأخضر كاملين بلا أي قص — أجهزةٌ بلا ثقب
                 // لا يتغيّر لديها شيء (الإزاحة صفر) والأسفل يبقى بكامل
                 // الشاشة كما في v1.83
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
-                // **v2.5.0 — تكيف ثقب الكاميرا** (بلاغ المالك: «تقصير حدود
-                // صفحة المصحف تلقائياً لتناسب الشاشة ذات ثقب الكاميرا
-                // لتجنب قصّ النص أو ضعف الوضوح») — بعض الأجهزة لا تبلّغ
-                // الثقبَ ضمن safeDrawing في الغمر، فحشوةُ displayCutout
-                // الصريحة (أعلى + جانبي الشاشة) تضمن أن حدود الصفحة
-                // تتقصّر تلقائياً بعيداً عن الثقب — والأجهزة بلا ثقب
-                // تعيد صفراً فلا يتغيّر لديها شيء
+                // **v2.5.4 (البند ٥)** — الحشوة العلوية واحدةٌ بقيمة أعلى
+                // (safeDrawing ∪ displayCutout) بدل سلسلتين متتابعتين:
+                // الجمعُ المزدوج للحشوتين كان يدفع الإطار أسفلَ الشاشة
+                // أكثر من الثقب بقدرٍ لا يلزم — والقيمة الآن بالضبط
+                // ارتفاع الثقب/شريط الحالة، وجانبا الشاشة حشوة الثقب
+                // الصريحة كما هي
+                .padding(top = mushafTopInset)
                 .windowInsetsPadding(
-                    WindowInsets.displayCutout.only(
-                        WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
-                    ),
+                    WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal),
                 )
                 // الغمر (v1.83 بلاغ المالك: «عايز بقا تكون صفحه المصحف
                 // بكامل الشاشه») — صفحة القراءة تصل لحافة الشاشة السفلى
@@ -1054,7 +1071,9 @@ private fun MushafPage(
             imgH = bmp.height.toFloat(),
             cropX0 = crop?.first ?: 0f,
             cropX1 = crop?.second ?: MushafGeometry.REF_W,
-            cropY0 = MushafGeometry.TOP_CROP_REF,
+            // **v2.5.4 — قصّ الهامش العلوي الزائد** (البند ٥): الرسم من
+            // فوق الهامش الورقي الداخلي وبأدنى الأمان تحت الإطار المزخرف
+            cropY0 = MushafGeometry.cropY0(page),
             viewW = viewSize.width.toFloat(),
             viewH = viewSize.height.toFloat(),
             // قصّ شريط رقم الصفحة الأصفر (v1.83) — والرقم رقاقةٌ زجاجية
@@ -1062,148 +1081,151 @@ private fun MushafPage(
         )
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            // **v2.1.4 — خلفية ورق المصحف الكريمي المتدرجة** (بلاغ المالك:
-            // «تغيير الخلفية البيضاء لصفحات المصحف لتكون مطابقة تماماً
-            // للصورة المرفقة — اللون الكريمي المتدرج») — تدرجٌ كريميٌّ
-            // كورق الطبعة، وحدود القص (crop) تبقى كما هي بالضبط
-            .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFFF8F2E4), Color(0xFFEFE5CD)),
-                ),
-            )
-            .onSizeChanged { viewSize = it }
-            // الزوم بالقرص أُلغي من أصله (alpha63 — بلاغ المالك: «امنع
-            // التكبير و التصغير في صفحات المصحف») — الصفحة تُعرض دوماً
-            // بحجمها الكامل ولا إيماءة تكبيرٍ تستقبلها أصلاً.
-            // ===== الضغط المطوّل ثم السحب — تحديد آيات متتابعة بإيماءة
-            // واحدة: «عايز يبقى في امكانيه تحديد عده ايات مع بعضها» =====
-            .pointerInput(page, bitmap, segments, viewSize) {
-                var dragging = false
-                var lastPos = Offset.Zero
-                detectDragGesturesAfterLongPress(
-                    onDragStart = { pos ->
-                        dragging = false
-                        val segs = segments ?: return@detectDragGesturesAfterLongPress
-                        val t = transform ?: return@detectDragGesturesAfterLongPress
-                        val (gx, gy) = glyphAt(t, pos, zoom, viewSize)
-                        MushafSelectionOps.hit(segs, gx, gy)?.let { ayah ->
-                            // **قواعد الإزالة (بلاغ المالك 2026-11-11):**
-                            // الضغطة المطوّلة على آيةٍ محدّدةٍ:
-                            // — آيةً واحدةً محدّدة: يُمسح التحديد كلياً
-                            // — من مُدىٍ متعدد: تُسقط الآية وحدها
-                            val sel = selection
-                            if (MushafSelectionOps.contains(sel, ayah)) {
-                                if (sel!!.isSingle) {
-                                    onClearSelection()
-                                } else {
-                                    onRemoveSingleAyah(ayah)
-                                }
-                                return@detectDragGesturesAfterLongPress
-                            }
-                            onLongPressAyah(ayah)
-                            lastPos = pos
-                            dragging = true
-                        }
-                    },
-                    onDrag = { change, _ ->
-                        if (!dragging) return@detectDragGesturesAfterLongPress
-                        change.consume()
-                        lastPos = change.position
-                        val segs = segments ?: return@detectDragGesturesAfterLongPress
-                        val t = transform ?: return@detectDragGesturesAfterLongPress
-                        val (gx, gy) = glyphAt(t, lastPos, zoom, viewSize)
-                        MushafSelectionOps.hit(segs, gx, gy)?.let { onDragExtendAyah(it) }
-                    },
-                    onDragEnd = {
-                        if (dragging) {
-                            dragging = false
-                            onDragEndAyah(lastPos)
-                        }
-                    },
-                    onDragCancel = { dragging = false },
-                )
-            }
-            // ===== النقر يمدّ المُدى الحالي، والنقرة المزدوجة تقلب الزوم
-            // بين ١× و٢٫٥× حول نقطة الضغطة =====
-            .pointerInput(page, bitmap, segments, viewSize, selection != null) {
-                detectTapGestures(
-                    // النقرة على آيةٍ تمدّ المُدى حتى الآية الجديدة (٥٠ ← ٥٥)
-                    onTap = { pos ->
-                        if (selection != null) {
-                            val segs = segments ?: return@detectTapGestures
-                            val t = transform ?: return@detectTapGestures
-                            val (gx, gy) = glyphAt(t, pos, zoom, viewSize)
-                            MushafSelectionOps.hit(segs, gx, gy)?.let { onTapAyah(it, pos) }
-                        }
-                    },
-                )
-            },
-        contentAlignment = Alignment.Center,
+    Column(
+        modifier = Modifier.fillMaxSize(),
     ) {
-        val bmp = bitmap
-        val t = transform
-        // لون إبراز التلاوة الجارية — أعمق من شفافية التحديد بنفس لون
-        // الثيم، ويُحسب هنا في التركيب لا داخل كانفس الرسم
-        val playingColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-        if (bmp != null && t != null) {
-            // **v2.5.0 — منطقة المعلومات أسفل الصفحة** بالأماكن الثلاثة
-            // المطلوبة من المالك: اسم السورة أقصى اليمين، رقم الصفحة
-            // في المنتصف، ورقم الجزء + الحزب أقصى اليسار — وفق تقسيم
-            // المصاحف المطبوعة، وبيانات الجزء والحزب تُحسب محلياً من
-            // صفحات البدايات، واسم السورة من فهرس البدايات المُكاش
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .padding(bottom = 4.dp),
-                contentAlignment = Alignment.BottomCenter,
-            ) {
-                MushafPageInfoBar(context = context, page = page)
+        // مساحة الرسم — مربعٌ مرجَّحٍ فوق الشريط السفلي، وقياسُها هو
+        // مرجع التحويل والإيماءات كي يمتدّ الامتداد على الصفحة وحدها
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                // **البند ٤ (توجيه المالك 2027-01-01)** — الصفحة في مربعٍ
+                // مرجَّحٍ فتُحجز مساحةُ الشريط السفلي الحقيقي تحت دليل
+                // ألوان التجويد
+                .weight(1f)
+                // **v2.1.4 — خلفية ورق المصحف الكريمي المتدرجة** (بلاغ المالك:
+                // «تغيير الخلفية البيضاء لصفحات المصحف لتكون مطابقة تماماً
+                // للصورة المرفقة — اللون الكريمي المتدرج») — تدرجٌ كريميٌّ
+                // كورق الطبعة، وحدود القص (crop) تبقى كما هي بالضبط
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color(0xFFF8F2E4), Color(0xFFEFE5CD)),
+                    ),
+                )
+                .onSizeChanged { viewSize = it }
+                // الزوم بالقرص أُلغي من أصله (alpha63 — بلاغ المالك: «امنع
+                // التكبير و التصغير في صفحات المصحف») — الصفحة تُعرض دوماً
+                // بحجمها الكامل ولا إيماءة تكبيرٍ تستقبلها أصلاً.
+                // ===== الضغط المطوّل ثم السحب — تحديد آيات متتابعة بإيماءة
+                // واحدة: «عايز يبقى في امكانيه تحديد عده ايات مع بعضها» =====
+                .pointerInput(page, bitmap, segments, viewSize) {
+                    var dragging = false
+                    var lastPos = Offset.Zero
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = { pos ->
+                            dragging = false
+                            val segs = segments ?: return@detectDragGesturesAfterLongPress
+                            val t = transform ?: return@detectDragGesturesAfterLongPress
+                            val (gx, gy) = glyphAt(t, pos, zoom, viewSize)
+                            MushafSelectionOps.hit(segs, gx, gy)?.let { ayah ->
+                                // **قواعد الإزالة (بلاغ المالك 2026-11-11):**
+                                // الضغطة المطوّلة على آيةٍ محدّدةٍ:
+                                // — آيةً واحدةً محدّدة: يُمسح التحديد كلياً
+                                // — من مُدىٍ متعدد: تُسقط الآية وحدها
+                                val sel = selection
+                                if (MushafSelectionOps.contains(sel, ayah)) {
+                                    if (sel!!.isSingle) {
+                                        onClearSelection()
+                                    } else {
+                                        onRemoveSingleAyah(ayah)
+                                    }
+                                    return@detectDragGesturesAfterLongPress
+                                }
+                                onLongPressAyah(ayah)
+                                lastPos = pos
+                                dragging = true
+                            }
+                        },
+                        onDrag = { change, _ ->
+                            if (!dragging) return@detectDragGesturesAfterLongPress
+                            change.consume()
+                            lastPos = change.position
+                            val segs = segments ?: return@detectDragGesturesAfterLongPress
+                            val t = transform ?: return@detectDragGesturesAfterLongPress
+                            val (gx, gy) = glyphAt(t, lastPos, zoom, viewSize)
+                            MushafSelectionOps.hit(segs, gx, gy)?.let { onDragExtendAyah(it) }
+                        },
+                        onDragEnd = {
+                            if (dragging) {
+                                dragging = false
+                                onDragEndAyah(lastPos)
+                            }
+                        },
+                        onDragCancel = { dragging = false },
+                    )
+                }
+                // ===== النقر يمدّ المُدى الحالي، والنقرة المزدوجة تقلب الزوم
+                // بين ١× و٢٫٥× حول نقطة الضغطة =====
+                .pointerInput(page, bitmap, segments, viewSize, selection != null) {
+                    detectTapGestures(
+                        // النقرة على آيةٍ تمدّ المُدى حتى الآية الجديدة (٥٠ ← ٥٥)
+                        onTap = { pos ->
+                            if (selection != null) {
+                                val segs = segments ?: return@detectTapGestures
+                                val t = transform ?: return@detectTapGestures
+                                val (gx, gy) = glyphAt(t, pos, zoom, viewSize)
+                                MushafSelectionOps.hit(segs, gx, gy)?.let { onTapAyah(it, pos) }
+                            }
+                        },
+                    )
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            val bmp = bitmap
+            val t = transform
+            // لون إبراز التلاوة الجارية — أعمق من شفافية التحديد بنفس لون
+            // الثيم، ويُحسب هنا في التركيب لا داخل كانفس الرسم
+            val playingColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+            if (bmp != null && t != null) {
+                // طبقة الزوم — تكبير حول مركز الصفحة مع الإزاحة المحصورة،
+                // والإبرازات داخلها تتكبّر معها لأنها تُرسم في الكانفس نفسه
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = zoom.scale
+                            scaleY = zoom.scale
+                            translationX = zoom.offX
+                            translationY = zoom.offY
+                        },
+                ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawMushafPage(
+                            bmp, t, page, segments, selection, selectionColor,
+                            playingAyah = playingAyah,
+                            playingColor = playingColor,
+                        )
+                    }
+                }
             }
-            // طبقة الزوم — تكبير حول مركز الصفحة مع الإزاحة المحصورة،
-            // والإبرازات داخلها تتكبّر معها لأنها تُرسم في الكانفس نفسه
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        scaleX = zoom.scale
-                        scaleY = zoom.scale
-                        translationX = zoom.offX
-                        translationY = zoom.offY
-                    },
-            ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    drawMushafPage(
-                        bmp, t, page, segments, selection, selectionColor,
-                        playingAyah = playingAyah,
-                        playingColor = playingColor,
+
+            if (failed) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable { attempt += 1 },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        text = "تعذّر عرض الصفحة $page",
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        text = "اضغط للمحاولة من جديد",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                        style = MaterialTheme.typography.bodySmall,
                     )
                 }
             }
         }
 
-        if (failed) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clickable { attempt += 1 },
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Text(
-                    text = "تعذّر عرض الصفحة $page",
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Text(
-                    text = "اضغط للمحاولة من جديد",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-        }
+        // **البند ٤ — الشريط السفلي الحقيقي لصفحة المصحف** (توجيه المالك
+        // 2027-01-01): أسفل دليل ألوان التجويد بخلفيةٍ كريميةٍ هادئةٍ
+        // متناسقةٍ مع هوية التطبيق — اسم السورة يميناً ورقم الصفحة
+        // وسطاً والجزء والحزب شمالاً (التفصيل في [MushafPageInfoBar])
+        MushafPageInfoBar(context = context, page = page)
     }
 }
 
@@ -2195,16 +2217,20 @@ private fun SurahChooserPanel(
     // تبويب القائمة: سور أو أجزاء
     var tab by remember { mutableIntStateOf(0) }
 
-    // البحث — كلمة آيةٍ باسم السورة بعدة كلماتٍ أو قفزة آيةٍ «مريم ٥٠»
+    // البحث الذكي — المحلّل يعرّف نوع الاستعلام تلقائياً (جزء/حزب/آية/
+    // سورة/كلمة) — البند ٣ (توجيه المالك 2027-01-01)
     var query by remember { mutableStateOf("") }
     var results by remember { mutableStateOf<List<MushafSearch.Hit>?>(null) }
     var searching by remember { mutableStateOf(false) }
     // السور المطابقة لاسم البحث (alpha63) — وقفزة الآية «مريم ٥٠»
     var surahMatches by remember { mutableStateOf<List<Int>>(emptyList()) }
     var surahJump by remember { mutableStateOf<Pair<Int, Int>?>(null) } // (سورة، آية)
-    // **v1.103 — رسالة السقف الحقيقي** (مواصفة المالك): «إذا كان رقم
+    // **قفزة الجزء/الحزب** (البند ٣) — عنوانٌ وصفيٌّ وصفحةُ القفزة
+    var partJump by remember { mutableStateOf<Pair<String, Int>?>(null) }
+    // **رسالة السقف الحقيقي** (مواصفة المالك): «إذا كان رقم
     // الآية أكبر من عدد آيات السورة أو أقل من ١: أظهر رسالة واضحة
-    // ومفيدة (مثلاً: سورة البقرة تحتوي على 286 آية فقط)»
+    // ومفيدة (مثلاً: سورة البقرة تحتوي على 286 آية فقط)» — وتوسَّع
+    // الآن لمدى الجزء والحزب واسم السورة غير المعروف (البند ٣)
     var jumpError by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(query) {
         val q = query.trim()
@@ -2213,49 +2239,89 @@ private fun SurahChooserPanel(
             searching = false
             surahMatches = emptyList()
             surahJump = null
+            partJump = null
             jumpError = null
             return@LaunchedEffect
         }
         searching = true
-        // أولاً: قفزة «اسم سورة + رقم آية» — بلاغ المالك alpha63
-        val jump = MushafSearch.extractSurahJump(q)
+        jumpError = null
+        surahJump = null
+        partJump = null
+        surahMatches = emptyList()
+        results = null
+        // المحلّل الذكي — نوع الاستعلام يُعرَّف من صياغته (البند ٣)
         val names = (1..114).map { it to MushafSurahs.name(it) }
-        val matched = MushafSearch.matchingSurahs(q, names)
-        var jumpResolved: Pair<Int, Int>? = null
-        if (jump != null) {
-            // v2.3.0 — الصيغ الرقمية «٢:٦٠» و«٢ ٦٠» تمرّر رقم السورة مباشرة،
-            // وصيغة الاسم تُحلّ كالسابق — والتحقق من مدى السورة وعدد
-            // آياتها برسالةٍ واضحة في الحالتين
-            val target = jump.suraNumber
-                ?: matched.firstOrNull()
-                ?: MushafSearch.matchingSurahs(jump.suraNameQuery, names).firstOrNull()
-            // **v1.102 التحقق من عدد آيات السورة** وطوّره v1.103: رقمٌ
-            // أعلى من سقف السورة يعرض رسالة العدد الحقيقي بدل «لا نتائج»
-            val maxAyah = surahCounts?.get(target)
-            when {
-                target != null && target !in 1..114 -> {
-                    jumpError = "رقم السورة بين " + MushafSurahs.arabicDigits(1) + " و " +
-                        MushafSurahs.arabicDigits(114)
+        when (val parsed = MushafSearch.parseQuery(q)) {
+            is MushafSearch.ParsedQuery.Juz -> {
+                if (parsed.number in 1..MushafJuz.COUNT) {
+                    val page = MushafJuz.startPage(parsed.number)
+                    val sura = juzFirstSura?.getOrNull(parsed.number - 1)
+                    val label = "الجزء " + MushafSurahs.arabicDigits(parsed.number) +
+                        (sura?.let { " · من سورة ${MushafSurahs.name(it)}" } ?: "")
+                    partJump = label to page
+                } else {
+                    jumpError = "الأجزاء " + MushafSurahs.arabicDigits(MushafJuz.COUNT) +
+                        " فقط — اكتب رقماً بين ١ و " + MushafSurahs.arabicDigits(MushafJuz.COUNT)
                 }
-                target != null && (maxAyah == null || jump.ayah <= maxAyah) -> {
-                    jumpResolved = target to jump.ayah
-                    jumpError = null
+            }
+            is MushafSearch.ParsedQuery.Hizb -> {
+                if (parsed.number in 1..MushafHizb.COUNT) {
+                    val page = MushafHizb.startPage(parsed.number)
+                    val jz = MushafHizb.juzOf(parsed.number)
+                    val label = "الحزب " + MushafSurahs.arabicDigits(parsed.number) +
+                        " · من الجزء " + MushafSurahs.arabicDigits(jz)
+                    partJump = label to page
+                } else {
+                    jumpError = "الأحزاب " + MushafSurahs.arabicDigits(MushafHizb.COUNT) +
+                        " فقط — اكتب رقماً بين ١ و " + MushafSurahs.arabicDigits(MushafHizb.COUNT)
                 }
-                target != null && maxAyah != null -> {
-                    jumpError = "سورة " + MushafSurahs.name(target) + " تحتوي على " +
+            }
+            is MushafSearch.ParsedQuery.AyahJump -> {
+                // هدف السورة: رقمٌ مباشر للصيغ الرقمية فاسمٌ فمرادفٌ
+                val target = parsed.suraNumber
+                    ?: parsed.suraNameQuery.takeIf { it.isNotBlank() }
+                        ?.let { MushafSearch.matchingSurahs(it, names).firstOrNull() }
+                val maxAyah = surahCounts?.get(target)
+                when {
+                    parsed.ayah < 1 -> jumpError = "رقم الآية " +
+                        MushafSurahs.arabicDigits(1) + " على الأقل — مثال: «النور 50»"
+                    target != null && target !in 1..114 -> {
+                        jumpError = "رقم السورة بين " + MushafSurahs.arabicDigits(1) + " و " +
+                            MushafSurahs.arabicDigits(114)
+                    }
+                    target == null -> {
+                        // **البند ٣** — اسم السورة غير معروف: رسالةٌ واضحة
+                        // ومتابعةٌ ببحث الكلمات فلا صفحةً فارغة
+                        jumpError = "اسم السورة غير معروف — تأكد من الاسم أو ابحث بكلمةٍ من الآية"
+                        results = withContext(Dispatchers.IO) {
+                            MushafSearch.search(q, MushafDb.allAyahs(context))
+                        }
+                    }
+                    maxAyah == null -> {
+                        // عدد الآيات لم يُحمَّل بعد — بحث نصّيٍّ احتياطي
+                        results = withContext(Dispatchers.IO) {
+                            MushafSearch.search(q, MushafDb.allAyahs(context))
+                        }
+                    }
+                    parsed.ayah <= maxAyah -> surahJump = target to parsed.ayah
+                    else -> jumpError = "سورة " + MushafSurahs.name(target) + " تحتوي على " +
                         MushafSurahs.arabicDigits(maxAyah) + " آية فقط"
                 }
             }
-        } else {
-            jumpError = null
+            is MushafSearch.ParsedQuery.SurahName -> {
+                // السور المطابقة بالاسم ومرادفاته — وبحث الكلمات تحتها
+                surahMatches = MushafSearch.matchingSurahs(parsed.query, names)
+                results = withContext(Dispatchers.IO) {
+                    MushafSearch.search(q, MushafDb.allAyahs(context))
+                }
+            }
+            is MushafSearch.ParsedQuery.Word -> {
+                // بحث نصّ الآيات — كلمة واحدة بلا تشكيل كما هو
+                results = withContext(Dispatchers.IO) {
+                    MushafSearch.search(q, MushafDb.allAyahs(context))
+                }
+            }
         }
-        surahMatches = matched
-        surahJump = jumpResolved
-        // ثم بحث نصّ الآيات كما هو — كلمة واحدة بلا تشكيل
-        val hits = withContext(Dispatchers.IO) {
-            MushafSearch.search(q, MushafDb.allAyahs(context))
-        }
-        results = hits
         searching = false
     }
 
@@ -2274,14 +2340,17 @@ private fun SurahChooserPanel(
 
     BottomSheet(
         rootSize = rootSize,
-        fraction = 0.86f,
+        // **v2.5.4 — اللوحة بكامل الشاشة** (البند ٢): من أعلى الشاشة حتى
+        // آخرها بدل لوحةٍ جزئيةٍ مقطوعةٍ من فوق
+        fraction = 1f,
+        fullScreen = true,
         onDismiss = onDismiss,
     ) {
         SheetHeader(
             icon = NoorIcons.Mushaf,
             accent = MaterialTheme.colorScheme.primary,
             title = "المصحف",
-            subtitle = "اختر سورة أو جزءاً أو ابحث باسمها أو بكلمة من الآية",
+            subtitle = "اختر سورة أو جزءاً أو حزباً أو ابحث — آية، جزء، حزب، أو كلمة من الآية",
             onClose = onDismiss,
         )
 
@@ -2317,7 +2386,9 @@ private fun SurahChooserPanel(
             singleLine = true,
             placeholder = {
                 Text(
-                    text = "ابحث: اسم سورة، أو كلمة من الآية، أو «البقرة 60» أو «2:60» لأيةٍ محددة",
+                    // **البند ٣** — النص المقترح حرفياً من المالك لمواصفة
+                    // البحث الذكي الجديد
+                    text = "ابحث: سورة، آية (البقرة 60)، جزء، حزب، أو كلمة",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -2361,12 +2432,12 @@ private fun SurahChooserPanel(
             )
         }
 
-        // نتائج البحث تعلو القائمتين: قفزة الآية ثم السور
-        // المطابقة بالاسم ثم آيات الكلمة
+        // نتائج البحث تعلو القائمتين: قفزة الجزء/الحزب فقفزة الآية ثم
+        // السور المطابقة بالاسم ثم آيات الكلمة (البند ٣)
         when {
-            results != null || surahMatches.isNotEmpty() -> {
+            results != null || surahMatches.isNotEmpty() || partJump != null -> {
                 val hits = results ?: emptyList()
-                if (hits.isEmpty() && surahMatches.isEmpty()) {
+                if (hits.isEmpty() && surahMatches.isEmpty() && partJump == null) {
                     Text(
                         text = "لا نتائج — جرّب اسم سورة، أو كلمة من الآية " +
                             "بلا تشكيل، أو «اسم السورة ورقم الآية» مثل: البقرة ٢٥٥",
@@ -2383,6 +2454,61 @@ private fun SurahChooserPanel(
                             .fillMaxSize()
                             .padding(top = 4.dp),
                     ) {
+                        // ===== بطاقة قفزة الجزء/الحزب — «الجزء ٢٥» أو «الحزب ٦» =====
+                        val part = partJump
+                        if (part != null) {
+                            val (partLabel, partPage) = part
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
+                                border = androidx.compose.foundation.BorderStroke(
+                                    width = 1.dp,
+                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp)
+                                    .clickable { onJump(partPage) },
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        // أيقونة المصحف — علامة قفزة الجزء/الحزب
+                                        Icon(
+                                            imageVector = NoorIcons.Mushaf,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    }
+                                    Spacer(Modifier.width(10.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            text = partLabel,
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                        Text(
+                                            text = "اضغط لفتح الصفحة " +
+                                                MushafSurahs.arabicDigits(partPage),
+                                            fontSize = 11.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(8.dp))
+                        }
+
                         // ===== بطاقة قفزة الآية — الآية ٥٠ من سورة مريم =====
                         val jump = surahJump
                         if (jump != null) {
@@ -2812,6 +2938,14 @@ private fun SegmentedTab(
 /**
  * اللوحة الصاعدة الموحدة لكل نوافذ المصحف — عاتم وصعود نابض من الأسفل
  * ومقبض سحب، والمحتوى يمرَّر إليها كي تشترك اللوحات في عين الصعود.
+ *
+ * **v2.5.4 — وضع الشاشة الكاملة** (توجيه المالك 2027-01-01 البند ٢:
+ * «افتح صفحة اختيار السورة بكامل الشاشة/من أعلى الشاشة حتى آخرها بدل
+ * كونها Bottom Sheet جزئي مقطوع من فوق») — اللوحة تغطي الشاشة كاملة
+ * من أولها فوق إلى آخرها تحت بلا زواياٍ علويةٍ ولا مقبض سحب، وتحترم
+ * شريط الحالة والثقب بكحوةٍ علويةٍ آمنة، وفراغُها السفلي يتجاوز
+ * حدود شريط التنقل بحوالي ١سم ([EXTRA_BOTTOM_GAP]) فلا يلتصق آخر
+ * عنصرٍ بالشريط مع بقاء شفافيته كما هي.
  */
 @Composable
 private fun BottomSheet(
@@ -2820,6 +2954,8 @@ private fun BottomSheet(
     onDismiss: () -> Unit,
     /** **v2.5.0 — حجز منطقة شريط التنقل أسفل اللوحة** (true لقائمة السور) */
     clearNavBar: Boolean = true,
+    /** **v2.5.4 — اللوحة بكامل الشاشة** (البند ٢ — قائمة اختيار السورة) */
+    fullScreen: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     // صعود اللوحة — نابض هادئ من أسفل الشاشة
@@ -2827,9 +2963,15 @@ private fun BottomSheet(
     LaunchedEffect(Unit) {
         slide.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 420f))
     }
-    val cardH = (rootSize.height * fraction)
-        .coerceAtLeast(320f)
-        .coerceAtMost(rootSize.height - with(LocalDensity.current) { 90.dp.roundToPx() }.toFloat())
+    val density = LocalDensity.current
+    val cardH = if (fullScreen) {
+        // **البند ٢** — من أعلى الشاشة حتى آخرها بلا سقفٍ ولا أرضية
+        rootSize.height.toFloat()
+    } else {
+        (rootSize.height * fraction)
+            .coerceAtLeast(320f)
+            .coerceAtMost(rootSize.height - with(density) { 90.dp.roundToPx() }.toFloat())
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         // العاتم — ضغطة تقفل. **بلاغ المالك 2026-11-13: «شريط التنقل عند
@@ -2869,7 +3011,7 @@ private fun BottomSheet(
                 // رفعٍ فوق الشريط — المحتوى نفسه يحجز منطقة الشريط بحشوةٍ
                 // سفليةٍ كافية (Spacer: ارتفاع الشريط + هامش) فآخر سورةٍ
                 // أو آخر خيارٍ يظل مضموناً فوق الشريط لا مخفياً تحته
-                .height(with(LocalDensity.current) { cardH.toDp() })
+                .height(with(density) { cardH.toDp() })
                 .graphicsLayer { translationY = (1f - slide.value) * cardH }
                 // v2.3.0 — إزالة ظل اللوحة (توجيه المالك: «أزل الظل/الهالة
                 // السوداء أو الرمادية المحيطة بالشريط التنقل التي تظهر فقط
@@ -2877,24 +3019,53 @@ private fun BottomSheet(
                 // منطقة شريط التنقل فكان ظلُّها ١٨dp يهبط حوله هالةً
                 // رماديةً لا تظهر إلا هنا؛ اللوحة بقيت بجسمها الزجاجي
                 // وزواياها العليا المدوّرة بلا أي ظل
-                .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+                .clip(
+                    RoundedCornerShape(
+                        topStart = if (fullScreen) 0.dp else 26.dp,
+                        topEnd = if (fullScreen) 0.dp else 26.dp,
+                    ),
+                )
                 .background(MaterialTheme.colorScheme.surface)
-                .clickable(enabled = false) { },
+                .clickable(enabled = false) { }
+                // **البند ٢ — الشاشة الكاملة تحت شريط الحالة**: محتوى اللوحة
+                // يبدأ تحت شريط الحالة والثقب (Safe Insets) وجسمُ اللوحة
+                // نفسه يمتد تحت الجهازين فلا يُقص ولا يتغطى الإطار —
+                // واللوحات الجزئية كما كانت بلا حشوةٍ علوية
+                .windowInsetsPadding(
+                    if (fullScreen) {
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Top)
+                    } else {
+                        WindowInsets(0, 0, 0, 0)
+                    },
+                ),
         ) {
-            // مقبض السحب
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .padding(top = 10.dp)
-                    .size(width = 44.dp, height = 4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f)),
-            )
-            content()
-            // **v2.5.0 — حشوة أسفل المحتوى = ارتفاع الشريط + هامشٌ مريح**
-            // فتمتد القائمة للشاشة كاملةً وآخر عنصرٍ يظل مرئياً فوق الشريط
+            // مقبض السحب — للشاشة الكاملة لا مقبضٍ فاللوحة صفحةٌ كاملة
+            if (!fullScreen) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .padding(top = 10.dp)
+                        .size(width = 44.dp, height = 4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.25f)),
+                )
+            }
             if (clearNavBar) {
-                Spacer(Modifier.height(NAV_BAR_CLEAR + 14.dp))
+                // **v2.5.4 — الفراغ السفلي صار فعلياً**: المحتوى في مربعٍ
+                // مرجَّحٍ فلا يبتلع مساحةَ الفاصل بعدُ (كانت LazyColumn
+                // بfillMaxSize تبتلع كل الباقي فيرسم الفاصل بارتفاعٍ صفريٍّ)
+                Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                    content()
+                }
+                // **البند ٢ — فراغٌ سفلي إضافي بحوالي ١سم فوق حجز الشريط**
+                // فلا يلتصق آخر عنصرٍ بحدود شريط التنقل السفلي
+                Spacer(
+                    Modifier.height(
+                        NAV_BAR_CLEAR + 14.dp + if (fullScreen) EXTRA_BOTTOM_GAP else 0.dp,
+                    ),
+                )
+            } else {
+                content()
             }
         }
     }
@@ -3574,12 +3745,16 @@ private val TvScreenIcon: ImageVector by lazy {
 
 
 /**
- * **v2.5.0 — منطقة المعلومات أسفل صفحة المصحف** بأماكنها الثلاثة
- * المطلوبة: اسم السورة أقصى اليمين، رقم الصفحة في المنتصف، ورقم
+ * **البند ٤ (توجيه المالك 2027-01-01) — الشريط السفلي لصفحة المصحف**
+ * تحت دليل ألوان التجويد — **شريطٌ حقيقيٌّ بكامل العرض** لا طبقةٌ عائمة:
+ * خلفيةٌ كريميةٌ هادئةٌ متدرجةٌ بلون ورق الطبعة نفسه متناسقةٍ مع هوية
+ * التطبيق وفاصلٌ علويٌّ رفيعٌ يفصل الشريط عن الصفحة، وأماكنه الثلاثة
+ * المقررة: اسم السورة أقصى اليمين، رقم الصفحة في المنتصف، ورقم
  * الجزء + الحزب أقصى اليسار — حساب الجزء والحزب بأول بدايةٍ لا
  * تعدي صفحة القارئ (المؤشرات المحلية بلا قاعدةٍ ولا شبكة)، واسم
  * السورة من فهرس بدايات السور المُكاش ([[MushafDb.surahStartPages]]
- * يُقرأ من القاعدة مرةً واحدةً ثم من الذاكرة).
+ * يُقرأ من القاعدة مرةً واحدةً ثم من الذاكرة). ألوان الحبر ثابتةٌ
+ * داكنةٌ لأن الشريط كريميٌّ دائماً كما ورقُ المصحف في الثيمين معاً.
  */
 @Composable
 private fun MushafPageInfoBar(context: android.content.Context, page: Int) {
@@ -3597,24 +3772,38 @@ private fun MushafPageInfoBar(context: android.content.Context, page: Int) {
     val hizb = remember(page) {
         (MushafHizb.COUNT downTo 1).firstOrNull { MushafHizb.startPage(it) <= page } ?: 1
     }
-    Surface(
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-        shape = RoundedCornerShape(12.dp),
-        shadowElevation = 2.dp,
-        modifier = Modifier.fillMaxWidth(0.94f),
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            // **خلفية كريميةٌ هادئة** — تدرّج ورق الطبعة نفسه (تقابل
+            // خلفية الصفحة فوقه) فالشريط جزءٌ من الورق لا رقاقةٌ غريبة
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFFF8F2E4), Color(0xFFEFE5CD)),
+                ),
+            ),
     ) {
+        // فاصلٌ علويٌّ رفيع — يفصل الشريط عن دليل ألوان التجويد بلونٍ
+        // هادئٍ من عائلة الورق فلا يتوهّم القصّ عند التقليب
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(0.6.dp)
+                .background(Color(0xFFD9CBA6)),
+        )
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 4.dp),
+                .heightIn(min = 36.dp)
+                .padding(horizontal = 14.dp, vertical = 6.dp),
         ) {
             // أقصى اليمين (بداية الصف في RTL): اسم السورة
             Text(
                 text = "سورة ${MushafSurahs.name(sura)}",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = Color(0xFF6B5738),
                 maxLines = 1,
                 modifier = Modifier.weight(1f, fill = false),
             )
@@ -3623,7 +3812,7 @@ private fun MushafPageInfoBar(context: android.content.Context, page: Int) {
                 text = MushafSurahs.arabicDigits(page),
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Black,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f),
+                color = Color(0xFF3E3118),
                 textAlign = TextAlign.Center,
                 modifier = Modifier.weight(1f),
             )
@@ -3631,7 +3820,7 @@ private fun MushafPageInfoBar(context: android.content.Context, page: Int) {
             Text(
                 text = "جزء ${MushafSurahs.arabicDigits(juz)} · حزب ${MushafSurahs.arabicDigits(hizb)}",
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = Color(0xFF6B5738),
                 maxLines = 1,
                 textAlign = TextAlign.End,
                 modifier = Modifier.weight(1f, fill = false),

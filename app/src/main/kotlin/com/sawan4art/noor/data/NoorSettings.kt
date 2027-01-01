@@ -877,11 +877,15 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setAccentId(id: String) {
         context.noorDataStore.edit { it[Keys.ACCENT] = id }
+        // مرآة الثيم المتزامنة (البند ١) — فلا ومضةٍ في الفتح التالي
+        ThemeSnapshot.save(context, ThemeSnapshot.currentMode, id, ThemeSnapshot.currentPrimaryId)
     }
 
     /** اللون الأساسي — نص فارغ يعني «الحالي» (يتبع لون التطبيق) */
     suspend fun setPrimaryId(id: String) {
         context.noorDataStore.edit { it[Keys.PRIMARY] = id }
+        // مرآة الثيم المتزامنة (البند ١) — فلا ومضةٍ في الفتح التالي
+        ThemeSnapshot.save(context, ThemeSnapshot.currentMode, ThemeSnapshot.currentAccentId, id)
     }
 
     /** حفظ آخر صفحة مصحف — يُقيَّد داخل ١..٦٠٤ عند الكتابة أيضاً */
@@ -925,6 +929,8 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setThemeMode(mode: ThemeMode) {
         context.noorDataStore.edit { it[Keys.THEME] = mode.name }
+        // مرآة الثيم المتزامنة (البند ١) — فلا ومضةٍ في الفتح التالي
+        ThemeSnapshot.save(context, mode, ThemeSnapshot.currentAccentId, ThemeSnapshot.currentPrimaryId)
     }
 
     /** حفظ الشيخ المختار لتلاوة المصحف — يُرجع للافتراضي لو غاب المعرّف */

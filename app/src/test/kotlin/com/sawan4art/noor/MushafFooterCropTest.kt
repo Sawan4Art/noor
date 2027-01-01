@@ -88,17 +88,21 @@ class MushafFooterCropTest {
         )
     }
     @Test
-    fun topCropIsDisabledToKeepTheGreenFrameVisible() {
-        assertEquals(0f, MushafGeometry.TOP_CROP_REF, 0f)
+    fun topCropStaysBelowTheGreenFrameStart() {
+        // **v2.5.4 (البند ٥)** — العقد طُوِّر بأمر المالك: القصّ العلوي
+        // الداخلي للهامش الورقي صار موجهاً (cropY0) لكنه يبقى **تحت**
+        // بداية الإطار الأخضر المقيسة بكسلياً (ref ١٠ كحد أدنى لصفحات
+        // ٣+) فلا يُقص الإطار ولا الترويسة
+        val crop = MushafGeometry.cropY0(50)
+        assertTrue("القص قد يقطع الإطار الأخضر!", crop < 10f)
         val transform = MushafTransform(
             imgW = 1009f, imgH = 1369f,
             cropX0 = 0f, cropX1 = MushafGeometry.REF_W,
             viewW = 1080f, viewH = 2000f,
-            cropY0 = MushafGeometry.TOP_CROP_REF,
+            cropY0 = crop,
             cropY1 = MushafGeometry.cropY1(50),
         )
-        assertEquals(0f, transform.srcY0, 0f)
-        assertTrue("يجب أن يبدأ العرض من أعلى الصورة دون قصّ الإطار", transform.srcY0 <= 0.01f)
+        assertEquals(crop * (1369f / MushafGeometry.REF_H), transform.srcY0, 0.01f)
     }
 
 }
