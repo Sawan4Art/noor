@@ -21,11 +21,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -59,6 +61,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sawan4art.noor.domain.tasbih.MisbahaDhikrList
@@ -436,6 +439,13 @@ private fun LiquidCounter(
 /**
  * خرزة مؤشر الأقسام — ترتيب تسبيح ما بعد الصلاة الثابت: الحالي بلون
  * الحاوية الأساسي، وما سبقه من هذا الطور بعلامة ✓، وما بعده صامت.
+ *
+ * **vc50150 — البند ٥** (توجيه المالك: «الأزرار الأربعة أحجامها غير
+ * متساوية.. وحّد حجم الأزرار الأربعة تماماً») — ارتفاعٌ ثابتٌ واحد
+ * (٤٠dp) وحشوةٌ وخطٌّ واحدٌ للأربعة جميعاً: الاكتمال في السابق كان
+ * يضيف أيقونة ✓ فيرفع ارتفاع الخرزة فرقَ البكسلات بينها؛ الآن
+ * المحتوى كله يُوسَّط داخل الارتفاع الثابت فيتساوى العرض والارتفاع
+ * والحشو وحجم الخط تماماً — والتمييز باللون/الحدود فقط كما هو.
  */
 @Composable
 private fun SequenceStepChip(
@@ -461,25 +471,34 @@ private fun SequenceStepChip(
             width = if (current) 1.5.dp else 1.dp,
             color = if (current) scheme.primary else scheme.outline.copy(alpha = 0.35f),
         ),
-        modifier = modifier,
+        // **البند ٥** — ارتفاعٌ ثابتٌ موحَّد للأزرار الأربعة كلها
+        modifier = modifier.height(40.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(horizontal = 3.dp, vertical = 11.dp),
+            // نفس الحشوة الأفقية للأربعة بلا حشوةٍ رأسيةٍ متغيرةٍ
+            // مع العناصر — الارتفاع من الثابت لا من المحتوى
+            modifier = Modifier.fillMaxHeight().padding(horizontal = 2.dp),
         ) {
             if (done) {
                 Icon(
                     Icons.Filled.Check,
                     contentDescription = null,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(14.dp),
                 )
-                Spacer(Modifier.size(5.dp))
+                Spacer(Modifier.width(2.dp))
             }
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall,
-                maxLines = 1,
+                // **البند ٥** — حجم الخط واحدٌ للأربعة، و**البند ٦**:
+                // «لا إله إلا الله» كاملةً قد تلتفّ سطرين فالسطران
+                // يظلان داخل الارتفاع الثابت نفسه
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 11.sp,
+                    lineHeight = 13.sp,
+                ),
+                maxLines = 2,
                 textAlign = TextAlign.Center,
             )
         }

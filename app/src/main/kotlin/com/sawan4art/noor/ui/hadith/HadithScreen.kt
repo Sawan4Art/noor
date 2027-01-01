@@ -378,7 +378,9 @@ fun HadithScreen(viewModel: HadithViewModel = viewModel()) {
                     }
                 }
                 item {
-                    Spacer(Modifier.height(100.dp)) // مساحة شريط التنقل الزجاجي
+                    // **vc50150 — البند ٤**: الزوال بعد آخر عنصر = ارتفاع شريط
+                    // التنقل السفلي + 3px (٩٤+٣) — والشريط يظل ظاهراً أثناء التمرير
+                    Spacer(Modifier.height(97.dp))
                 }
             }
         }
@@ -689,7 +691,7 @@ private fun BooksCardList(
                 onOpen = { onOpen(book.book_key) },
             )
         }
-        item { Spacer(Modifier.height(80.dp)) }
+        item { Spacer(Modifier.height(97.dp)) }
     }
 }
 
@@ -794,7 +796,7 @@ private fun BookSectionsList(
                 }
             }
         }
-        item { Spacer(Modifier.height(80.dp)) }
+        item { Spacer(Modifier.height(97.dp)) }
     }
 }
 

@@ -5,9 +5,11 @@ import android.app.AlarmManager
 import android.app.NotificationManager
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -17,7 +19,10 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import android.graphics.Color
 import com.sawan4art.noor.data.SettingsRepository
+import com.sawan4art.noor.data.ThemeMode
+import com.sawan4art.noor.data.ThemeSnapshot
 import com.sawan4art.noor.data.update.UpdateManager
 import com.sawan4art.noor.domain.permissions.PermissionGate
 import com.sawan4art.noor.ui.NoorApp
@@ -320,7 +325,23 @@ class MainActivity : BaseActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // **البند ٧ — جـ (vc50150): أشرطة النظام قبل أول رسمٍ لا بعده** —
+        // النمط يُشتق من مرآة الثيم المتزامنة (قُرئت في Application.onCreate
+        // قبل هذا أصلاً) لا من وضع النظام وحده: من حفظ الداكن يبدأ النافذة
+        // بأيقوناتٍ فاتحةٍ من أول إطارٍ فلا انقلابُ ألوانٍ بعد التركيب
+        val snapshotDark = when (ThemeSnapshot.currentMode) {
+            ThemeMode.DARK -> true
+            ThemeMode.LIGHT -> false
+            ThemeMode.SYSTEM ->
+                (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                    Configuration.UI_MODE_NIGHT_YES
+        }
+        val barStyle = if (snapshotDark) {
+            SystemBarStyle.dark(Color.TRANSPARENT)
+        } else {
+            SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        }
+        enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
         applyImmersiveNav()
         handleUpdateIntent(intent)
         // البند ٦-ب — تسجيل طالب إذن الكتابة لمسار التنزيلات (٧-٩)

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  سبلاش أندرويد 12+ — الوضع الداكن (vc50150 — البند ٧، أ): دليل night
+  يتحوّزن مع v31 لأن أهلية إصدار الـAPI تسبق night في النيل من الموارد —
+  بدونه ظلّت أجهزة ١٢+ المظلمة تقرأ النسخة الفاتحة. الخلفية = خلفية
+  التطبيق الداكنة نفسها (NightBackground) وأيقونات شريط الحالة فاتحة.
+-->
+<resources>
+    <style name="Theme.Noor" parent="android:Theme.Material.NoActionBar">
+        <item name="android:fontFamily">@font/cairo_regular</item>
+        <item name="android:windowBackground">@color/noor_splash_bg_night</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowSplashScreenBackground">@color/noor_splash_bg_night</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="android:windowSplashScreenAnimationDuration">300</item>
+    </style>
+</resources>

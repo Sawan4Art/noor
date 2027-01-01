@@ -1,15 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- سبلاش أندرويد 12+: نفس أيقونة الهلال الهندسية على نفس الخلفية — انتقال سلس (درس v0.3.1) -->
+<!--
+  سبلاش أندرويد 12+ — الوضع الفاتح (vc50150 — البند ٧، أ): خلفية شاشة
+  البداية وwindowBackground = خلفية التطبيق الفاتحة نفسها (DayBackground)
+  بدل الزمرد الداكن الثابت، فأول بكسلٍ قبل تشغيل Application أصلاً
+  بلون الواجهة — الانتقال من السبلاش إلى التركيب بلا ومضة.
+-->
 <resources>
     <style name="Theme.Noor" parent="android:Theme.Material.NoActionBar">
         <!-- خط Cairo الافتراضي الإجباري (v1.87 بلاغ المالك) — كل النصوص
              والأزرار وعناصر الـXML ترثه بلا اعتمادٍ على خط النظام -->
         <item name="android:fontFamily">@font/cairo_regular</item>
-        <item name="android:windowBackground">@color/noor_launcher_bg</item>
+        <item name="android:windowBackground">@color/noor_splash_bg_day</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowSplashScreenBackground">@color/noor_launcher_bg</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowSplashScreenBackground">@color/noor_splash_bg_day</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
         <item name="android:windowSplashScreenAnimationDuration">300</item>
     </style>

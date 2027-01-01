@@ -212,12 +212,13 @@ import kotlin.math.sin
 private val NAV_BAR_CLEAR = 94.dp
 
 /**
- * **الفراغ السفلي الإضافي فوق حجز شريط التنقل في الشاشة الكاملة**
- * (توجيه المالك 2027-01-01 البند ٢: «أضف فراغاً سفلياً إضافياً أكبر من
- * حدود شريط التنقل السفلي بحوالي 1 سم») — ١سم ≈ ٦٣dp (١٦٠dp لكل ٢٫٥٤سم)
- * مقرَّبٌ إلى ٦٤dp.
+ * **زوال آخر عنصرٍ فوق شريط التنقل السائل** (توجيه المالك 2027-01-01
+ * البند ٣: «الفراغ السفلي = ارتفاع شريط التنقل السفلي + 3px») —
+ * ارتفاع الحجز نفسه ([NAV_BAR_CLEAR] = ٩٤dp) زائد ٣px، ويُطبَّق
+ * حشوةً سفليةً للقوائم (contentPadding bottom) لا Spacer ثابتٍ
+ * بعدُ — والثابت الذي كان يحمل ٦٤dp إضافيةً أُلغي بفراغه.
  */
-private val EXTRA_BOTTOM_GAP = 64.dp
+private val LIST_BOTTOM_CLEAR = NAV_BAR_CLEAR + 3.dp
 
 /**
  * خلفية بطاقات المصحف — من الثيم نفسه (توجيه المالك alpha60: «خلي شكل
@@ -2587,7 +2588,7 @@ private fun SurahChooserPanel(
                         }
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = LIST_BOTTOM_CLEAR),
                         ) {
                             items(surahMatches) { sura ->
                                 SurahRow(
@@ -2675,7 +2676,7 @@ private fun SurahChooserPanel(
                     val counts = surahCounts
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = LIST_BOTTOM_CLEAR),
                     ) {
                         items((1..114).toList()) { sura ->
                             val start = pages[sura] ?: 1
@@ -2693,7 +2694,7 @@ private fun SurahChooserPanel(
                     // الأجزاء الثلاثون من المصحف المدني
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = LIST_BOTTOM_CLEAR),
                     ) {
                         items((1..MushafJuz.COUNT).toList()) { juz ->
                             val start = MushafJuz.startPage(juz)
@@ -2711,7 +2712,7 @@ private fun SurahChooserPanel(
                     // **v2.1.9 — الأحزاب الستون** بجانب الأجزاء (بلاغ المالك)
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = LIST_BOTTOM_CLEAR),
                     ) {
                         items((1..MushafHizb.COUNT).toList()) { hizb ->
                             val start = MushafHizb.startPage(hizb)
@@ -2943,9 +2944,9 @@ private fun SegmentedTab(
  * «افتح صفحة اختيار السورة بكامل الشاشة/من أعلى الشاشة حتى آخرها بدل
  * كونها Bottom Sheet جزئي مقطوع من فوق») — اللوحة تغطي الشاشة كاملة
  * من أولها فوق إلى آخرها تحت بلا زواياٍ علويةٍ ولا مقبض سحب، وتحترم
- * شريط الحالة والثقب بكحوةٍ علويةٍ آمنة، وفراغُها السفلي يتجاوز
- * حدود شريط التنقل بحوالي ١سم ([EXTRA_BOTTOM_GAP]) فلا يلتصق آخر
- * عنصرٍ بالشريط مع بقاء شفافيته كما هي.
+ * شريط الحالة والثقب بكحوةٍ علويةٍ آمنة، وأما زوالُ آخر عنصرٍ عن
+ * شريط التنقل فيحضَر داخل القوائم نفسها (LIST_BOTTOM_CLEAR = ارتفاع
+ * الشريط + ٣px) فلا يلتصق آخر عنصرٍ بالشريط مع بقاء شفافيته كما هي.
  */
 @Composable
 private fun BottomSheet(
@@ -3051,19 +3052,19 @@ private fun BottomSheet(
                 )
             }
             if (clearNavBar) {
-                // **v2.5.4 — الفراغ السفلي صار فعلياً**: المحتوى في مربعٍ
-                // مرجَّحٍ فلا يبتلع مساحةَ الفاصل بعدُ (كانت LazyColumn
-                // بfillMaxSize تبتلع كل الباقي فيرسم الفاصل بارتفاعٍ صفريٍّ)
-                Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                // **vc50150 — البند ٢: علاج التراكب أعلى لوحة السور**: كان
+                // المحتوى مغلَّفاً في Box فتراكبت عناصره كلها فوق بعضها
+                // (زر متابعة القراءة وحقل البحث والتبويبات وأول عنصرٍ في
+                // القائمة على المساحة نفسها) — الغلاف الآن Column فيتتابع
+                // العناصر رأسياً كلٌّ في مساحته، والعمود مرجَّحٌ فلا يبتلع
+                // مساحةَ ما بعده (كانت LazyColumn بfillMaxSize تبتلع كل
+                // الباقي) — **البند ٣**: الفراغ السفلي الثابت أُزيل
+                // كلياً (كان ١٧٢dp زائداً عن الحاجة) وصار الزوالُ في
+                // contentPadding القوائم نفسها: آخر عنصرٍ يقف فوق شريط
+                // التنقل بفراغ = ارتفاع الشريط + ٣px (NAV_BAR_CLEAR + 3.dp)
+                Column(modifier = Modifier.fillMaxWidth().weight(1f)) {
                     content()
                 }
-                // **البند ٢ — فراغٌ سفلي إضافي بحوالي ١سم فوق حجز الشريط**
-                // فلا يلتصق آخر عنصرٍ بحدود شريط التنقل السفلي
-                Spacer(
-                    Modifier.height(
-                        NAV_BAR_CLEAR + 14.dp + if (fullScreen) EXTRA_BOTTOM_GAP else 0.dp,
-                    ),
-                )
             } else {
                 content()
             }
@@ -3836,6 +3837,11 @@ private val TvScreenIcon: ImageVector by lazy {
 
 /**
  * **البند ٤ (توجيه المالك 2027-01-01) — الشريط السفلي لصفحة المصحف**
+ * **vc50150 — البند ١: التصغير الأقصى** (توجيه المالك: «صغّر ارتفاع
+ * الشريط لأقصى درجة ممكنة، وصغّر حجم الخط لأقصى درجة ممكنة مع بقاء
+ * النص مقروءاً، لتوفير أقصى مساحة رأسية لصفحة المصحف») — الارتفاع
+ * ٣٦٫٦dp ← ١٦٫٥dp والخط ١٣sp ← ٩٫٥sp (رقم الصفحة ١٠٫٥sp)؛ نفس
+ * الألوان والأماكن الثلاثة كما هي بلا أي تغيير.
  * تحت دليل ألوان التجويد — **شريطٌ حقيقيٌّ بكامل العرض** لا طبقةٌ عائمة:
  * خلفيةٌ كريميةٌ هادئةٌ متدرجةٌ بلون ورق الطبعة نفسه متناسقةٍ مع هوية
  * التطبيق وفاصلٌ علويٌّ رفيعٌ يفصل الشريط عن الصفحة، وأماكنه الثلاثة
@@ -3878,20 +3884,23 @@ private fun MushafPageInfoBar(context: android.content.Context, page: Int) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(0.6.dp)
+                .height(0.5.dp)
                 .background(Color(0xFFD9CBA6)),
         )
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 36.dp)
-                .padding(horizontal = 14.dp, vertical = 6.dp),
+                .heightIn(min = 20.dp)
+                .padding(horizontal = 12.dp, vertical = 2.dp),
         ) {
             // أقصى اليمين (بداية الصف في RTL): اسم السورة
             Text(
                 text = "سورة ${MushafSurahs.name(sura)}",
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 9.5.sp,
+                    lineHeight = 12.sp,
+                ),
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFF6B5738),
                 maxLines = 1,
@@ -3900,7 +3909,10 @@ private fun MushafPageInfoBar(context: android.content.Context, page: Int) {
             // المنتصف: رقم الصفحة
             Text(
                 text = MushafSurahs.arabicDigits(page),
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontSize = 10.5.sp,
+                    lineHeight = 12.sp,
+                ),
                 fontWeight = FontWeight.Black,
                 color = Color(0xFF3E3118),
                 textAlign = TextAlign.Center,
@@ -3909,7 +3921,10 @@ private fun MushafPageInfoBar(context: android.content.Context, page: Int) {
             // أقصى اليسار (نهاية الصف في RTL): الجزء + الحزب
             Text(
                 text = "جزء ${MushafSurahs.arabicDigits(juz)} · حزب ${MushafSurahs.arabicDigits(hizb)}",
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 9.5.sp,
+                    lineHeight = 12.sp,
+                ),
                 color = Color(0xFF6B5738),
                 maxLines = 1,
                 textAlign = TextAlign.End,
