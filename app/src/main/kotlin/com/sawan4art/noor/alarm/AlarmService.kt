@@ -457,6 +457,9 @@ class AlarmService : Service() {
             finishPlayback()
             true
         }
+        // **أعلى مستوى صوت** (توجيه المالك 2027-01-01: أصوات التطبيق كلها
+        // على Max Volume) — كامل كسب المشغّل بلا أي خفضٍ قصدي
+        runCatching { prepared.setVolume(1f, 1f) }
         prepared.start()
         // اهتزازٌ مواكبٌ للرنين من بدايته حتى نهايته — لا اهتزازاً
         // لحظةً واحدةً عند نشر الإشعار (بلاغ المالك v1.71)

@@ -53,31 +53,49 @@ class HadithRepository(context: Context) {
         if (value == null) bindNull(index) else bindText(index, value)
     }
 
-    /** صفحة تصفح — [bookKey] فارغ يعني كل الكتب — **الترتيب الرقمي الصارم**
-     *  بCAST على الرقم ثم id (أمر المالك 2026-12-25: الترتيب رقمي لا نصي؛
-     *  وid نفسه يتبع الترتيب الرقمي في مولّد v8 فالتسلسل مصان) */
-    suspend fun browse(bookKey: String?, limit: Int, offset: Int): List<HadithEntity> =
+    /** رابط عددي أو NULL بمكان محدد — باب التصفح/البحث اختياري */
+    private fun androidx.sqlite.SQLiteStatement.bindLongOrNull(index: Int, value: Long?) {
+        if (value == null) bindNull(index) else bindLong(index, value)
+    }
+
+    /**
+     * **أبواب الكتاب بترتيب الرفّ** (البند ٢ — توجيه المالك 2027-01-01):
+     * من جدول hadith_sections الذي يبنيه المولّد من حدود المصدر الرسمية —
+     * بترتيب section_id (= ترتيب الظهور في الكتاب) وبعدّاد كل باب.
+     */
+    suspend fun sections(bookKey: String): List<HadithSectionEntity> = dao.sections(bookKey)
+
+    /** صفحة تصفح — [bookKey] فارغ يعني كل الكتب و[sectionId] بابٌ داخل
+     *  كتابٍ مفتوح (البند ٢) — **الترتيب الرقمي الصارم** بCAST على الرقم
+     *  ثم id (أمر المالك 2026-12-25: الترتيب رقمي لا نصي) */
+    suspend fun browse(bookKey: String?, sectionId: Long?, limit: Int, offset: Int): List<HadithEntity> =
         dao.searchRaw(
             RoomRawQuery(
                 "SELECT h.* FROM hadiths h JOIN hadith_books b ON b.book_key = h.book_key " +
                     "WHERE (? IS NULL OR h.book_key = ?) " +
+                    "AND (? IS NULL OR h.section_id = ?) " +
                     "ORDER BY b.display_order, CAST(h.hadith_number AS REAL), h.id LIMIT ? OFFSET ?",
             ) { s ->
                 s.bindTextOrNull(1, bookKey)
                 s.bindTextOrNull(2, bookKey)
-                s.bindLong(3, limit.toLong())
-                s.bindLong(4, offset.toLong())
+                s.bindLongOrNull(3, sectionId)
+                s.bindLongOrNull(4, sectionId)
+                s.bindLong(5, limit.toLong())
+                s.bindLong(6, offset.toLong())
             },
         )
 
     /** عدد أحاديث التصفح — عرض «عدد الأحداث» فوق القائمة */
-    suspend fun browseCount(bookKey: String?): Int =
+    suspend fun browseCount(bookKey: String?, sectionId: Long? = null): Int =
         dao.countRaw(
             RoomRawQuery(
-                "SELECT COUNT(*) AS n FROM hadiths WHERE ? IS NULL OR book_key = ?",
+                "SELECT COUNT(*) AS n FROM hadiths " +
+                    "WHERE (? IS NULL OR book_key = ?) AND (? IS NULL OR section_id = ?)",
             ) { s ->
                 s.bindTextOrNull(1, bookKey)
                 s.bindTextOrNull(2, bookKey)
+                s.bindLongOrNull(3, sectionId)
+                s.bindLongOrNull(4, sectionId)
             },
         )?.n ?: 0
 
@@ -90,22 +108,28 @@ class HadithRepository(context: Context) {
         expr: String,
         bookKeys: List<String>,
         grade: String?,
+        sectionId: Long?,
         limit: Int,
         offset: Int,
     ): List<HadithEntity> =
         dao.searchRaw(
-            RoomRawQuery(buildSearchSql(bookKeys)) { s ->
-                s.bindSearch(expr, bookKeys, grade)
-                s.bindLong(nextIndex(bookKeys), limit.toLong())
-                s.bindLong(nextIndex(bookKeys) + 1, offset.toLong())
+            RoomRawQuery(buildSearchSql(bookKeys, sectionId != null)) { s ->
+                s.bindSearch(expr, bookKeys, grade, sectionId)
+                s.bindLong(nextIndex(bookKeys, sectionId != null), limit.toLong())
+                s.bindLong(nextIndex(bookKeys, sectionId != null) + 1, offset.toLong())
             },
         )
 
     /** عدد نتائج البحث — لعُدّاد «النتائج» ونهاية الترقيم */
-    suspend fun searchCount(expr: String, bookKeys: List<String>, grade: String?): Int =
+    suspend fun searchCount(
+        expr: String,
+        bookKeys: List<String>,
+        grade: String?,
+        sectionId: Long? = null,
+    ): Int =
         dao.countRaw(
-            RoomRawQuery(buildSearchCountSql(bookKeys)) { s ->
-                s.bindSearch(expr, bookKeys, grade)
+            RoomRawQuery(buildSearchCountSql(bookKeys, sectionId != null)) { s ->
+                s.bindSearch(expr, bookKeys, grade, sectionId)
             },
         )?.n ?: 0
 
@@ -115,7 +139,7 @@ class HadithRepository(context: Context) {
      * كائن CountRow عمودَ n أصلاً فيعود العدد صفراً مع نتائجٍ موجودة.
      * العدّ هنا مستقلٌّ بلا JOIN الكتب (الترتيب وحده ما يحتاجه).
      */
-    private fun buildSearchCountSql(bookKeys: List<String>): String {
+    private fun buildSearchCountSql(bookKeys: List<String>, hasSection: Boolean): String {
         val sb = StringBuilder(
             "SELECT COUNT(*) AS n FROM hadiths h " +
                 "JOIN fts_hadiths f ON f.rowid = h.id " +
@@ -126,26 +150,33 @@ class HadithRepository(context: Context) {
             sb.append(bookKeys.joinToString(",") { "?" })
             sb.append(") ")
         }
-        sb.append("AND (? IS NULL OR h.grade = ?)")
+        sb.append("AND (? IS NULL OR h.grade = ?) ")
+        if (hasSection) sb.append("AND h.section_id = ?")
         return sb.toString()
     }
 
-    /** ترتيب أول مكانٍ بعد (التعبير + الكتب + الدرجة مرتين) */
-    private fun nextIndex(bookKeys: List<String>): Int = 1 + 1 + bookKeys.size + 2
+    /** ترتيب أول مكانٍ بعد (التعبير + الكتب + الدرجة مرتين + الباب) */
+    private fun nextIndex(bookKeys: List<String>, hasSection: Boolean): Int =
+        1 + 1 + bookKeys.size + 2 + (if (hasSection) 2 else 0)
 
     private fun androidx.sqlite.SQLiteStatement.bindSearch(
         expr: String,
         bookKeys: List<String>,
         grade: String?,
+        sectionId: Long?,
     ) {
         var i = 1
         bindText(i++, expr)
         bookKeys.forEach { bindText(i++, it) }
         bindTextOrNull(i++, grade)
         bindTextOrNull(i++, grade)
+        if (sectionId != null) {
+            bindLong(i++, sectionId)
+            bindLong(i++, sectionId)
+        }
     }
 
-    private fun buildSearchSql(bookKeys: List<String>): String {
+    private fun buildSearchSql(bookKeys: List<String>, hasSection: Boolean): String {
         val sb = StringBuilder(
             "SELECT h.* FROM hadiths h " +
                 "JOIN fts_hadiths f ON f.rowid = h.id " +
@@ -158,6 +189,7 @@ class HadithRepository(context: Context) {
             sb.append(") ")
         }
         sb.append("AND (? IS NULL OR h.grade = ?) ")
+        if (hasSection) sb.append("AND h.section_id = ? ")
         sb.append("ORDER BY rank, b.display_order, h.id LIMIT ? OFFSET ?")
         return sb.toString()
     }
@@ -173,14 +205,21 @@ class HadithRepository(context: Context) {
         tokens: List<String>,
         bookKeys: List<String>,
         grade: String?,
+        sectionId: Long?,
         limit: Int,
         offset: Int,
     ): List<HadithEntity> =
         dao.searchRaw(
-            RoomRawQuery(buildFuzzySql(tokens.size, bookKeys)) { s ->
-                s.bindFuzzy(tokens, bookKeys, grade)
-                s.bindLong(fuzzyNextIndex(tokens.size, bookKeys), limit.toLong())
-                s.bindLong(fuzzyNextIndex(tokens.size, bookKeys) + 1, offset.toLong())
+            RoomRawQuery(buildFuzzySql(tokens.size, bookKeys, sectionId != null)) { s ->
+                s.bindFuzzy(tokens, bookKeys, grade, sectionId)
+                s.bindLong(
+                    fuzzyNextIndex(tokens.size, bookKeys, sectionId != null),
+                    limit.toLong(),
+                )
+                s.bindLong(
+                    fuzzyNextIndex(tokens.size, bookKeys, sectionId != null) + 1,
+                    offset.toLong(),
+                )
             },
         )
 
@@ -189,31 +228,38 @@ class HadithRepository(context: Context) {
         tokens: List<String>,
         bookKeys: List<String>,
         grade: String?,
+        sectionId: Long? = null,
     ): Int =
         dao.countRaw(
-            RoomRawQuery(buildFuzzyCountSql(tokens.size, bookKeys)) { s ->
-                s.bindFuzzy(tokens, bookKeys, grade)
+            RoomRawQuery(buildFuzzyCountSql(tokens.size, bookKeys, sectionId != null)) { s ->
+                s.bindFuzzy(tokens, bookKeys, grade, sectionId)
             },
         )?.n ?: 0
 
-    private fun fuzzyNextIndex(tokenCount: Int, bookKeys: List<String>): Int =
-        tokenCount.coerceAtLeast(1) + bookKeys.size + 2
+    private fun fuzzyNextIndex(tokenCount: Int, bookKeys: List<String>, hasSection: Boolean): Int =
+        tokenCount.coerceAtLeast(1) + bookKeys.size + 2 + (if (hasSection) 2 else 0)
 
     private fun androidx.sqlite.SQLiteStatement.bindFuzzy(
         tokens: List<String>,
         bookKeys: List<String>,
         grade: String?,
+        sectionId: Long?,
     ) {
         var i = 1
         (tokens.ifEmpty { listOf("") }).forEach { bindText(i++, "%$it%") }
         bookKeys.forEach { bindText(i++, it) }
         bindTextOrNull(i++, grade)
         bindTextOrNull(i++, grade)
+        if (sectionId != null) {
+            bindLong(i++, sectionId)
+            bindLong(i++, sectionId)
+        }
     }
 
     private fun buildFuzzySql(
         tokenCount: Int,
         bookKeys: List<String>,
+        hasSection: Boolean,
     ): String {
         val sb = StringBuilder(
             "SELECT h.* FROM hadiths h JOIN hadith_books b ON b.book_key = h.book_key WHERE (",
@@ -228,6 +274,7 @@ class HadithRepository(context: Context) {
             sb.append(") ")
         }
         sb.append("AND (? IS NULL OR h.grade = ?) ")
+        if (hasSection) sb.append("AND h.section_id = ? ")
         sb.append("ORDER BY b.display_order, h.id LIMIT ? OFFSET ?")
         return sb.toString()
     }
@@ -236,6 +283,7 @@ class HadithRepository(context: Context) {
     private fun buildFuzzyCountSql(
         tokenCount: Int,
         bookKeys: List<String>,
+        hasSection: Boolean,
     ): String {
         val sb = StringBuilder(
             "SELECT COUNT(*) AS n FROM hadiths h WHERE (",
@@ -249,7 +297,8 @@ class HadithRepository(context: Context) {
             sb.append(bookKeys.joinToString(",") { "?" })
             sb.append(") ")
         }
-        sb.append("AND (? IS NULL OR h.grade = ?)")
+        sb.append("AND (? IS NULL OR h.grade = ?) ")
+        if (hasSection) sb.append("AND h.section_id = ?")
         return sb.toString()
     }
 
@@ -257,31 +306,43 @@ class HadithRepository(context: Context) {
      * البحث برقم الحديث (alpha38 توجيه المالك) — مطابقة تامة في
      * hadith_number نصّياً مرتبة بترتيب الكتب كما على رفّ المكتبة.
      */
-    suspend fun byNumber(number: String, bookKey: String?, limit: Int, offset: Int): List<HadithEntity> =
+    suspend fun byNumber(
+        number: String,
+        bookKey: String?,
+        sectionId: Long?,
+        limit: Int,
+        offset: Int,
+    ): List<HadithEntity> =
         dao.searchRaw(
             RoomRawQuery(
                 "SELECT h.* FROM hadiths h JOIN hadith_books b ON b.book_key = h.book_key " +
                     "WHERE h.hadith_number = ? AND (? IS NULL OR h.book_key = ?) " +
+                    "AND (? IS NULL OR h.section_id = ?) " +
                     "ORDER BY b.display_order, h.id LIMIT ? OFFSET ?",
             ) { s ->
                 s.bindText(1, number)
                 s.bindTextOrNull(2, bookKey)
                 s.bindTextOrNull(3, bookKey)
-                s.bindLong(4, limit.toLong())
-                s.bindLong(5, offset.toLong())
+                s.bindLongOrNull(4, sectionId)
+                s.bindLongOrNull(5, sectionId)
+                s.bindLong(6, limit.toLong())
+                s.bindLong(7, offset.toLong())
             },
         )
 
     /** عدد أحاديث الرقم الواحد — لإظهار «النتائج» وضبط نهاية الترقيم */
-    suspend fun countByNumber(number: String, bookKey: String?): Int =
+    suspend fun countByNumber(number: String, bookKey: String?, sectionId: Long? = null): Int =
         dao.countRaw(
             RoomRawQuery(
                 "SELECT COUNT(*) AS n FROM hadiths " +
-                    "WHERE hadith_number = ? AND (? IS NULL OR book_key = ?)",
+                    "WHERE hadith_number = ? AND (? IS NULL OR book_key = ?) " +
+                    "AND (? IS NULL OR section_id = ?)",
             ) { s ->
                 s.bindText(1, number)
                 s.bindTextOrNull(2, bookKey)
                 s.bindTextOrNull(3, bookKey)
+                s.bindLongOrNull(4, sectionId)
+                s.bindLongOrNull(5, sectionId)
             },
         )?.n ?: 0
 

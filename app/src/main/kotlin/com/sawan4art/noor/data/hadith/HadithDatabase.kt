@@ -44,8 +44,8 @@ import kotlinx.coroutines.runBlocking
  * واحدة عند هذه الترقية (HadithViewModel يتولى الوسم والمسح).
  */
 @Database(
-    entities = [HadithBookEntity::class, HadithEntity::class],
-    version = 8,
+    entities = [HadithBookEntity::class, HadithSectionEntity::class, HadithEntity::class],
+    version = 9,
     exportSchema = false,
 )
 abstract class HadithDatabase : RoomDatabase() {
@@ -54,7 +54,7 @@ abstract class HadithDatabase : RoomDatabase() {
 
     companion object {
         const val NAME = "hadiths.db"
-        const val VERSION = 8
+        const val VERSION = 9
         private const val PREFS = "noor_hadith_meta"
         private const val KEY_INSTALLED_VERSION = "installed_db_version"
         // **الأصل الشاغل مضغوطٌ gz باسمٍ محايد** (توجيه المالك 2026-12-25:

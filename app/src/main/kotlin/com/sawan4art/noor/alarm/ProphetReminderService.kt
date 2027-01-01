@@ -66,6 +66,8 @@ class ProphetReminderService : Service() {
                     stopSelf()
                 }
                 prepare()
+                // **أعلى مستوى صوت** (توجيه المالك 2027-01-01)
+                runCatching { setVolume(1f, 1f) }
                 start()
             }
         }.onFailure {

@@ -20,6 +20,9 @@ interface HadithDao {
     @Query("SELECT * FROM hadith_books ORDER BY display_order")
     suspend fun books(): List<HadithBookEntity>
 
+    @Query("SELECT * FROM hadith_sections WHERE book_key = :bookKey ORDER BY section_id")
+    suspend fun sections(bookKey: String): List<HadithSectionEntity>
+
     @Query("SELECT * FROM hadiths WHERE id = :id")
     suspend fun byId(id: Long): HadithEntity?
 

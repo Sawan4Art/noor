@@ -7,6 +7,7 @@ import com.sawan4art.noor.data.SettingsRepository
 import com.sawan4art.noor.data.hadith.HadithBookEntity
 import com.sawan4art.noor.data.hadith.HadithDatabase
 import com.sawan4art.noor.data.hadith.HadithEntity
+import com.sawan4art.noor.data.hadith.HadithSectionEntity
 import com.sawan4art.noor.data.hadith.HadithRepository
 import com.sawan4art.noor.domain.hadith.HadithSearch
 import com.sawan4art.noor.util.CrashLog
@@ -56,6 +57,10 @@ class HadithViewModel(application: Application) : AndroidViewModel(application) 
         val query: String = "",
         /** بطاقة الكتب الرأسية (null) أو قائمة أحاديث كتابٍ مفروح (مفتاحه) */
         val selectedBookKey: String? = null,
+        /** **أبواب الكتاب المفتوح** بترتيب المصدر (البند ٢ — توجيه المالك) */
+        val sections: List<HadithSectionEntity> = emptyList(),
+        /** الباب المفتوح — فارغ يعني صفحة الأبواب أو الكتاب كله */
+        val selectedSectionId: Long? = null,
         val items: List<HadithEntity> = emptyList(),
         /** عدد أحاديث التصفح أو نتائج البحث — فارغ عند الإخفاق (-1) */
         val totalCount: Int = 0,
@@ -190,16 +195,49 @@ class HadithViewModel(application: Application) : AndroidViewModel(application) 
      */
     fun onBookOpen(bookKey: String) {
         val current = _state.value
-        if (current.selectedBookKey == bookKey && !current.favoritesMode) return
+        if (current.selectedBookKey == bookKey && !current.favoritesMode &&
+            current.sections.isNotEmpty()
+        ) {
+            return
+        }
         _state.update {
             it.copy(
                 selectedBookKey = bookKey,
+                selectedSectionId = null,
                 favoritesMode = false,
                 filterBookKeys = emptySet(),
                 filterGrade = null,
             )
         }
+        // **أبواب الكتاب أولاً** (البند ٢): عند فتح أي كتاب تُعرض قائمة
+        // أقسامه مرتبةً بالترتيب الصحيح حسب المصدر
+        viewModelScope.launch {
+            runCatching { repository.sections(bookKey) }
+                .onSuccess { loaded ->
+                    _state.update { if (it.selectedBookKey == bookKey) it.copy(sections = loaded) else it }
+                }
+                .onFailure {
+                    android.util.Log.e("HadithViewModel", "تعذر تحميل أبواب الكتاب", it)
+                    _state.update { if (it.selectedBookKey == bookKey) it.copy(sections = emptyList()) else it }
+                }
+        }
         reload()
+    }
+
+    /**
+     * **فتح بابٍ من أبواب الكتاب** (البند 2) — أحاديث الباب بترتيبها
+     * الصحيح، والبحث داخل الحقل يصير محصوراً بهذا الباب فقط، وnull
+     * يعود لكل أحاديث الكتاب.
+     */
+    fun onSectionSelect(sectionId: Long?) {
+        if (_state.value.selectedSectionId == sectionId) return
+        _state.update { it.copy(selectedSectionId = sectionId) }
+        reload()
+    }
+
+    /** الرجوع من الباب إلى قائمة أبواب الكتاب */
+    fun onBackToSections() {
+        onSectionSelect(null)
     }
 
     /** الرجوع إلى بطاقات الكتب — **الرجوع دائماً إلى مكتبة الكتب النظيفة**
@@ -212,6 +250,8 @@ class HadithViewModel(application: Application) : AndroidViewModel(application) 
         _state.update {
             it.copy(
                 selectedBookKey = null,
+                selectedSectionId = null,
+                sections = emptyList(),
                 query = "",
                 filterBookKeys = emptySet(),
                 filterGrade = null,
@@ -304,7 +344,12 @@ class HadithViewModel(application: Application) : AndroidViewModel(application) 
                     current.isSearching && !current.fuzzyUsed ->
                         loadSearchPage(current, offset)
                     else ->
-                        repository.browse(current.selectedBookKey, PAGE_SIZE, offset) to PAGE_SIZE
+                        repository.browse(
+                            current.selectedBookKey,
+                            current.selectedSectionId,
+                            PAGE_SIZE,
+                            offset,
+                        ) to PAGE_SIZE
                 }
             }
             request.fold(
@@ -338,6 +383,7 @@ class HadithViewModel(application: Application) : AndroidViewModel(application) 
         val page = repository.byNumber(
             number,
             current.selectedBookKey,
+            current.selectedSectionId,
             PAGE_SIZE,
             offset,
         )
@@ -353,6 +399,7 @@ class HadithViewModel(application: Application) : AndroidViewModel(application) 
                 HadithSearch.highlightTokens(current.query.trim()),
                 current.filterBookKeys.toList(),
                 current.filterGrade,
+                current.selectedSectionId,
                 limit,
                 offset,
             ) to limit
@@ -361,6 +408,7 @@ class HadithViewModel(application: Application) : AndroidViewModel(application) 
                 expr,
                 current.filterBookKeys.toList(),
                 current.filterGrade,
+                current.selectedSectionId,
                 limit,
                 offset,
             ) to limit
@@ -382,6 +430,7 @@ class HadithViewModel(application: Application) : AndroidViewModel(application) 
             favoritesMode = snapshot.favoritesMode,
             favoriteIds = snapshot.favoriteIds,
             bookKey = snapshot.selectedBookKey,
+            sectionId = snapshot.selectedSectionId,
             query = snapshot.query.trim(),
             books = snapshot.filterBookKeys,
             grade = snapshot.filterGrade,
@@ -415,10 +464,21 @@ class HadithViewModel(application: Application) : AndroidViewModel(application) 
                         )
                     snapshot.query.trim().isEmpty() ->
                         BrowsePage(
-                            repository.browse(snapshot.selectedBookKey, PAGE_SIZE, 0),
-                            repository.browseCount(snapshot.selectedBookKey),
+                            repository.browse(
+                                snapshot.selectedBookKey,
+                                snapshot.selectedSectionId,
+                                PAGE_SIZE,
+                                0,
+                            ),
+                            repository.browseCount(snapshot.selectedBookKey, snapshot.selectedSectionId),
                         )
-                    else -> searchPage(snapshot.query.trim(), snapshot.selectedBookKey, snapshot.favoritesMode, snapshot.favoriteIds)
+                    else -> searchPage(
+                        snapshot.query.trim(),
+                        snapshot.selectedBookKey,
+                        snapshot.selectedSectionId,
+                        snapshot.favoritesMode,
+                        snapshot.favoriteIds,
+                    )
                 }
             }.fold(
                 onSuccess = { page ->
@@ -458,12 +518,14 @@ class HadithViewModel(application: Application) : AndroidViewModel(application) 
         favoritesMode: Boolean,
         favoriteIds: List<Long>,
         bookKey: String?,
+        sectionId: Long?,
         query: String,
         books: Set<String>,
         grade: String?,
     ): String = listOf(
         favoritesMode.toString(),
         bookKey ?: "-",
+        sectionId?.toString() ?: "-",
         query,
         books.sorted().joinToString(","),
         grade ?: "-",
@@ -473,6 +535,7 @@ class HadithViewModel(application: Application) : AndroidViewModel(application) 
     private suspend fun searchPage(
         query: String,
         bookKey: String?,
+        sectionId: Long?,
         favoritesMode: Boolean,
         favoriteIds: List<Long>,
     ): BrowsePage {
@@ -482,21 +545,21 @@ class HadithViewModel(application: Application) : AndroidViewModel(application) 
         // ١) الصيغة الذكية: «البخاري ١» / «صحيح مسلم ١٠٠» / «مسلم حديث ١٠٠»
         val smart = HadithSearch.smartQuery(query)
         if (smart != null) {
-            // اسم الكتاب بلا رقمٍ — يفتح الكتاب نفسه
+            // اسم الكتاب بلا رقمٍ — يفتح الكتاب نفسه (بأبوابه إذا كان مفتوحاً)
             if (smart.number == null && smart.bookKeys.size == 1 && !favoritesMode) {
                 val only = smart.bookKeys.first()
                 return BrowsePage(
-                    repository.browse(only, PAGE_SIZE, 0),
-                    repository.browseCount(only),
+                    repository.browse(only, sectionId, PAGE_SIZE, 0),
+                    repository.browseCount(only, sectionId),
                     smartBooks = smart.bookKeys,
                 )
             }
             if (smart.number != null) {
                 // رقمٌ وكتبٌ صريحة — افتح الحديث مباشرة أو أول نتيجة
                 val raw = smart.bookKeys.flatMap { book ->
-                    repository.byNumber(smart.number, book, SEARCH_CAP, 0)
+                    repository.byNumber(smart.number, book, sectionId, SEARCH_CAP, 0)
                 }.ifEmpty {
-                    repository.byNumber(smart.number, null, SEARCH_CAP, 0)
+                    repository.byNumber(smart.number, null, sectionId, SEARCH_CAP, 0)
                 }
                 val filtered = raw.filter(favFilter)
                 if (filtered.isNotEmpty()) {
@@ -519,7 +582,7 @@ class HadithViewModel(application: Application) : AndroidViewModel(application) 
         // ٢) رقمٌ خالص أو «حديث ٥» — مطابقة تامة بالرقم من كل الكتب
         val number = HadithSearch.pureNumber(query)
         if (number != null && smart == null) {
-            val raw = repository.byNumber(number, bookKey, SEARCH_CAP, 0)
+            val raw = repository.byNumber(number, bookKey, sectionId, SEARCH_CAP, 0)
             val filtered = raw.filter(favFilter)
             return BrowsePage(
                 filtered,
@@ -538,13 +601,14 @@ class HadithViewModel(application: Application) : AndroidViewModel(application) 
                 else -> _state.value.filterBookKeys.toList()
             }
             val grade = if (favoritesMode) null else _state.value.filterGrade
+            val scope = if (favoritesMode) null else _state.value.selectedSectionId
             val limit = if (favoritesMode) SEARCH_CAP else minOf(PAGE_SIZE, SEARCH_CAP)
-            val raw = repository.search(expr, keys, grade, limit, 0)
+            val raw = repository.search(expr, keys, grade, scope, limit, 0)
             val filtered = raw.filter(favFilter)
             if (filtered.isNotEmpty()) {
                 return BrowsePage(
                     filtered,
-                    if (favoritesMode) filtered.size else repository.searchCount(expr, keys, grade),
+                    if (favoritesMode) filtered.size else repository.searchCount(expr, keys, grade, scope),
                     smartBooks = smart?.bookKeys ?: emptySet(),
                     highlight = HadithSearch.highlightTokens(query),
                     capped = false,
@@ -562,12 +626,13 @@ class HadithViewModel(application: Application) : AndroidViewModel(application) 
                 else -> _state.value.filterBookKeys.toList()
             }
             val grade = if (favoritesMode) null else _state.value.filterGrade
+            val scope = if (favoritesMode) null else _state.value.selectedSectionId
             val limit = if (favoritesMode) SEARCH_CAP else minOf(PAGE_SIZE, SEARCH_CAP)
-            val raw = repository.fuzzySearch(fuzzyTokens, keys, grade, limit, 0)
+            val raw = repository.fuzzySearch(fuzzyTokens, keys, grade, scope, limit, 0)
             val filtered = raw.filter(favFilter)
             return BrowsePage(
                 filtered,
-                if (favoritesMode) filtered.size else repository.fuzzySearchCount(fuzzyTokens, keys, grade),
+                if (favoritesMode) filtered.size else repository.fuzzySearchCount(fuzzyTokens, keys, grade, scope),
                 fuzzy = true,
                 smartBooks = smart?.bookKeys ?: emptySet(),
                 highlight = fuzzyTokens,
@@ -576,8 +641,8 @@ class HadithViewModel(application: Application) : AndroidViewModel(application) 
 
         // ٥) استعلام من علاماتٍ فقط — يتصرف كالتصفح
         return BrowsePage(
-            repository.browse(bookKey, PAGE_SIZE, 0),
-            repository.browseCount(bookKey),
+            repository.browse(bookKey, sectionId, PAGE_SIZE, 0),
+            repository.browseCount(bookKey, sectionId),
         )
     }
 }

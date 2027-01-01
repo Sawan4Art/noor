@@ -73,6 +73,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 
 import com.sawan4art.noor.data.hadith.HadithBookEntity
 import com.sawan4art.noor.data.hadith.HadithEntity
+import com.sawan4art.noor.data.hadith.HadithSectionEntity
 import com.sawan4art.noor.domain.hadith.HadithSearch
 import com.sawan4art.noor.domain.tasbih.MisbahaMath
 import com.sawan4art.noor.ui.icons.NoorIcons
@@ -198,23 +199,49 @@ fun HadithScreen(viewModel: HadithViewModel = viewModel()) {
         Spacer(Modifier.height(8.dp))
 
         if (state.selectedBookKey != null) {
-            // رأس قائمة الكتاب — زر الرجوع واسم الكتاب وعدد أحاديثه
+            // رأس قائمة الكتاب — زر الرجوع (إلى الأبواب إن كان بابٌ مفتوح
+            // وإلى مكتبة الكتب من صفحة الأبواب) واسم الكتاب أو الباب
             val book = state.books.firstOrNull { it.book_key == state.selectedBookKey }
+            val sectionTitle = state.sections
+                .firstOrNull { it.section_id == state.selectedSectionId }?.title_ar
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = viewModel::onBackToBooks) {
+                IconButton(
+                    onClick = if (state.selectedSectionId != null) {
+                        viewModel::onBackToSections
+                    } else {
+                        viewModel::onBackToBooks
+                    },
+                ) {
                     Icon(
                         Icons.Filled.ArrowBack,
-                        contentDescription = "رجوع إلى مكتبة الكتب",
+                        contentDescription = if (state.selectedSectionId != null) {
+                            "رجوع إلى أبواب الكتاب"
+                        } else {
+                            "رجوع إلى مكتبة الكتب"
+                        },
                         tint = scheme.primary,
                     )
                 }
                 Spacer(Modifier.width(4.dp))
-                Text(
-                    text = book?.name_ar ?: state.selectedBookKey.orEmpty(),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = scheme.onSurface,
-                )
+                Column {
+                    Text(
+                        text = if (state.selectedSectionId != null && sectionTitle != null) {
+                            sectionTitle
+                        } else {
+                            book?.name_ar ?: state.selectedBookKey.orEmpty()
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = scheme.onSurface,
+                    )
+                    if (state.selectedSectionId != null) {
+                        Text(
+                            text = book?.name_ar.orEmpty(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = scheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
         } else {
             // شريحتا المفضلة/الكل — أعلى مكتبة الكتب كما كانت (alpha38)
@@ -265,6 +292,8 @@ fun HadithScreen(viewModel: HadithViewModel = viewModel()) {
                     "النتائج: " + MisbahaMath.arabicNumber(state.totalCount.toLong())
                 state.favoritesMode ->
                     "المحفوظة: " + MisbahaMath.arabicNumber(state.totalCount.toLong())
+                state.selectedBookKey != null && state.selectedSectionId != null ->
+                    MisbahaMath.arabicNumber(state.totalCount.toLong()) + " حديثاً في الباب"
                 state.selectedBookKey != null ->
                     MisbahaMath.arabicNumber(state.totalCount.toLong()) + " حديثاً في الكتاب"
                 else ->
@@ -288,6 +317,19 @@ fun HadithScreen(viewModel: HadithViewModel = viewModel()) {
                     books = state.books,
                     counts = state.bookCounts,
                     onOpen = viewModel::onBookOpen,
+                    modifier = Modifier.weight(1f),
+                )
+            // **صفحة أبواب الكتاب** (البند ٢ — توجيه المالك 2027-01-01):
+            // عند فتح أي كتاب تُعرض قائمة أقسامه مرتبةً بالترتيب الصحيح
+            // حسب المصدر، مع سطر «كل أحاديث الكتاب» وتوضيح مصدر الترقيم
+            !state.isSearching && !state.favoritesMode &&
+                state.selectedBookKey != null && state.selectedSectionId == null ->
+                BookSectionsList(
+                    book = state.books.firstOrNull { it.book_key == state.selectedBookKey },
+                    sections = state.sections,
+                    totalCount = state.totalCount,
+                    onOpenSection = viewModel::onSectionSelect,
+                    onOpenAll = { viewModel.onSectionSelect(null) },
                     modifier = Modifier.weight(1f),
                 )
             state.loading -> Box(
@@ -340,6 +382,11 @@ fun HadithScreen(viewModel: HadithViewModel = viewModel()) {
                 }
             }
         }
+    }
+
+    // الرجوع النظامي داخل كتابٍ مفتوح: بابٌ مفتوح يعود للأبواب ثم للكتب
+    BackHandler(enabled = state.selectedBookKey != null && state.selectedSectionId != null) {
+        viewModel.onBackToSections()
     }
 
     // صفحة القراءة بملء الشاشة — فوق كل شيء (alpha44)
@@ -475,7 +522,7 @@ private fun HadithSearchField(
                         Box {
                             if (query.isEmpty()) {
                                 Text(
-                                    text = "ابحث في الأحاديث… «البخاري ١» أو كلمة أو \"عبارة\"",
+                                    text = "ابحث: كتاب + رقم (البخاري ٥)، كتاب، باب، كلمة، أو \"عبارة\"",
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = scheme.onSurfaceVariant,
                                     maxLines = 1,
@@ -643,6 +690,149 @@ private fun BooksCardList(
             )
         }
         item { Spacer(Modifier.height(80.dp)) }
+    }
+}
+
+/**
+ * **قائمة أبواب الكتاب** (البند ٢ — توجيه المالك 2027-01-01: «عند فتح أي
+ * كتاب اعرض قائمة أقسامه مرتبة بالترتيب الصحيح حسب المصدر، واجعل المستخدم
+ * قادراً على الدخول لقسم معين») — صفٌّ أول لكل أحاديث الكتاب ثم أبواب
+ * المصدر بترتيبها الرسمي مع عدد أحاديث كل باب ومداه، وأسفل القائمة
+ * **توضيح مصدر الترقيم** (البند ٣): الترقيم تابع لطبعةٍ أو مصدرٍ معتمدٍ
+ * لكل كتابٍ وقد يختلف بين الطبعات.
+ */
+@Composable
+private fun BookSectionsList(
+    book: HadithBookEntity?,
+    sections: List<HadithSectionEntity>,
+    totalCount: Int,
+    onOpenSection: (Long) -> Unit,
+    onOpenAll: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scheme = MaterialTheme.colorScheme
+    LazyColumn(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        // كل أحاديث الكتاب — سلوك الفتح القديم محفوظ (لا وظيفة تُكسر)
+        item(key = "all") {
+            SectionRow(
+                title = "كل أحاديث الكتاب",
+                badge = MisbahaMath.arabicNumber(totalCount.toLong()) + " حديثاً",
+                onClick = onOpenAll,
+                emphasized = true,
+            )
+        }
+        if (sections.isEmpty()) {
+            item(key = "loading") {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 24.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(24.dp),
+                        strokeWidth = 2.dp,
+                        color = scheme.primary,
+                    )
+                }
+            }
+        }
+        items(sections, key = { it.section_id }) { section ->
+            val range = buildString {
+                if (!section.number_from.isNullOrBlank() && !section.number_to.isNullOrBlank()) {
+                    append("الأحاديث ")
+                    append(arabicNumberText(section.number_from))
+                    if (section.number_from != section.number_to) {
+                        append("–")
+                        append(arabicNumberText(section.number_to))
+                    }
+                }
+            }
+            SectionRow(
+                title = section.title_ar,
+                badge = MisbahaMath.arabicNumber(section.hadith_count.toLong()) +
+                    (if (range.isNotBlank()) " · $range" else ""),
+                onClick = { onOpenSection(section.section_id) },
+                emphasized = false,
+            )
+        }
+        // **البند ٣ — توضيح مصدر الترقيم** أسفل قائمة الأبواب
+        item(key = "numbering-note") {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = scheme.surfaceVariant.copy(alpha = 0.45f),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                ) {
+                    Icon(
+                        Icons.Filled.Info,
+                        contentDescription = null,
+                        tint = scheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Column {
+                        Text(
+                            text = book?.numbering_note
+                                ?: "الترقيم تابع للمصدر المعتمد لكل كتاب",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = scheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = "قد يختلف الترقيم بين الطبعات المطبوعة والمصادر الرقمية",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = scheme.onSurfaceVariant.copy(alpha = 0.8f),
+                        )
+                    }
+                }
+            }
+        }
+        item { Spacer(Modifier.height(80.dp)) }
+    }
+}
+
+/** صف بابٍ في قائمة الأبواب — هوية الكروت نفسها بحاشيةٍ هادئة */
+@Composable
+private fun SectionRow(
+    title: String,
+    badge: String,
+    onClick: () -> Unit,
+    emphasized: Boolean,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = if (emphasized) scheme.primaryContainer.copy(alpha = 0.35f) else scheme.surface,
+        border = BorderStroke(
+            width = 1.dp,
+            color = scheme.outline.copy(alpha = if (emphasized) 0.4f else 0.28f),
+        ),
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Bold,
+                color = scheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = badge,
+                style = MaterialTheme.typography.labelMedium,
+                color = scheme.primary,
+            )
+        }
     }
 }
 

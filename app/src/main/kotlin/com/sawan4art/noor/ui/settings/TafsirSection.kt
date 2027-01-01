@@ -101,25 +101,11 @@ fun TafsirSection(
                             fontWeight = FontWeight.Bold,
                             color = scheme.onSurface,
                         )
-                        if (selected) {
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = "الافتراضية",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = scheme.primary,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(scheme.primary.copy(alpha = 0.12f))
-                                    .padding(horizontal = 6.dp, vertical = 2.dp),
-                            )
-                        }
                     }
-                    Text(
-                        text = "مدمجةٌ داخل التطبيق — جاهزةٌ فوراً بلا إنترنت",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = scheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 3.dp),
-                    )
+                    // **البند ٦ (توجيه المالك 2027-01-01)**: حُذفت شارة
+                    // «الافتراضية» والنص التوضيحي المتكرر نهائياً — الكرت
+                    // يحمل اسم التفسير وحده، وتمييز المختار (الخلفية
+                    // والحاشية والمؤشر) يبقى كما هو بلا أي مسّا
                 }
             }
             Spacer(Modifier.height(10.dp))
@@ -183,25 +169,9 @@ fun TafsirSection(
                             fontWeight = FontWeight.Bold,
                             color = scheme.onSurface,
                         )
-                        if (selected) {
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = "الافتراضية",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = scheme.primary,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(scheme.primary.copy(alpha = 0.12f))
-                                    .padding(horizontal = 6.dp, vertical = 2.dp),
-                            )
-                        }
                     }
-                    Text(
-                        text = "مدمجةٌ داخل التطبيق — مصدرها Quran.com API (Abridged) — جاهزةٌ بلا إنترنت",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = scheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 3.dp),
-                    )
+                    // **البند ٦**: كرت الإنجليزية كذلك — الاسم فقط بلا شارةٍ
+                    // ولا نصٍّ توضيحي، وتمييز الاختيار كما هو
                 }
             }
             Spacer(Modifier.height(10.dp))

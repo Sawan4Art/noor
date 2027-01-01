@@ -79,6 +79,8 @@ object AdhanSoundPlayer {
             true
         }
         player = prepared
+        // **أعلى مستوى صوت** (توجيه المالك 2027-01-01) — كامل الكسب
+        runCatching { prepared.setVolume(1f, 1f) }
         prepared.start()
         if (vibrate) {
             VibrationRinger.startLooping(context)

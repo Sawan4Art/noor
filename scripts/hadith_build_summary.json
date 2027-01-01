@@ -1,0 +1,115 @@
+{
+  "db": "/home/z/noor/app/src/main/assets/databases/hadiths.db",
+  "gz": "/home/z/noor/app/src/main/assets/databases/hadiths.data",
+  "size": 83611648,
+  "gz_size": 16398898,
+  "total": 30189,
+  "books": {
+    "bukhari": {
+      "rows": 7590,
+      "no_text": 0,
+      "phantom": 0,
+      "with_grades": 0,
+      "sections": 97,
+      "fills": {
+        "isnady": 7580,
+        "sunnah-page": 4,
+        "sunnah-range": 5,
+        "parent-parallel": 1
+      },
+      "reused_ids": 7590
+    },
+    "muslim": {
+      "rows": 7562,
+      "no_text": 61,
+      "phantom": 2,
+      "with_grades": 0,
+      "sections": 57,
+      "fills": {
+        "isnady": 7360,
+        "dump-head": 1,
+        "dump-order": 140
+      },
+      "reused_ids": 7364
+    },
+    "tirmidhi": {
+      "rows": 3998,
+      "no_text": 0,
+      "phantom": 0,
+      "with_grades": 3954,
+      "sections": 49,
+      "fills": {
+        "isnady": 3924,
+        "dump": 63,
+        "sunnah-page": 3,
+        "sunnah-range": 1,
+        "parent-parallel": 7
+      },
+      "reused_ids": 3929
+    },
+    "abudawud": {
+      "rows": 5274,
+      "no_text": 0,
+      "phantom": 0,
+      "with_grades": 5274,
+      "sections": 43,
+      "fills": {
+        "isnady": 5272,
+        "dump": 2
+      },
+      "reused_ids": 5272
+    },
+    "nasai": {
+      "rows": 5765,
+      "no_text": 0,
+      "phantom": 0,
+      "with_grades": 5758,
+      "sections": 51,
+      "fills": {
+        "isnady": 5679,
+        "dump": 86
+      },
+      "reused_ids": 5681
+    }
+  },
+  "gaps": {
+    "bukhari": {
+      "from": 1,
+      "to": 7563,
+      "missing": []
+    },
+    "muslim": {
+      "from": 1,
+      "to": 7562,
+      "missing": []
+    },
+    "tirmidhi": {
+      "from": 1,
+      "to": 3956,
+      "missing": []
+    },
+    "abudawud": {
+      "from": 1,
+      "to": 5274,
+      "missing": []
+    },
+    "nasai": {
+      "from": 1,
+      "to": 5758,
+      "missing": []
+    }
+  },
+  "arabic_chapters": 30189,
+  "search_sample": [
+    [
+      "bukhari",
+      "8",
+      "حَدَّثَنَا عُبَيْدُ اللَّهِ بْنُ مُوسَى،"
+    ],
+    [
+      "bukhari",
+      "25",
+      "حَدَّثَنَا عَبْدُ اللَّهِ بْنُ مُحَمَّدٍ"
+    ]
+  ]
+}

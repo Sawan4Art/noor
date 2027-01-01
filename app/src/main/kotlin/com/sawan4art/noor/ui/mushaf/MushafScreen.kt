@@ -3144,6 +3144,86 @@ object MushafPlayer {
     private val queuedIndices = mutableSetOf<Int>()
     private val retryCounts = mutableMapOf<Int, Int>()
 
+    // ===== إدارة التركيز الصوتي اليدوية — بلا Ducking (توجيه المالك
+    // 2027-01-01: «لا تقلل الصوت بسبب Audio Focus/Ducking إلا عند الضرورة»)
+    // فقدانٌ كلي (مشغّل آخر) → إيقاف؛ خسارة انتقالية (مكالمة) → إيقافٌ
+    // مؤقتٌ واستئنافٌ آلي؛ ding عابر → يُتجاهَل فتبقى التلاوة بكامل الصوت
+    private var focusHeld = false
+    private var focusPaused = false
+    private var focusRequest: android.media.AudioFocusRequest? = null
+
+    private fun audioManager(): android.media.AudioManager? =
+        appContext?.getSystemService(android.content.Context.AUDIO_SERVICE)
+            as? android.media.AudioManager
+
+    private fun handleFocusChange(focusChange: Int) {
+        when (focusChange) {
+            android.media.AudioManager.AUDIOFOCUS_LOSS -> {
+                focusPaused = false
+                stop()
+            }
+            android.media.AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                if (engine?.isPlaying == true) {
+                    focusPaused = true
+                    pause()
+                }
+            }
+            android.media.AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
+                // **بلا خفض** — التلاوة تكمل بكامل مستواها (التوجيه أعلاه)
+            }
+            android.media.AudioManager.AUDIOFOCUS_GAIN -> {
+                if (focusPaused) {
+                    focusPaused = false
+                    resume()
+                }
+            }
+        }
+    }
+
+    private fun requestAudioFocus() {
+        val am = audioManager() ?: return
+        val listener = android.media.AudioManager.OnAudioFocusChangeListener {
+            handleFocusChange(it)
+        }
+        focusHeld = if (android.os.Build.VERSION.SDK_INT >= 26) {
+            val req = focusRequest ?: android.media.AudioFocusRequest.Builder(
+                android.media.AudioManager.AUDIOFOCUS_GAIN,
+            )
+                .setAudioAttributes(
+                    android.media.AudioAttributes.Builder()
+                        .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build(),
+                )
+                .setOnAudioFocusChangeListener(listener)
+                .build()
+                .also { focusRequest = it }
+            am.requestAudioFocus(req) == android.media.AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        } else {
+            @Suppress("DEPRECATION")
+            am.requestAudioFocus(
+                listener,
+                android.media.AudioManager.STREAM_MUSIC,
+                android.media.AudioManager.AUDIOFOCUS_GAIN,
+            ) == android.media.AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+        }
+    }
+
+    private fun abandonAudioFocus() {
+        val am = audioManager() ?: return
+        runCatching {
+            if (android.os.Build.VERSION.SDK_INT >= 26) {
+                focusRequest?.let { am.abandonAudioFocusRequest(it) }
+            } else {
+                @Suppress("DEPRECATION")
+                am.abandonAudioFocus(null)
+            }
+        }
+        focusRequest = null
+        focusHeld = false
+        focusPaused = false
+    }
+
     /** محرك Media3 واحد على خيط الواجهة؛ يتولى قوائم التشغيل والانتقال الآمن بين ملفات الآيات. */
     private fun player(context: Context): androidx.media3.exoplayer.ExoPlayer {
         engine?.let { return it }
@@ -3153,9 +3233,16 @@ object MushafPlayer {
                     .setUsage(androidx.media3.common.C.USAGE_MEDIA)
                     .setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_SPEECH)
                     .build(),
-                true,
+                // **بلا إدارة تركيزٍ آلية** (توجيه المالك 2027-01-01: «لا تقلل
+                // الصوت بسبب Audio Focus/Ducking إلا عند الضرورة») — Media3
+                // الافتراضي يخفض الصوت إلى ~٠٫٢ عند ding إشعارٍ عابر؛ التركيز
+                // يُدار يدوياً أدناه: إيقافٌ عند الضرورة الكلية فقط وبلا أي Ducking
+                false,
             )
             exo.setHandleAudioBecomingNoisy(true)
+            // **أعلى مستوى صوت** (توجيه المالك: أصوات القراء على Max Volume)
+            // — كامل كسب المحرك، وبلا تطبيعٍ أو خفضٍ قصديٍّ من التطبيق
+            exo.volume = 1f
             exo.addListener(object : androidx.media3.common.Player.Listener {
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
                     if (exo !== engine || !isCurrentMediaGeneration(exo) || exo.isPlaying != isPlaying) return
@@ -3247,6 +3334,7 @@ object MushafPlayer {
             _state.value = State(loading = true, track = tracks.first())
             _activeAyah.value = tracks.first()
             player(ctx)
+            requestAudioFocus()
             scope.launch { runCatching { AyahTimings.suraTimings(ctx, sura) } }
             scope.launch { loadAndPlay(0, gen) }
             startTicker(gen)
@@ -3421,6 +3509,7 @@ object MushafPlayer {
                 return
             }
             engine?.play()
+            requestAudioFocus()
             _playing.value = engine?.isPlaying == true
             _state.value = _state.value.copy(
                 playing = engine?.isPlaying == true,
@@ -3453,6 +3542,7 @@ object MushafPlayer {
         _state.value = State()
         _activeAyah.value = null
         AyahAudioCache.protectedPaths = emptySet()
+        abandonAudioFocus()
     }
 
     /** معرّف المسار يحمل جيل التشغيل؛ يمنع callbacks القديمة من التأثير على قارئ جديد. */

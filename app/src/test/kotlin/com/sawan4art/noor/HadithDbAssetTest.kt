@@ -55,8 +55,8 @@ class HadithDbAssetTest {
     }
 
     @Test
-    fun `نسخة الأصل ٨ — ترتيب رقمي وصفر حذف`() {
-        assertEquals(8, userVersion(headBytes()))
+    fun `نسخة الأصل ٩ — ترقيم متصل وصفر حذف وأبواب رسمية`() {
+        assertEquals(9, userVersion(headBytes()))
     }
 
     @Test
@@ -74,6 +74,8 @@ class HadithDbAssetTest {
         assertTrue("مشغّل الحذف مفقود", ascii.contains("CREATE TRIGGER fts_ad"))
         assertTrue("مشغّل التحديث مفقود", ascii.contains("CREATE TRIGGER fts_au"))
         assertTrue("جدول الكتب الجديد مفقود", ascii.contains("CREATE TABLE hadith_books"))
+        assertTrue("جدول الأبواب مفقود (البند ٢)", ascii.contains("CREATE TABLE hadith_sections"))
         assertTrue("فهرس (الكتاب، الرقم) مفقود", ascii.contains("idx_hadiths_book_number"))
+        assertTrue("فهرس (الكتاب، الباب) مفقود", ascii.contains("idx_hadiths_book_section"))
     }
 }

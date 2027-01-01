@@ -1338,6 +1338,9 @@ private fun ProphetSection() {
                     if (preview === player) preview = null
                 }
                 p.prepare()
+                // **أعلى مستوى صوت** (توجيه المالك 2027-01-01) — المعاينة
+                // تسمع بعين ما يسمعه وقت التنبيه: كامل الكسب بلا خفض
+                runCatching { p.setVolume(1f, 1f) }
                 p.start()
             }.onFailure {
                 runCatching { p.release() }

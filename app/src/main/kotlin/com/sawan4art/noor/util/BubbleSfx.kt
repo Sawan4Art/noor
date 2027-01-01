@@ -28,6 +28,8 @@ object BubbleSfx {
         if (firstLoad) {
             soundId = p.load(context, com.sawan4art.noor.R.raw.bubble_pop, 1)
         }
-        p.play(soundId, 0.8f, 0.8f, 1, 0, 1f)
+        // **أعلى مستوى صوت** (توجيه المالك 2027-01-01: بلا خفضٍ قصديٍّ
+        // لأي صوتٍ من أصوات التطبيق) — كامل كسب قناة اليسار واليمين
+        p.play(soundId, 1f, 1f, 1, 0, 1f)
     }
 }
