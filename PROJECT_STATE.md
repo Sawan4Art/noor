@@ -33,6 +33,13 @@
 
 ## آخر بناء موثّق
 
+- **run 55 (2027-01-01T14:04Z)**: بناء dev @ `cb6a7fac25d2b3ef40335f4e466b7749215d3f6b` (vc50150) — نجح (وسم «ابنِ الآن» من وكيل الجلسة، ١٥٫٧ دقيقة، ٩٢ مهماً)؛ **مسودة دفعة اللمسات النهائية (شريط المصحف الأنحف وتراكب لوحة السور والزوال السفلي الموحّد وأزرار المسبحة وميض الثيم) وهذه مسودة هذه الدفعة**.
+  - APK: https://github.com/Sawan4Art/noor-secrets/releases/download/untagged-3852d95f0e12612c63e6/noor-almuslim-2.5.4-vc50150-ghrun53147239716.apk
+  - SHA-256: `293ccdd24446820e9ddb5b262a32d7465d5b0697dc0f4d5d16c615210003e11c`
+  - الحجم: `199950845` بايت.
+  - صفحة Draft: https://github.com/Sawan4Art/noor-secrets/releases/tag/untagged-3852d95f0e12612c63e6
+  - ملخص الدفعة: docs/summaries/2027-01-01-vc50150-ui-polish-theme-flash.md
+
 - **run 51 (2027-01-01T01:13Z)**: بناء dev @ `eec45e33b7b5f90e77eff3225dbc90b7c0975ad2` (vc50148) — نجح (وسم «ابنِ الآن» من وكيل الجلسة، ~١٨ دقيقة)؛ **مسودة دفعة البنود الستة (المصحف والثيم والأحاديث) وهذه مسودة هذه الدفعة**.
   - APK: https://github.com/Sawan4Art/noor-secrets/releases/download/untagged-aad090499d974ce296d6/noor-almuslim-2.5.4-vc50148-ghrun53065397204.apk
   - SHA-256: `f73ec9a238131f09a29f7ad51b40656ee3fb30521eb0a68c72efe85d59d9acc1`
