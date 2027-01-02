@@ -106,36 +106,19 @@ object MushafSearch {
     data class SurahJump(
         val suraNameQuery: String,
         val ayah: Int,
-        /** v2.3.0 — رقم السورة المباشر للصيغ الرقمية «٢:٦٠» و«٢ ٦٠» */
+        /** **vc50152** — احتُفظ به للتوافق بعد إزالة الصيغ الرقمية
+         * («24:50» و«24-50» و«24 50») — الصيغة المقررة وحدها الآن
+         * «اسم السورة + مسافة + رقم الآية» فلا يُملأ أبدًا */
         val suraNumber: Int? = null,
     )
 
     /** رقم عربي هندية أو لاتينية — للقراءة بعد التطبيع */
     private val TRAILING_NUMBER = Regex("([٠-٩0-9]+)\\s*$")
 
-    /** v2.3.0 — «٢:٦٠» رقمان بينهما نقطتان — أول الرقمين السورة وثانيهما الآية */
-    private val NUMERIC_COLON = Regex("^\\s*([٠-٩0-9]{1,3})\\s*:\\s*([٠-٩0-9]{1,3})\\s*$")
-
-    /** **البند ٣** — «24-50» رقمان بينهما شرطة — السورة ثم الآية كما بالنقطتين */
-    private val NUMERIC_DASH = Regex("^\\s*([٠-٩0-9]{1,3})\\s*-\\s*([٠-٩0-9]{1,3})\\s*$")
-
-    /** v2.3.0 — «٢ ٦٠» رقمان مفصولان بفراغ — أول الرقمين السورة وثانيهما الآية */
-    private val NUMERIC_PAIR = Regex("^\\s*([٠-٩0-9]{1,3})\\s+([٠-٩0-9]{1,3})\\s*$")
-
-    /** **البند ٣** — «النور : 50» و«النور-50» — اسمٌ ثم رقم الآية بعد نقطتين أو شرطة */
-    private val NAME_COLON = Regex("^(.+?)\\s*[:\\-]\\s*([٠-٩0-9]{1,3})\\s*$")
-
-    /** **البند ٣** — «النور(50)» و«النور (50)» — الاسم ثم رقم الآية بين قوسين */
-    private val NAME_PAREN = Regex("^(.+?)\\s*\\(\\s*([٠-٩0-9]{1,3})\\s*\\)\\s*$")
-
-    /** **البند ٣** — «النور 24 50» رقمان بعد اسم السورة: الأول رقم السورة والثاني الآية */
-    private val NAME_TWO_NUMBERS = Regex("^(.+?)\\s+([٠-٩0-9]{1,3})\\s+([٠-٩0-9]{1,3})\\s*$")
-
     /** تطهير اسم السورة من سابقة «سورة» ولوحة «آية» وحشو الأقواس والفواصل */
     private fun cleanSurahName(raw: String): String = raw.trim()
         .replace(Regex("\\s*(آية|ايه|آيه)$"), "")
         .replace(Regex("^(سورة|سوره|سور)\\s+"), "")
-        .replace(Regex("\\s*[:\\-]\\s*$"), "")
         .replace(Regex("\\(\\s*$"), "")
         .trim()
 
@@ -148,16 +131,13 @@ object MushafSearch {
         } }.reduceOrNull { acc, d -> acc * 10 + d }
 
     /**
-     * استخراج «اسم السورة + رقم الآية» من نصّ البحث — «مريم ٥٠» و«مريم
-     * 50» و«آل عمران ٢٠٠» كلها تعود باسم السورة ورقمها، وبدون رقمٍ في
-     * الذيل يعود null فالبحث باسمٍ أو كلمةٍ آيةٍ كما هو.
-     * v1.102 — صيغ أرحب: «سورة مريم ٥٠» تُسقِط السابقة، و«مريم آية ٥٠»
-     * و«مريم ايه ٥٠» تُسقِط كلمة الآية بين الاسم والرقم.
-     * **البند ٣ (2027-01-01)** — صيغٌ جديدة: «24-50» بالشرطة، و«النور
-     * : 50» و«النور-50» بنقطتين أو شرطةٍ بعد الاسم، و«النور(50)»
-     * بالقوسين، و«النور 24 50» رقمانٍ بعد الاسم (الأول رقم السورة
-     * والثاني الآية). الآية الصفرية تعود قفزةً هنا كي تُظهر الواجهة
-     * رسالة السقف المقررة بدل رفضٍ صامت — والمسار القديم يُصفّيها.
+     * استخراج «اسم السورة + رقم الآية» من نصّ البحث — **vc50152 الصيغة
+     * المقررة وحدها**: «مريم ٥٠» و«مريم 50» و«آل عمران ٢٠٠» و«سورة النور
+     * ٥٠» و«مريم آية ٥٠» كلها تعود باسم السورة ورقمها، **وبلا أي صيغةٍ
+     * أخرى** — نقطتا «النور:50» و«24:60» وشرطة «النور-50» وقوسا
+     * «النور(50)» ورقمان عاريان «24 50» كلها أُزيلت كلياً بأمر المالك
+     * (البند ٥: صيغةٌ واحدةٌ فقط اسمُ سورةٍ + مسافة + رقمُ آية) —
+     * وبدون رقمٍ في الذيل يعود null فالبحث باسمٍ أو كلمةٍ آيةٍ كما هو.
      */
     fun extractSurahJump(query: String): SurahJump? =
         extractSurahJumpLenient(query)?.takeIf { it.ayah >= 1 }
@@ -166,48 +146,6 @@ object MushafSearch {
     private fun extractSurahJumpLenient(query: String): SurahJump? {
         val trimmed = query.trim()
         if (trimmed.isEmpty()) return null
-        // v2.3.0 — الصيغ الرقمية أولاً: «٢:٦٠» و«٢-٦٠» و«٢ ٦٠» —
-        // الرقم الأول سورةٌ والثاني آية، والتحقق من المدى في الواجهة كي
-        // تظهر رسالة العدد الحقيقي لا رفضٌ صامت
-        NUMERIC_COLON.find(trimmed)?.let {
-            val s = digitsToInt(it.groupValues[1]) ?: return null
-            val a = digitsToInt(it.groupValues[2]) ?: return null
-            if (s >= 1 && a >= 0) return SurahJump("", a, s)
-            return null
-        }
-        NUMERIC_DASH.find(trimmed)?.let {
-            val s = digitsToInt(it.groupValues[1]) ?: return null
-            val a = digitsToInt(it.groupValues[2]) ?: return null
-            if (s >= 1 && a >= 0) return SurahJump("", a, s)
-            return null
-        }
-        NUMERIC_PAIR.find(trimmed)?.let {
-            val s = digitsToInt(it.groupValues[1]) ?: return null
-            val a = digitsToInt(it.groupValues[2]) ?: return null
-            if (s >= 1 && a >= 0) return SurahJump("", a, s)
-            return null
-        }
-        // **البند ٣** — «النور(50)» بالقوسين
-        NAME_PAREN.find(trimmed)?.let {
-            val name = cleanSurahName(it.groupValues[1])
-            val a = digitsToInt(it.groupValues[2]) ?: return null
-            if (name.isNotEmpty() && a >= 0) return SurahJump(name, a)
-        }
-        // **البند ٣** — «النور : 50» و«النور-50» بنقطتين أو شرطةٍ بعد الاسم
-        NAME_COLON.find(trimmed)?.let {
-            val name = cleanSurahName(it.groupValues[1])
-            val a = digitsToInt(it.groupValues[2]) ?: return null
-            if (name.isNotEmpty() && a >= 0) return SurahJump(name, a)
-        }
-        // **البند ٣** — «النور 24 50» رقمان بعد الاسم: الأول رقم السورة والثاني الآية
-        NAME_TWO_NUMBERS.find(trimmed)?.let {
-            val name = cleanSurahName(it.groupValues[1])
-            val s = digitsToInt(it.groupValues[2])
-            val a = digitsToInt(it.groupValues[3])
-            if (name.isNotEmpty() && s != null && s >= 1 && a != null && a >= 0) {
-                return SurahJump(name, a, s)
-            }
-        }
         val m = TRAILING_NUMBER.find(trimmed) ?: return null
         val digits = m.groupValues[1]
         // v1.103 — أربعة أرقامٍ سقفُ التحليل (لا سورةً تتجاوز ٢٨٦): الأرقام
@@ -219,7 +157,13 @@ object MushafSearch {
             if (c in '٠'..'٩') c - '٠' else c - '0'
         }.reduceOrNull { acc, d -> acc * 10 + d } ?: return null
         val namePart = cleanSurahName(trimmed.substring(0, m.range.first))
-        if (namePart.isEmpty()) return null
+        // **vc50152 — حرس الصيغة الواحدة**: الاسم لا يحمل فاصلًا مُزالًا
+        // (نقطتين/شرطة — صيغ «النور:50» و«النور-50» المُزالة) ولا ينتهي
+        // برقمٍ (صيغ «24 50» و«النور 24 50» المُزالة) — كلها تعود null
+        // فتبحث كلماتٍ بلا قفزة، والصيغة المقررة وحدها تقفز
+        if (namePart.isEmpty() || namePart.contains(':') || namePart.contains('-') ||
+            namePart.last().isDigit()
+        ) return null
         return SurahJump(namePart, ayah)
     }
 
@@ -265,7 +209,8 @@ object MushafSearch {
         data class AyahJump(
             val suraNameQuery: String,
             val ayah: Int,
-            /** رقم السورة المباشر للصيغ الرقمية «24:50» و«24-50» و«24 50» */
+            /** **vc50152** — احتُفظ به للتوافق — الصيغة المقررة وحدها
+             * «اسم السورة + مسافة + رقم الآية» فلا يُملأ أبدًا */
             val suraNumber: Int? = null,
         ) : ParsedQuery
 

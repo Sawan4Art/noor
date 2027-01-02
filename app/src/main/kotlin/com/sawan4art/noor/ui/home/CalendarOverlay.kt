@@ -9,13 +9,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -134,6 +139,16 @@ fun CalendarOverlay(hijri: Boolean, onDismiss: () -> Unit) {
                 interactionSource = scrim,
                 indication = null,
                 onClick = onDismiss,
+            )
+            // **vc50152 — البند ٣**: اللوحة تتمركز داخل المساحة الآمنة
+            // (Safe Insets) — شريط الحالة والثقب فوقها ومنطقة الإيماءات
+            // تحتها لا تلمسها اللوحة أبداً، فلا يلامس عنوانُ الشهرُ
+            // أعلى الشاشة ولا تُقص أسماءُ الأعياد أسفلها على الأجهزة
+            // عالية الشاشة القصيرة
+            .windowInsetsPadding(
+                WindowInsets.safeDrawing.only(
+                    WindowInsetsSides.Top + WindowInsetsSides.Bottom,
+                ),
             ),
         contentAlignment = Alignment.Center,
     ) {
@@ -234,7 +249,9 @@ fun CalendarOverlay(hijri: Boolean, onDismiss: () -> Unit) {
                                 // v1.104 — ارتفاع البطاقة ٤٦←٦٢dp كي يستوعب
                                 // وسمَ العُطلَ والعيد كاملاً بلا قصٍّ —
                                 // «كبرها الى اقصى حد ممكن لعرض كل النصوص»
-                                modifier = Modifier.weight(1f).height(62.dp),
+                                // **vc50152 — البند ٣** — ٦٢←٦٨dp لثلاثة
+                                // أسطرٍ من اسم العُطل بلا أي قصٍّ
+                                modifier = Modifier.weight(1f).height(68.dp),
                             ) {
                                 if (d in 1..daysInMonth) {
                                     val cellDate: LocalDate = if (hijri) {
@@ -279,11 +296,14 @@ fun CalendarOverlay(hijri: Boolean, onDismiss: () -> Unit) {
                                         Text(
                                             text = Hijri.arabicDigits(d.toString()),
                                             // **vc50151 — البند ٢** — أرقام الأيام أكبر
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            fontWeight = if (isToday || holiday != null) {
-                                                FontWeight.Bold
-                                            } else {
-                                                FontWeight.Normal
+                                            // **vc50152 — البند ٣** — أكبرُ وأوضحُ بعدّ:
+                                            // ١٤sp ← ١٦sp (titleMedium) بأسطرٍ أرحب
+                                            // ووزنٌ متوسطٌ للأيام العادية فالرقم
+                                            // أقربَ للعين في الثيمين
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = when {
+                                                isToday || holiday != null -> FontWeight.Bold
+                                                else -> FontWeight.Medium
                                             },
                                             color = when {
                                                 isToday -> scheme.onPrimaryContainer
@@ -307,11 +327,14 @@ fun CalendarOverlay(hijri: Boolean, onDismiss: () -> Unit) {
                                                 // الطويل يظهر كاملاً لا مقطوعاً
                                                 // **vc50151 — البند ٢** — أوضح بعدّ:
                                                 // ١٠sp بأسطرٍ ١٣sp ووزنٌ أثقل للعطل
+                                                // **vc50152 — البند ٣** — ثلاثةُ أسطرٍ
+                                                // بدل سطرين — «رأس السنة هـ» وأمثالها
+                                                // تظهر كاملةً لا «رأس ال…» مقطوعةً
                                                 style = MaterialTheme.typography.bodySmall.copy(
                                                     fontSize = 10.sp,
                                                     lineHeight = 13.sp,
                                                 ),
-                                                maxLines = 2,
+                                                maxLines = 3,
                                                 overflow = TextOverflow.Ellipsis,
                                                 fontWeight = if (holiday != null) {
                                                     FontWeight.Bold

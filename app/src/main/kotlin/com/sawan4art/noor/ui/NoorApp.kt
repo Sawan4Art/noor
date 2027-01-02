@@ -57,7 +57,11 @@ import com.sawan4art.noor.ui.home.KhutbahDisplaySheet
 import com.sawan4art.noor.ui.home.KhutbahEditorSeed
 import com.sawan4art.noor.ui.home.KhutbahEditorSheet
 import com.sawan4art.noor.ui.home.KhutbahImageViewer
+import com.sawan4art.noor.domain.azkar.AzkarItem
 import com.sawan4art.noor.ui.azkar.AzkarScreen
+import com.sawan4art.noor.ui.azkar.FullScreenAzkarReader
+import com.sawan4art.noor.ui.hadith.FullScreenHadithReader
+import com.sawan4art.noor.ui.hadith.HadithReading
 import com.sawan4art.noor.ui.hadith.HadithScreen
 import com.sawan4art.noor.ui.nav.LiquidNavScaffold
 import com.sawan4art.noor.ui.nav.NoorTab
@@ -209,6 +213,14 @@ private fun NoorRoot(
     var khutbahEditorSeed by remember { mutableStateOf<KhutbahEditorSeed?>(null) }
     // **العارض المكبَّر للصور** (البند ٤): اسم ملف الصورة المعروضة أو null
     var khutbahViewerImage by remember { mutableStateOf<String?>(null) }
+    // **vc50152 — البندان ١ و٣** — الحالات المرفوعة الجديدة إلى الجذر:
+    // التقويم (فتحه يخفي مزلاج الثيم عن شاشة التقويم — البند ٣) وقارئا
+    // الحديث والأذكار الكاملان (يُرسَمان تراكباً من الجذر بدل نافذة
+    // Dialog مستقلة تنزاح بروازُها يميناً مع RTL وedge-to-edge — البند ١)
+    var calendarOpen by remember { mutableStateOf(false) }
+    var calendarHijri by rememberSaveable { mutableStateOf(true) }
+    var hadithReading by remember { mutableStateOf<HadithReading?>(null) }
+    var azkarExpanded by remember { mutableStateOf<AzkarItem?>(null) }
     val commitThemeFromDial: (Boolean) -> Unit = { light ->
         viewModel.setThemeMode(if (light) ThemeMode.LIGHT else ThemeMode.DARK)
     }
@@ -269,6 +281,19 @@ private fun NoorRoot(
                     khutbahImages = uiState.settings.khutbahImages,
                     khutbahOpen = khutbahOpen,
                     onKhutbahOpenChange = { khutbahOpen = it },
+                    // **vc50152** — التقويم وقارئا الحديث والأذكار من الجذر
+                    calendarOpen = calendarOpen,
+                    calendarHijri = calendarHijri,
+                    onOpenCalendar = { hijri ->
+                        calendarHijri = hijri
+                        calendarOpen = true
+                    },
+                    onCloseCalendar = { calendarOpen = false },
+                    hadithReading = hadithReading,
+                    onOpenHadithReading = { hadithReading = it },
+                    onCloseHadithReading = { hadithReading = null },
+                    azkarExpanded = azkarExpanded,
+                    onExpandAzkar = { azkarExpanded = it },
                     onSetKhutbah = viewModel::setKhutbah,
                     onAddKhutbahSavedSermon = viewModel::addKhutbahSavedSermon,
                     onUpdateKhutbahSavedSermon = viewModel::updateKhutbahSavedSermon,
@@ -404,6 +429,20 @@ private fun NoorRoot(
                             khutbahImages = uiState.settings.khutbahImages,
                             khutbahOpen = khutbahOpen,
                             onKhutbahOpenChange = { khutbahOpen = it },
+                            // **vc50152** — التقويم وقارئا الحديث والأذكار من
+                            // الجذر — ونسخة المعاينة تتقاسم الحالات نفسها
+                            calendarOpen = calendarOpen,
+                            calendarHijri = calendarHijri,
+                            onOpenCalendar = { hijri ->
+                                calendarHijri = hijri
+                                calendarOpen = true
+                            },
+                            onCloseCalendar = { calendarOpen = false },
+                            hadithReading = hadithReading,
+                            onOpenHadithReading = { hadithReading = it },
+                            onCloseHadithReading = { hadithReading = null },
+                            azkarExpanded = azkarExpanded,
+                            onExpandAzkar = { azkarExpanded = it },
                             onSetKhutbah = viewModel::setKhutbah,
                     onAddKhutbahSavedSermon = viewModel::addKhutbahSavedSermon,
                     onUpdateKhutbahSavedSermon = viewModel::updateKhutbahSavedSermon,
@@ -439,7 +478,13 @@ private fun NoorRoot(
             // الكامل مفتوحاً** — لا يظهر ولا يأخذ مساحة ولا يتداخل مع العنوان
             // (أمر المالك 2026-12-26؛ **والبند ٢ 2026-12-31**: المحرر من كل
             // مسارات دخوله — من شاشة العرض ومن القائمة العادية — يخفيه أيضاً)
-            if (onHome && !khutbahOpen && !khutbahEditorOpen) {
+            // **vc50152 — البند ٣**: ويُخفى كذلك ما دام التقويم مفتوحاً —
+            // كان يُرسَم فوق شبكة التقويم («اسحب او اضغط») متداخلاً مع عنوان
+            // الشهر وفوق شريط تبديل الهجري/الميلادي، وما دام قارئ الحديث
+            // أو الأذكار الكامل مفتوحاً (التراكبات الجديدة من البند ١)
+            if (onHome && !khutbahOpen && !khutbahEditorOpen && !calendarOpen &&
+                hadithReading == null && azkarExpanded == null
+            ) {
                 NoorTheme(
                     themeMode = uiState.settings.themeMode,
                     accent = accent,
@@ -659,6 +704,19 @@ private fun NoorBody(
     onDismissKhutbahViewer: () -> Unit,
     /** **استبدال صورة موجودة** (البند ٤) */
     onReplaceKhutbahImage: (String, android.net.Uri) -> Unit,
+    /** **vc50152 — البند ٣** — التقويم مرفوعٌ إلى الجذر: فتحه يخفي مزلاج
+     * الثيم («اسحب او اضغط») وشريط التنقل معاً */
+    calendarOpen: Boolean,
+    calendarHijri: Boolean,
+    onOpenCalendar: (Boolean) -> Unit,
+    onCloseCalendar: () -> Unit,
+    /** **vc50152 — البند ١** — قارئا الحديث والأذكار الكاملان: الحالة
+     * مرفوعةٌ والقارئ تراكبٌ من الجذر بدل Dialog مستقل منزاح البرواز */
+    hadithReading: HadithReading?,
+    onOpenHadithReading: (HadithReading) -> Unit,
+    onCloseHadithReading: () -> Unit,
+    azkarExpanded: AzkarItem?,
+    onExpandAzkar: (AzkarItem?) -> Unit,
 ) {
 
     // v1.89 — تفضيلات التحديث التلقائي (مفعّل؟ وشبكته: وايفاي فقط/أي شبكة)
@@ -674,8 +732,8 @@ private fun NoorBody(
     // **vc50151 — البند ٢** — التقويمان مرفوعان إلى الجذر: عرضهما يخفي
     // شريط التنقل السفلي ويضبّب خلفية الشاشة خلفه بنسبة ٧٥٪، والتراكب
     // يُرسَم فوق كل شيءٍ في جذر التطبيق نفسه (عين رفع الخطبة v2.5.4)
-    var calendarOpen by remember { mutableStateOf(false) }
-    var calendarHijri by rememberSaveable { mutableStateOf(true) }
+    // **vc50152** — التقويم الآن في الجذر نفسه مع قارئي الحديث والأذكار
+    // (البند ٣: فتح التقويم يخفي مزلاج الثيم كذلك)
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
@@ -722,14 +780,19 @@ private fun NoorBody(
                         khutbahOpen = khutbahOpen,
                         onKhutbahOpenChange = onKhutbahOpenChange,
                         // **vc50151 — البند ٢** — التقويمان من الجذر
-                        onOpenCalendar = { hijri ->
-                            calendarHijri = hijri
-                            calendarOpen = true
-                        },
+                        onOpenCalendar = { hijri -> onOpenCalendar(hijri) },
                     )
                     NoorTab.TASBIH -> MisbahaScreen()
-                    NoorTab.ADHKAR -> AzkarScreen(onExitTab = { onTab(NoorTab.PRAYER) })
-                    NoorTab.HADITH -> HadithScreen()
+                    NoorTab.ADHKAR -> AzkarScreen(
+                        onExitTab = { onTab(NoorTab.PRAYER) },
+                        expandedItem = azkarExpanded,
+                        onExpandItem = onExpandAzkar,
+                    )
+                    NoorTab.HADITH -> HadithScreen(
+                        readingHadith = hadithReading,
+                        onOpenHadith = onOpenHadithReading,
+                        onCloseHadith = onCloseHadithReading,
+                    )
                     NoorTab.SETTINGS -> SettingsScreen(
                         settings = uiState.settings,
                         initialSection = settingsSectionHint,
@@ -800,7 +863,26 @@ private fun NoorBody(
         // NoorApp فوق شريط التنقل المخفي وخلفية الرئيسية المضبَّبة،
         // ووضوحُ شبكته محسَّنٌ في CalendarOverlay نفسها (البند ٢)
         if (calendarOpen) {
-            CalendarOverlay(hijri = calendarHijri, onDismiss = { calendarOpen = false })
+            CalendarOverlay(hijri = calendarHijri, onDismiss = onCloseCalendar)
+        }
+
+        // **vc50152 — البند ١: قارئا الحديث والأذكار الكاملان فوق كل شيء** —
+        // تراكبان داخل نافذة التطبيق نفسها (عين خطبة الجمعة v2.5.4):
+        // كانتا نافذتَي Dialog مستقلتين تُنسَّقان أعرضَ من الشاشة مع RTL
+        // وedge-to-edge فينزاح بروازهما يميناً عن المنتصف — والتراكبان
+        // لا يُزاحان أبداً فالبرواز متمركزٌ بهوامش متساوية يميناً ويساراً
+        azkarExpanded?.let { item ->
+            FullScreenAzkarReader(
+                item = item,
+                onDismiss = { onExpandAzkar(null) },
+            )
+        }
+        hadithReading?.let { reading ->
+            FullScreenHadithReader(
+                hadith = reading.hadith,
+                bookName = reading.bookName,
+                onDismiss = onCloseHadithReading,
+            )
         }
 
         // **المحرر الكامل الشاشة لكتابة الخطبة** — تراكبٌ داخل نافذة التطبيق

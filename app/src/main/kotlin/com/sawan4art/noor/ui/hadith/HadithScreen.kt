@@ -66,8 +66,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 
@@ -109,9 +107,31 @@ private fun arabicNumberText(value: String): String = value
  *   محلياً، وترقيم تدريجي — والصيغة الذكية «البخاري ١» تفتح الحديث.
  * - الآيات المحصورة ﴿ ﴾ داخل نص الحديث تُعرض بالخط العثماني فقط دون
  *   أي اكتشافٍ تلقائي (HadithText).
+ *
+ * **vc50152 — إصلاح انزياح البرواز يميناً في صفحة القراءة الكاملة**:
+ * الشاشة الكاملة كانت نافذة Dialog مستقلة — وفي RTL مع edge-to-edge
+ * تُنسَّق هذه النافذة أعرضَ من الشاشة فينزاح محتواها (والبرواز)
+ * يميناً خارج المنتصف (عين علة الخطبة التي أُصلحت جذرياً في v2.5.4
+ * بنقل العرض إلى تراكبٍ داخل نافذة التطبيق). العلاج نفسه: لا نافذة
+ * مستقلة — الحالة (HadithReading) مرفوعةٌ إلى جذر NoorApp، و
+ * [FullScreenHadithReader] تراكبٌ يُرسَمه الجذر فوق كل شيء،
+ * والبرواز إذن متمركزٌ فعلًا بهوامش متساوية يميناً ويساراً.
  */
+
+/** القراءة الكاملة للحديث — الحديث مع اسم كتابه (يرتفعان معاً إلى الجذر
+ * كي يُرسَم القارئ تراكباً من NoorApp ويبقى اسم الكتاب متاحاً للمشاركة) */
+data class HadithReading(
+    val hadith: com.sawan4art.noor.data.hadith.HadithEntity,
+    val bookName: String,
+)
+
 @Composable
-fun HadithScreen(viewModel: HadithViewModel = viewModel()) {
+fun HadithScreen(
+    readingHadith: HadithReading? = null,
+    onOpenHadith: (HadithReading) -> Unit = {},
+    onCloseHadith: () -> Unit = {},
+    viewModel: HadithViewModel = viewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val scheme = MaterialTheme.colorScheme
     val listState = rememberLazyListState()
@@ -136,10 +156,11 @@ fun HadithScreen(viewModel: HadithViewModel = viewModel()) {
     }
     val context = LocalContext.current
     // صفحة القراءة بملء الشاشة (alpha44) — وفتح الصيغة الذكية مباشرة
-    var readingHadith by remember { mutableStateOf<HadithEntity?>(null) }
+    // **vc50152**: الحالة مرفوعةٌ إلى NoorApp — النقر يبلّغ الجذر والقارئ
+    // يُرسَم تراكباً من الجذر كي لا ينزاح بروازه في نافذة Dialog مستقلة
     LaunchedEffect(state.smartOpen) {
         state.smartOpen?.let {
-            readingHadith = it
+            onOpenHadith(HadithReading(it, bookNames[it.book_key].orEmpty()))
             viewModel.consumeSmartOpen()
         }
     }
@@ -361,7 +382,7 @@ fun HadithScreen(viewModel: HadithViewModel = viewModel()) {
                         isFavorite = hadith.id in state.favoriteIds,
                         onToggleFavorite = viewModel::toggleFavorite,
                         onShare = shareHadith,
-                        onRead = { readingHadith = hadith },
+                        onRead = { onOpenHadith(HadithReading(hadith, bookNames[hadith.book_key].orEmpty())) },
                     )
                 }
                 if (state.canLoadMore) {
@@ -392,15 +413,6 @@ fun HadithScreen(viewModel: HadithViewModel = viewModel()) {
     // الرجوع النظامي داخل كتابٍ مفتوح: بابٌ مفتوح يعود للأبواب ثم للكتب
     BackHandler(enabled = state.selectedBookKey != null && state.selectedSectionId != null) {
         viewModel.onBackToSections()
-    }
-
-    // صفحة القراءة بملء الشاشة — فوق كل شيء (alpha44)
-    readingHadith?.let { hadith ->
-        FullScreenHadithReader(
-            hadith = hadith,
-            bookName = bookNames[hadith.book_key].orEmpty(),
-            onDismiss = { readingHadith = null },
-        )
     }
 }
 
@@ -1237,7 +1249,7 @@ private fun FailedState(onRetry: () -> Unit, modifier: Modifier = Modifier) {
  * مركزيٌّ بلون الثيم أعلى البرواز عين عنوان الخطبة.
  */
 @Composable
-private fun FullScreenHadithReader(
+fun FullScreenHadithReader(
     hadith: HadithEntity,
     bookName: String,
     onDismiss: () -> Unit,
@@ -1250,14 +1262,15 @@ private fun FullScreenHadithReader(
     val ayahFont = NoorUthmani.FAMILY
 
     BackHandler(onBack = onDismiss)
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+    // **vc50152 — إصلاح انزياح البرواز يميناً**: لا نافذة Dialog مستقلة
+    // بعد اليوم — التراكب يُرسَمه NoorApp داخل نافذة التطبيق نفسها فوق
+    // كل شيء (عين العلاج الجذري للخطبة v2.5.4): النافذة المستقلة مع RTL
+    // وedge-to-edge تُنسَّق أعرضَ من الشاشة فينزاح محتواها يميناً عن
+    // المنتصف رغم متناظرية الحشوات — والتراكب داخل النافذة لا يُزاح أبداً
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = scheme.background,
     ) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = scheme.background,
-        ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -1456,5 +1469,4 @@ private fun FullScreenHadithReader(
                 }
             }
         }
-    }
 }

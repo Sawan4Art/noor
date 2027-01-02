@@ -57,6 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sawan4art.noor.domain.azkar.AzkarContent
 import com.sawan4art.noor.domain.azkar.AzkarGroup
+import com.sawan4art.noor.domain.azkar.AzkarItem
 import com.sawan4art.noor.domain.azkar.AzkarLibrary
 import com.sawan4art.noor.domain.azkar.AzkarMath
 import com.sawan4art.noor.domain.tasbih.MisbahaMath
@@ -80,6 +81,10 @@ import com.sawan4art.noor.ui.theme.NoorPageTitle
 @Composable
 fun AzkarScreen(
     onExitTab: () -> Unit,
+    /** **vc50152** — الذكر المفتوح بصفحةٍ كاملة: مرفوعٌ إلى جذر NoorApp
+     * فالقارئ تراكبٌ داخل نافذة التطبيق لا Dialog مستقل ينزاح بروازه */
+    expandedItem: AzkarItem? = null,
+    onExpandItem: (AzkarItem?) -> Unit = {},
     viewModel: AzkarViewModel = viewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -128,6 +133,8 @@ fun AzkarScreen(
                     viewModel = viewModel,
                     group = openedGroup,
                     onBack = { route = "index" },
+                    expandedItem = expandedItem,
+                    onExpandItem = onExpandItem,
                 )
             }
         }

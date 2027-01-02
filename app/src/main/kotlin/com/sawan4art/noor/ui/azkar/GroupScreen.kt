@@ -101,6 +101,11 @@ fun GroupScreen(
     viewModel: AzkarViewModel,
     group: AzkarGroup,
     onBack: () -> Unit,
+    /** **vc50152** — الذكر المفتوح بصفحةٍ كاملة: الحالة مرفوعةٌ إلى جذر
+     * NoorApp كي يُرسَم القارئ تراكباً داخل نافذة التطبيق لا نافذة
+     * Dialog مستقلة تنزاح مع RTL وedge-to-edge (عين علاج الخطبة v2.5.4) */
+    expandedItem: AzkarItem?,
+    onExpandItem: (AzkarItem?) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -113,7 +118,8 @@ fun GroupScreen(
 
     var showAddDialog by rememberSaveable { mutableStateOf(false) }
     // **v2.5.0 — الذكر المفتوح بصفحةٍ كاملةٍ** من زرّ التوسيع
-    var expandedItem by remember { mutableStateOf<AzkarItem?>(null) }
+    // **vc50152**: الحالة مرفوعةٌ إلى NoorApp عبر onExpandItem — النقر
+    // يبلّغ الجذر والقارئ يُرسَم تراكباً من الجذر فوق كل شيء
 
     Column(
         modifier = Modifier
@@ -221,7 +227,7 @@ fun GroupScreen(
                     isCustom = AzkarLibrary.isCustom(item.id),
                     onTap = { viewModel.tapCount(item.id, item.count) },
                     onDelete = { viewModel.deleteItem(item.id) },
-                    onExpand = { expandedItem = item },
+                    onExpand = { onExpandItem(item) },
                 )
             }
             if (effective.items.isEmpty()) {
@@ -252,11 +258,12 @@ fun GroupScreen(
     }
 
     // **v2.5.0 — صفحة القراءة الكاملة للذكر** — فوق كل شيء، والإغلاق
-    // يعود للبطاقة نفسها فلا موضع تمريرٍ يضيع
+    // يعود للبطاقة نفسها فلا موضع تمريرٍ يضيع — **vc50152**: يُرسَمه
+    // جذر NoorApp تراكباً فلا انزياح البرواز في نافذة مستقلة
     expandedItem?.let { item ->
         FullScreenAzkarReader(
             item = item,
-            onDismiss = { expandedItem = null },
+            onDismiss = { onExpandItem(null) },
         )
     }
 }
@@ -545,7 +552,7 @@ private fun AzkarRow(
  * والرجوع تُحفظ موضع التمرير في القائمة لأنها فوقها بلا إزالة.
  */
 @Composable
-private fun FullScreenAzkarReader(
+fun FullScreenAzkarReader(
     item: AzkarItem,
     onDismiss: () -> Unit,
 ) {
@@ -553,16 +560,15 @@ private fun FullScreenAzkarReader(
     // مقياس الخط — يتذكر خلال الجلسة (حفظ الجلسة rememberSaveable)
     var textScale by rememberSaveable { mutableFloatStateOf(AZKAR_READER_SCALE_MIN) }
     androidx.activity.compose.BackHandler(onBack = onDismiss)
-    androidx.compose.ui.window.Dialog(
-        onDismissRequest = onDismiss,
-        properties = androidx.compose.ui.window.DialogProperties(
-            usePlatformDefaultWidth = false,
-        ),
+    // **vc50152 — إصلاح انزياح البرواز يميناً**: لا نافذة Dialog مستقلة
+    // بعد اليوم — التراكب يُرسَمه NoorApp داخل نافذة التطبيق نفسها فوق
+    // كل شيء (عين العلاج الجذري للخطبة v2.5.4): النافذة المستقلة مع RTL
+    // وedge-to-edge تُنسّق أعرضَ من الشاشة فينزاح البرواز يميناً عن
+    // المنتصف رغم متناظرية الحشوات — والتراكب لا يُزاح أبداً
+    androidx.compose.material3.Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = scheme.background,
     ) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = scheme.background,
-        ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -697,5 +703,4 @@ private fun FullScreenAzkarReader(
                 }
             }
         }
-    }
 }

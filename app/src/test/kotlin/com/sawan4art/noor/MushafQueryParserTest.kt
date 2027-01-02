@@ -34,24 +34,24 @@ class MushafQueryParserTest {
     }
 
     @Test
-    fun `الآية بنقطتين وشرطة وفراغ ومرادفات الاسم`() {
-        assertEquals(AyahJump("النور", 50), MushafSearch.parseQuery("النور : 50"))
-        assertEquals(AyahJump("النور", 50), MushafSearch.parseQuery("النور:50"))
-        assertEquals(AyahJump("النور", 50), MushafSearch.parseQuery("النور-50"))
-        assertEquals(AyahJump("", 50, 24), MushafSearch.parseQuery("24:50"))
-        assertEquals(AyahJump("", 50, 24), MushafSearch.parseQuery("24 50"))
-        assertEquals(AyahJump("", 50, 24), MushafSearch.parseQuery("24-50"))
-        assertEquals(AyahJump("النور", 50), MushafSearch.parseQuery("النور(50)"))
-        assertEquals(AyahJump("النور", 50), MushafSearch.parseQuery("النور (٥٠)"))
-        // رقمان بعد اسم السورة: الأول رقم السورة والثاني الآية
-        assertEquals(AyahJump("النور", 50, 24), MushafSearch.parseQuery("النور 24 50"))
+    fun `الصيغ غير المقررة لا تعود قفزة الآية (vc50152)`() {
+        // **vc50152 — البند ٥** — صيغةٌ واحدةٌ فقط «اسم السورة + مسافة + رقم»:
+        // النقطتان والشرطة والقوسان ورقمان عاريان — كلها بلا قفزةٍ الآن
+        assertTrue(MushafSearch.parseQuery("النور : 50") !is AyahJump)
+        assertTrue(MushafSearch.parseQuery("النور:50") !is AyahJump)
+        assertTrue(MushafSearch.parseQuery("النور-50") !is AyahJump)
+        assertTrue(MushafSearch.parseQuery("24:50") !is AyahJump)
+        assertTrue(MushafSearch.parseQuery("24 50") !is AyahJump)
+        assertTrue(MushafSearch.parseQuery("النور(50)") !is AyahJump)
+        assertTrue(MushafSearch.parseQuery("النور 24 50") !is AyahJump)
     }
 
     @Test
-    fun `الأرقام الهندية في كل الصيغ الرقمية`() {
-        assertEquals(AyahJump("", 50, 24), MushafSearch.parseQuery("٢٤:٥٠"))
-        assertEquals(AyahJump("", 50, 24), MushafSearch.parseQuery("٢٤ ٥٠"))
-        assertEquals(AyahJump("", 50, 24), MushafSearch.parseQuery("٢٤-٥٠"))
+    fun `الأرقام الهندية في الصيغة المقررة`() {
+        // **vc50152** — الأرقام الهندية تعمل في الصيغة المقررة وحدها
+        assertEquals(AyahJump("النور", 50), MushafSearch.parseQuery("النور ٥٠"))
+        assertTrue(MushafSearch.parseQuery("٢٤:٥٠") !is AyahJump)
+        assertTrue(MushafSearch.parseQuery("٢٤-٥٠") !is AyahJump)
     }
 
     @Test

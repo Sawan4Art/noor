@@ -35,18 +35,21 @@ class MushafJumpTest {
     }
 
     @Test
-    fun `الصيغ الرقمية — سورة آية بنقطتين وبفراغ وبالرقمين الهندي واللاتيني`() {
-        // v2.3.0 — توجيه المالك: «{رقم السورة}:{رقم الآية}» و«{رقم السورة} {رقم الآية}»
-        assertEquals(2 to 60, jump("2:60"))
-        assertEquals(2 to 60, jump("٢:٦٠"))
-        assertEquals(2 to 60, jump("2 60"))
-        assertEquals(2 to 60, jump("٢ ٦٠"))
-        assertEquals(19 to 50, jump("19:50"))
-        assertEquals(114 to 6, jump("١١٤ : ٦"))
-        // أرقام السورة خارج المدى تعود قفزةً (سيرة السورة تفحص في الواجهة برسالة)...
-        val bad = MushafSearch.extractSurahJump("300:5")
-        assertTrue(bad != null && bad.suraNumber == 300)
-        // ...لكن الآية الصفرية أو السالبة ليست قفزة
+    fun `الصيغة المقررة وحدها تقفز — نقطتان وشرطة وقوسان ورقمان عاريان لا تقفز (vc50152)`() {
+        // **vc50152 — البند ٥** — أمر المالك: صيغةٌ واحدةٌ فقط «اسم السورة
+        // + مسافة + رقم الآية» وإزالةٌ كاملةٌ لصيغة النقطتين وما جاورها
+        assertTrue(jump("2:60") == null)
+        assertTrue(jump("٢:٦٠") == null)
+        assertTrue(jump("2 60") == null)
+        assertTrue(jump("٢ ٦٠") == null)
+        assertTrue(jump("19:50") == null)
+        assertTrue(jump("١١٤ : ٦") == null)
+        // صيغ الاسم بالفواصل المزالة كذلك بلا قفزة
+        assertTrue(jump("النور-50") == null)
+        assertTrue(jump("النور(50)") == null)
+        assertTrue(jump("النور 24 50") == null)
+        // خارج المدى وصفرية الآية ورقمٌ وحيد — بلا قفزةٍ كلها
+        assertTrue(MushafSearch.extractSurahJump("300:5") == null)
         assertTrue(MushafSearch.extractSurahJump("2:0") == null)
         // رقم واحد وحده ليس قفزة — ببحث الكلمات كما هو
         assertTrue(MushafSearch.extractSurahJump("60") == null)

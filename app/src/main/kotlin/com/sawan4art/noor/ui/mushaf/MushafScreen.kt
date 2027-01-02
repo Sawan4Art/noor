@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -2114,21 +2115,28 @@ private fun HifzPanel(
                 text = if (playing) "إيقاف التكرار" else "تشغيل بالتكرار",
                 filled = playing,
                 accent = accent,
+                // **vc50152 — البند ٧** — أزرارٌ متساوية العرض لا متفاوتة
+                modifier = Modifier.weight(1f),
                 onClick = { if (playing) onStopPlaying() else onPlayRepeated(ayahs) },
             )
             SheetChip(
                 text = if (hiddenAll) "إظهار الكل" else "إخفاء الكل",
                 filled = false,
                 accent = accent,
+                modifier = Modifier.weight(1f),
                 onClick = {
                     hiddenAll = !hiddenAll
                     revealed = emptySet()
                 },
             )
             SheetChip(
-                text = if (allMemorized) "إلغاء تعليم المُدى" else "تعليم المُدى محفوظاً",
+                // **vc50152 — البند ٧** — نصٌّ قصيرٌ لا ينكسر عُدوانياً
+                // (كان «تعليم المُدى محفوظاً» يتقطع إلى أسطرٍ في الزر)،
+                // والحالة المعلَّمة تظهر بلون الزر المملوء
+                text = if (allMemorized) "مسح التعليم" else "تعليم المُدى",
                 filled = allMemorized,
                 accent = accent,
+                modifier = Modifier.weight(1f),
                 onClick = { onSetHifz(selection.sura, ayahs, !allMemorized) },
             )
         }
@@ -2188,7 +2196,14 @@ private fun HifzPanel(
         val content = entries
         if (quizType != null) {
             // **vc50151 — البند ٧** — شاشة الاختبار تحلّ محل قائمة الآيات
-            HifzQuizView(
+            // **vc50152 — البند ٧**: بغلافٍ مرجّحٍ فتُقاس شاشةُ الاختبار
+            // بباقي الارتفاع المضمون — كانت fillMaxSize بلا وزنٍ تُقاس
+            // صفراً حين تمتد ما قبلها في العمود ثابت الارتفاع فلا تظهر
+            // ولا تستجيب للضغط
+            androidx.compose.foundation.layout.Box(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+            ) {
+                HifzQuizView(
                 type = quizType!!,
                 questions = quizQuestions,
                 building = quizBuilding,
@@ -2213,11 +2228,12 @@ private fun HifzPanel(
                     quizPicked = -1
                     quizCorrect = 0
                 },
-                onFinish = { quizType = null },
-            )
+                    onFinish = { quizType = null },
+                )
+            }
         } else if (content == null) {
             Box(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxWidth().weight(1f),
                 contentAlignment = Alignment.Center,
             ) {
                 CircularProgressIndicator(
@@ -2228,7 +2244,9 @@ private fun HifzPanel(
             }
         } else {
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                // **vc50152 — البند ٧** — وزنٌ بدل fillMaxSize: القائمة
+                // تُقاس بباقي الارتفاع المضمون فلا تدفع ما قبلها ولا تُقص
+                modifier = Modifier.fillMaxWidth().weight(1f),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 24.dp),
             ) {
                 items(content) { (ayah, text) ->
@@ -2836,10 +2854,16 @@ private fun SurahChooserPanel(
 
         // نتائج البحث تعلو القائمتين: قفزة الجزء/الحزب فقفزة الآية ثم
         // السور المطابقة بالاسم ثم آيات الكلمة (البند ٣)
+        // **vc50152 — البند ٥**: شرط العرض كان يُغفل «surahJump» فلا
+        // تظهر بطاقة قفزة الآية «مريم 50» أبداً رغم سلامة التحليل —
+        // أُضيف للشرط فالبطاقة تظهر لحظة نجاح الاستعلام
         when {
-            results != null || surahMatches.isNotEmpty() || partJump != null -> {
+            results != null || surahMatches.isNotEmpty() ||
+                partJump != null || surahJump != null -> {
                 val hits = results ?: emptyList()
-                if (hits.isEmpty() && surahMatches.isEmpty() && partJump == null) {
+                if (hits.isEmpty() && surahMatches.isEmpty() &&
+                    partJump == null && surahJump == null
+                ) {
                     Text(
                         text = "لا نتائج — جرّب اسم سورة، أو كلمة من الآية " +
                             "بلا تشكيل، أو «اسم السورة ورقم الآية» مثل: البقرة ٢٥٥",
@@ -3358,7 +3382,11 @@ private fun BottomSheet(
     clearNavBar: Boolean = true,
     /** **v2.5.4 — اللوحة بكامل الشاشة** (البند ٢ — قائمة اختيار السورة) */
     fullScreen: Boolean = false,
-    content: @Composable () -> Unit,
+    /** **vc50152 — البند ٧**: نطاق Column كي تستخدم اللوحات weight(1f)
+     * على مساحتها المرنة — قوائمها واختباراتها تُقاس بباقي الارتفاع
+     * المضمون فلا تُدفع خارج اللوحة ولا تُقص (كانت fillMaxSize بلا
+     * وزنٍ تُقاس صفراً حين تمتد ما قبلها في لوحةٍ ثابتة الارتفاع) */
+    content: @Composable ColumnScope.() -> Unit,
 ) {
     // صعود اللوحة — نابض هادئ من أسفل الشاشة
     val slide = remember { Animatable(0f) }
@@ -3467,7 +3495,11 @@ private fun BottomSheet(
                     content()
                 }
             } else {
-                content()
+                // **vc50152 — البند ٧** — نفس الغلاف المرجّح بلا شرط:
+                // محتوى اللوحة يُقاس بباقي الارتفاع المضمون دومًا
+                Column(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                    content()
+                }
             }
         }
     }
@@ -4301,10 +4333,23 @@ private fun MushafPageInfoBar(context: android.content.Context, page: Int) {
         )
         // **الصندوق المعلَّق** — الرقم في المنتصف تماماً والأطراف عند
         // البداية والنهاية (يمين/يسار في RTL) بهامشٍ صريحٍ من الحافة
+        // **vc50152 — البند ٦: هوامش الأمان من حوافّ الشاشة عبر Safe
+        // Insets لا حشوةٍ ثابتةٍ فقط** (بلاغ المالك: «نصّ الشريط ما زال
+        // ملصقاً بحافة الشاشة»): النص يرتفع فوق منطقة إيماءة النظام
+        // السفلية (navigationBars ضمن safeDrawing) وبعيداً عن ثقب
+        // الكاميرا أفقياً (displayCutout ∪ safeDrawing) على الأجهزة ذات
+        // الثقب الجانبي — والخلفية الكريمية تبقى ممتدةً إلى حافة الشاشة
+        // كاملةً لأن الحشوة على الصندوق الداخلي لا على العمود الملوَّن،
+        // وعلى الأجهزة بلا حوافٍّ مشغولة تبقى هوامش ٨dp الثابتة كما هي
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 14.dp)
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(
+                        WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal,
+                    ),
+                )
                 .padding(horizontal = 8.dp, vertical = 1.dp),
         ) {
             // المنتصف تماماً: رقم الصفحة
