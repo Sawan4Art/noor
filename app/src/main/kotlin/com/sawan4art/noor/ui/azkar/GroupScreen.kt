@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -48,6 +49,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -60,6 +62,9 @@ import com.sawan4art.noor.domain.azkar.AzkarItem
 import com.sawan4art.noor.domain.azkar.AzkarLibrary
 import com.sawan4art.noor.domain.azkar.AzkarMath
 import com.sawan4art.noor.domain.tasbih.MisbahaMath
+import com.sawan4art.noor.ui.home.KhutbahZoomInIcon
+import com.sawan4art.noor.ui.home.KhutbahZoomIconButton
+import com.sawan4art.noor.ui.home.KhutbahZoomOutIcon
 import com.sawan4art.noor.ui.icons.NoorIcons
 import com.sawan4art.noor.ui.theme.NoorPageTitle
 
@@ -67,6 +72,14 @@ import com.sawan4art.noor.ui.theme.NoorPageTitle
 private const val FONT_SCALE_MIN = 0.85f
 private const val FONT_SCALE_MAX = 2f
 private const val FONT_SCALE_STEP = 0.15f
+
+/** **vc50151 — البند ٤** — مقياس زوم شاشة الأذكار الكاملة بنفس مدى وخطوة أزرار الخطبة */
+private const val AZKAR_READER_SCALE_MIN = 1f
+private const val AZKAR_READER_SCALE_MAX = 2.6f
+private const val AZKAR_READER_SCALE_STEP = 0.2f
+/** خط أساس وارتفاع سطر نص الذكر الكامل — يتضاعفان بمقياس الزوم */
+private const val AZKAR_READER_BASE_SP = 20f
+private const val AZKAR_READER_LINE_SP = 34f
 
 /**
  * شاشة مجموعة أذكار — القراءة بهوية التطبيق نفسها: كل ذكرٍ بطاقةٌ
@@ -519,11 +532,17 @@ private fun AzkarRow(
 
 /**
  * **v2.5.0 — قراءة الذكر بملء الشاشة** (بلاغ المالك: أزرار توسيع بطاقات
- * الأذكار كبطاقات الأحاديث — الضغط يفتح البطاقة في شاشةٍ كاملةٍ):
- * نافذة تمتد على الشاشة كلها، نص الذكر بخطٍ أكبرٍ (٢٠sp) يتوسّط
- * القراءة، واسم المصدر تحته، وزر إغلاقٍ واضحٌ أعلى، وزرّ الرجوع
- * بال النظام يعمل، والنقر خارج النافذة يغلقها (onDismissRequest) —
- * والعودة تُحفظ موضع التمرير في القائمة لأنها فوقها بلا إزالة.
+ * الأذكار كبطاقات الأحاديث — الضغط يفتح البطاقة في شاشةٍ كاملةٍ).
+ *
+ * **vc50151 — البند ٤** (توجيه المالك): «شاشة الأذكار الكاملة تطبّق نفس
+ * تصميم صفحة عرض الخطبة بالضبط: إطار + نص في المنتصف، وأضف نفس أزرار
+ * التكبير/التصغير (بنفس شكلها في الخطبة والحديث) أسفل الإطار، وراعِ
+ * محاذاة النصوص في المنتصف مع الإطار» — هندسة KhutbahDisplaySheet نفسها:
+ * إكسٌ صغيرٌ أعلى، البرواز الثابت ذو الحدّ الأساسي ١٫٥dp يمتدّ على
+ * المساحة المتبقية كلها، النص مركزيٌّ أفقيًّا وعموديًّا داخل البرواز
+ * (وإن طال ينزلق مع الـScroll من المنتصف)، وشريط زوم الخط داخل البرواز
+ * أسفله بفاصلٍ رفيعٍ وزرّي العدسة الدائريين الختميين بخطبة الجمعة.
+ * والرجوع تُحفظ موضع التمرير في القائمة لأنها فوقها بلا إزالة.
  */
 @Composable
 private fun FullScreenAzkarReader(
@@ -531,6 +550,8 @@ private fun FullScreenAzkarReader(
     onDismiss: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
+    // مقياس الخط — يتذكر خلال الجلسة (حفظ الجلسة rememberSaveable)
+    var textScale by rememberSaveable { mutableFloatStateOf(AZKAR_READER_SCALE_MIN) }
     androidx.activity.compose.BackHandler(onBack = onDismiss)
     androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
@@ -546,53 +567,133 @@ private fun FullScreenAzkarReader(
                 modifier = Modifier
                     .fillMaxSize()
                     .statusBarsPadding()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 22.dp),
+                    .navigationBarsPadding(),
             ) {
-                Spacer(Modifier.height(6.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onDismiss) {
+                // الترويسة — إكسٌ صغيرٌ عين صفحة الخطبة
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(scheme.outline.copy(alpha = 0.14f))
+                            .clickable(onClick = onDismiss),
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Icon(
-                            Icons.Filled.Close,
+                            imageVector = Icons.Filled.Close,
                             contentDescription = "إغلاق القراءة",
-                            tint = scheme.primary,
+                            tint = scheme.onSurface.copy(alpha = 0.75f),
+                            modifier = Modifier.size(13.dp),
                         )
                     }
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        text = item.source,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = scheme.onSurfaceVariant,
-                        textAlign = TextAlign.End,
-                        maxLines = 2,
-                    )
                 }
-                Spacer(Modifier.height(14.dp))
-                Column(
+
+                Spacer(Modifier.height(2.dp))
+
+                // **الإطار الثابت (البرواز)** — عين صفحة الخطبة: صندوقٌ
+                // ممتدٌ (weight) والإطار داخله fillMaxSize فثابتُ الأبعاد
+                // لا يعرف الزوم، والنص ينزلق داخله مع الـScroll
+                Box(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(androidx.compose.foundation.rememberScrollState()),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(horizontal = 16.dp)
+                        .padding(top = 4.dp, bottom = 10.dp),
                 ) {
-                    Text(
-                        text = item.text,
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            fontSize = 20.sp,
-                            lineHeight = 34.sp,
-                        ),
-                        color = scheme.onSurface,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(20.dp))
-                    Text(
-                        text = MisbahaMath.arabicNumber(item.count.toLong()) + " مرة",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = scheme.primary,
-                    )
-                    Spacer(Modifier.height(30.dp))
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = scheme.surface,
+                        border = BorderStroke(1.5.dp, scheme.primary),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        Column(Modifier.fillMaxSize()) {
+                            // النص في المنتصف — مركزيٌّ أفقيًّا وعموديًّا
+                            // وإن طال فالانزلاق داخل البرواز لا خارجُه
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(20.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text(
+                                        text = item.text,
+                                        style = MaterialTheme.typography.titleLarge.copy(
+                                            fontSize = (AZKAR_READER_BASE_SP * textScale).sp,
+                                            lineHeight = (AZKAR_READER_LINE_SP * textScale).sp,
+                                        ),
+                                        fontWeight = FontWeight.Bold,
+                                        color = scheme.onSurface,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                    Spacer(Modifier.height(20.dp))
+                                    Text(
+                                        text = item.source,
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontSize = MaterialTheme.typography.labelMedium.fontSize * textScale,
+                                        ),
+                                        color = scheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(
+                                        text = MisbahaMath.arabicNumber(item.count.toLong()) + " مرة",
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontSize = MaterialTheme.typography.labelMedium.fontSize * textScale,
+                                        ),
+                                        fontWeight = FontWeight.Bold,
+                                        color = scheme.primary,
+                                    )
+                                }
+                            }
+                            // شريط زوم الخط داخل البرواز أسفله — بنفس
+                            // شكل أزرار الخطبة والحديث (فاصل + عدستان)
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(1.dp)
+                                    .background(scheme.primary.copy(alpha = 0.15f)),
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                KhutbahZoomIconButton(
+                                    icon = KhutbahZoomOutIcon,
+                                    contentDescription = "تصغير الخط",
+                                    enabled = textScale > AZKAR_READER_SCALE_MIN,
+                                    onClick = {
+                                        textScale = (textScale - AZKAR_READER_SCALE_STEP)
+                                            .coerceAtLeast(AZKAR_READER_SCALE_MIN)
+                                    },
+                                )
+                                Spacer(Modifier.width(16.dp))
+                                KhutbahZoomIconButton(
+                                    icon = KhutbahZoomInIcon,
+                                    contentDescription = "تكبير الخط",
+                                    enabled = textScale < AZKAR_READER_SCALE_MAX,
+                                    onClick = {
+                                        textScale = (textScale + AZKAR_READER_SCALE_STEP)
+                                            .coerceAtMost(AZKAR_READER_SCALE_MAX)
+                                    },
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

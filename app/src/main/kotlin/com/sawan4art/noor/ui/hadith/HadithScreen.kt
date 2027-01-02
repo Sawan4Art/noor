@@ -76,14 +76,17 @@ import com.sawan4art.noor.data.hadith.HadithEntity
 import com.sawan4art.noor.data.hadith.HadithSectionEntity
 import com.sawan4art.noor.domain.hadith.HadithSearch
 import com.sawan4art.noor.domain.tasbih.MisbahaMath
+import com.sawan4art.noor.ui.home.KhutbahZoomInIcon
+import com.sawan4art.noor.ui.home.KhutbahZoomIconButton
+import com.sawan4art.noor.ui.home.KhutbahZoomOutIcon
 import com.sawan4art.noor.ui.icons.NoorIcons
 import com.sawan4art.noor.ui.theme.NoorPageTitle
 import com.sawan4art.noor.ui.theme.NoorUthmani
 
-/** مدى تكبير خط بطاقات الأحاديث وصفحة القراءة — أرضية لضعاف البصر وسقفٌ معقول */
-private const val FONT_SCALE_MIN = 0.85f
-private const val FONT_SCALE_MAX = 2f
-private const val FONT_SCALE_STEP = 0.15f
+/** **vc50151** — مقياس زوم شاشة الحديث الكامل بنفس مدى وخطوة أزرار الخطبة */
+private const val READER_SCALE_MIN = 1f
+private const val READER_SCALE_MAX = 2.6f
+private const val READER_SCALE_STEP = 0.2f
 
 /** خط صفحة القراءة بملء الشاشة — أساسه أكبر من الكارت (بلاغ المالك alpha44) */
 private const val READER_BASE_SP = 20f
@@ -977,6 +980,12 @@ private fun AnnotatedString.Builder.appendPlain(chunk: String, terms: List<Strin
  * ودرجة الحديث (صحيح/حسن/ضعيف) بشارةٍ صغيرةٍ متى وُجدت، ونص الحديث
  * الذي يُطوى ويُفرد بلمسة، وأسفلها صف الحفظ والمشاركة — والإبراز
  * في نتائج البحث بخلفيةٍ هادئةٍ على الكلمات المطابقة.
+ *
+ * **vc50151 — البند ٣** (توجيه المالك): حُذفت عبارة «قراءة الحديث
+ * كاملاً» من الكارت — أيقونة التوسيع [ ] موجودة أصلاً وتؤدي الغرض —
+ * **وانُقلا زرّا التكبير/التصغير من الكارت إلى شاشة الحديث الكامل**
+ * (بنفس شكل أزرار صفحة عرض الخطبة) — فالكارت أهدأُ والزوم مكانه
+ * الصحيح في القراءة الكاملة حيث النص الأساس.
  */
 @Composable
 private fun HadithCard(
@@ -992,8 +1001,8 @@ private fun HadithCard(
     val scheme = MaterialTheme.colorScheme
     var expanded by rememberSaveable { mutableStateOf(false) }
     var truncated by remember { mutableStateOf(false) }
-    // حجم خط هذه البطاقة — يتذكره التطبيق أثناء التنقل (alpha44)
-    var fontScale by rememberSaveable { mutableFloatStateOf(1f) }
+    // **vc50151 — البند ٣**: زرّا تكبير/تصغير الخط نُقلا إلى شاشة الحديث
+    // الكامل، فبطاقة القائمة تقرأ بحجم الخط الموحّد ولا أدوات زومٍ هنا
     val ayahFont = NoorUthmani.FAMILY
 
     Surface(
@@ -1057,9 +1066,8 @@ private fun HadithCard(
             Text(
                 text = hadithAnnotated(hadith.text_ar, highlightTerms, ayahFont),
                 style = MaterialTheme.typography.bodyLarge.copy(
-                    fontSize = (MaterialTheme.typography.bodyLarge.fontSize.value * fontScale).sp,
-                    // **v2.5.0 — ارتفاع سطرٍ مناسب** كي لا تتباعد الأسطر
-                    lineHeight = (MaterialTheme.typography.bodyLarge.fontSize.value * fontScale * 1.65f).sp,
+                    // **vc50151 — البند ٣** — الخط الموحّد بلا مضاعفٍ محليٍّ
+                    lineHeight = MaterialTheme.typography.bodyLarge.fontSize * 1.65f,
                 ),
                 color = scheme.onSurface,
                 maxLines = if (expanded) Int.MAX_VALUE else 7,
@@ -1071,19 +1079,6 @@ private fun HadithCard(
                     if (!expanded) truncated = result.hasVisualOverflow
                 },
             )
-            if (truncated && !expanded) {
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = "قراءة الحديث كاملاً",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = scheme.primary,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(onClick = onRead)
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
-                )
-            }
             Spacer(Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(
@@ -1109,33 +1104,8 @@ private fun HadithCard(
                     )
                 }
                 Spacer(Modifier.weight(1f))
-                // أزرار تكبير وتصغير الخط لهذه البطاقة (alpha44/45)
-                IconButton(
-                    onClick = {
-                        fontScale = (fontScale - FONT_SCALE_STEP).coerceAtLeast(FONT_SCALE_MIN)
-                    },
-                    modifier = Modifier.size(38.dp),
-                ) {
-                    Icon(
-                        NoorIcons.Minus,
-                        contentDescription = "تصغير خط الحديث",
-                        tint = scheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-                IconButton(
-                    onClick = {
-                        fontScale = (fontScale + FONT_SCALE_STEP).coerceAtMost(FONT_SCALE_MAX)
-                    },
-                    modifier = Modifier.size(38.dp),
-                ) {
-                    Icon(
-                        Icons.Filled.Add,
-                        contentDescription = "تكبير خط الحديث",
-                        tint = scheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
+                // **vc50151 — البند ٣**: زرّا التكبير/التصغير نُقلا من هنا
+                // إلى شاشة الحديث الكامل — وفوق رقاقة التوسيع [ ] كما هي
                 // فتح الحديث بصفحة كاملة بخطٍ أكبر (alpha44)
                 IconButton(
                     onClick = onRead,
@@ -1254,9 +1224,17 @@ private fun FailedState(onRetry: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 /**
- * صفحة قراءة الحديث بملء الشاشة (alpha44): نافذة تمتد على الشاشة كلها،
- * الحديث بخطٍ أساسه أكبر من خط الكارت (٢٠sp) وقابل للتكبير والتصغير،
- * والآيات ﴿ ﴾ بالخط العثماني، وزر إغلاقٍ وزر مشاركة في متناول الإبهام.
+ * صفحة قراءة الحديث بملء الشاشة (alpha44) — **vc50151 — البند ٣** (توجيه
+ * المالك): «شاشة الحديث الكامل تكون بنفس تصميم صفحة عرض الخطبة بالضبط:
+ * إطار (برواز) حول النص + النص في المنتصف + محاذاة مناسبة، وأزرار
+ * التكبير/التصغير بنفس شكل أزرار صفحة عرض الخطبة» — نقلٌ حرفيٌّ لهندسة
+ * KhutbahDisplaySheet: زرّ إكسٍ صغيرٍ أعلى (٢٤dp)، البرواز الثابت ذو
+ * الحدّ الأساسي ١٫٥dp يمتدّ على المساحة المتبقية كلها فيكون ثابتَ الأبعاد
+ * لا يعرف الزوم، والنص يدور داخله مع الـScroll، ومشاركة الحديث زرٌّ
+ * دائريٌّ صغيرٌ في الطرف المقابل للإكس (لا فقيدان لوظيفةٍ قائمة)، وشريط
+ * زوم الخط داخل البرواز أسفله (فاصل رفيع + زرّا عدسةٍ دائريان بنفس
+ * KhutbahZoomIconButton مرسومتين متجهياً)، واسم الكتاب والرقم عنوانٌ
+ * مركزيٌّ بلون الثيم أعلى البرواز عين عنوان الخطبة.
  */
 @Composable
 private fun FullScreenHadithReader(
@@ -1266,7 +1244,9 @@ private fun FullScreenHadithReader(
 ) {
     val scheme = MaterialTheme.colorScheme
     val context = LocalContext.current
-    var fontScale by rememberSaveable { mutableFloatStateOf(1f) }
+    // مقياس الخط — يتذكر خلال الجلسة (حفظ الجلسة rememberSaveable)
+    // بنفس مدى وخطوة أزرار الخطبة كي يشعر المستخدم بيدٍ واحدة
+    var textScale by rememberSaveable { mutableFloatStateOf(READER_SCALE_MIN) }
     val ayahFont = NoorUthmani.FAMILY
 
     BackHandler(onBack = onDismiss)
@@ -1282,134 +1262,198 @@ private fun FullScreenHadithReader(
                 modifier = Modifier
                     .fillMaxSize()
                     .statusBarsPadding()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 22.dp),
+                    .navigationBarsPadding(),
             ) {
-                Spacer(Modifier.height(6.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onDismiss) {
-                        Icon(
-                            Icons.Filled.Close,
-                            contentDescription = "إغلاق القراءة",
-                            tint = scheme.primary,
-                        )
-                    }
-                    Spacer(Modifier.width(6.dp))
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = scheme.surfaceVariant,
-                        contentColor = scheme.onSurfaceVariant,
-                    ) {
-                        Text(
-                            text = bookName + " · حديث " +
-                                arabicNumberText(hadith.hadith_number),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        )
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState()),
-                ) {
-                    Text(
-                        text = hadithAnnotated(hadith.text_ar, emptyList(), ayahFont),
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            fontSize = (READER_BASE_SP * fontScale).sp,
-                            lineHeight = ((READER_BASE_SP * fontScale) * 1.8f).sp,
-                        ),
-                        color = scheme.onSurface,
-                        textAlign = TextAlign.Start,
-                    )
-                    hadith.chapter?.takeIf { it.isNotBlank() }?.let { chapter ->
-                        Spacer(Modifier.height(14.dp))
-                        Text(
-                            text = chapter,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = scheme.onSurfaceVariant,
-                        )
-                    }
-                    hadith.comment?.takeIf { it.isNotBlank() }?.let { comment ->
-                        Spacer(Modifier.height(14.dp))
-                        Text(
-                            text = "التحقيق: " + comment,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = scheme.onSurfaceVariant,
-                        )
-                    }
-                    Spacer(Modifier.height(40.dp))
-                }
-                // أدوات الصفحة — تكبير وتصغير ومشاركة
+                // الترويسة — عين صفحة الخطبة: إكسٌ صغيرٌ في البداية
+                // وزرّ مشاركةٍ صغيرٌ بنفس الهيئة في النهاية
                 Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    IconButton(
-                        onClick = {
-                            fontScale = (fontScale - FONT_SCALE_STEP).coerceAtLeast(FONT_SCALE_MIN)
-                        },
-                        modifier = Modifier.size(44.dp),
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(scheme.outline.copy(alpha = 0.14f))
+                            .clickable(onClick = onDismiss),
+                        contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            NoorIcons.Minus,
-                            contentDescription = "تصغير خط القراءة",
-                            tint = scheme.onSurfaceVariant,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                    IconButton(
-                        onClick = {
-                            fontScale = (fontScale + FONT_SCALE_STEP).coerceAtMost(FONT_SCALE_MAX)
-                        },
-                        modifier = Modifier.size(44.dp),
-                    ) {
-                        Icon(
-                            Icons.Filled.Add,
-                            contentDescription = "تكبير خط القراءة",
-                            tint = scheme.onSurfaceVariant,
-                            modifier = Modifier.size(22.dp),
+                            imageVector = Icons.Filled.Close,
+                            contentDescription = "إغلاق القراءة",
+                            tint = scheme.onSurface.copy(alpha = 0.75f),
+                            modifier = Modifier.size(13.dp),
                         )
                     }
                     Spacer(Modifier.weight(1f))
-                    IconButton(
-                        onClick = {
-                            val text = buildString {
-                                append('«').append(hadith.text_ar).append('»')
-                                append("\n\n")
-                                append(bookName)
-                                append(" · حديث ")
-                                append(arabicNumberText(hadith.hadith_number))
-                                append("\n\n")
-                                append("من تطبيق نور المسلم")
-                            }
-                            runCatching {
-                                context.startActivity(
-                                    Intent.createChooser(
-                                        Intent(Intent.ACTION_SEND).apply {
-                                            type = "text/plain"
-                                            putExtra(Intent.EXTRA_TEXT, text)
-                                        },
-                                        "مشاركة الحديث",
-                                    ),
-                                )
-                            }.onFailure {
-                                android.util.Log.e("HadithScreen", "تعذر فتح وسيط المشاركة", it)
-                            }
-                        },
-                        modifier = Modifier.size(44.dp),
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(scheme.outline.copy(alpha = 0.14f))
+                            .clickable {
+                                val text = buildString {
+                                    append('«').append(hadith.text_ar).append('»')
+                                    append("\n\n")
+                                    append(bookName)
+                                    append(" · حديث ")
+                                    append(arabicNumberText(hadith.hadith_number))
+                                    append("\n\n")
+                                    append("من تطبيق نور المسلم")
+                                }
+                                runCatching {
+                                    context.startActivity(
+                                        Intent.createChooser(
+                                            Intent(Intent.ACTION_SEND).apply {
+                                                type = "text/plain"
+                                                putExtra(Intent.EXTRA_TEXT, text)
+                                            },
+                                            "مشاركة الحديث",
+                                        ),
+                                    )
+                                }.onFailure {
+                                    android.util.Log.e("HadithScreen", "تعذر فتح وسيط المشاركة", it)
+                                }
+                            },
+                        contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            Icons.Filled.Share,
+                            imageVector = Icons.Filled.Share,
                             contentDescription = "مشاركة الحديث",
-                            tint = scheme.onSurfaceVariant,
-                            modifier = Modifier.size(22.dp),
+                            tint = scheme.onSurface.copy(alpha = 0.75f),
+                            modifier = Modifier.size(13.dp),
                         )
                     }
                 }
-                Spacer(Modifier.height(8.dp))
+
+                Spacer(Modifier.height(2.dp))
+
+                // **الإطار الثابت (البرواز)** — أمر المالك 2026-12-25 نفسه:
+                // صندوقٌ ممتدٌ على المساحة المتبقية كاملةً (weight) بهوامشٍ
+                // متساويةٍ يميناً ويساراً وفوقها وتحتها — والإطار داخله
+                // fillMaxSize فبُعدُه وموضعُه لا يعرفان الزوم أصلاً،
+                // والـScroll داخل الإطار فحجمُ النص يحرك المحتوى لا الحدود
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(horizontal = 16.dp)
+                        .padding(top = 4.dp, bottom = 10.dp),
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = scheme.surface,
+                        border = BorderStroke(1.5.dp, scheme.primary),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        Column(Modifier.fillMaxSize()) {
+                            // عنوان المركز — اسم الكتاب والرقم عين عنوان الخطبة
+                            Text(
+                                text = bookName + " · حديث " +
+                                    arabicNumberText(hadith.hadith_number),
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontSize = MaterialTheme.typography.titleMedium.fontSize * textScale,
+                                    lineHeight = MaterialTheme.typography.titleMedium.lineHeight * textScale,
+                                ),
+                                fontWeight = FontWeight.Bold,
+                                color = scheme.primary,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                            )
+                            // Scroll داخل الإطار — بحشوةٍ داخليةٍ متساويةٍ (٢٠dp)
+                            // من كل الجهات فلا يلتصق النص بالبرواز أبداً
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f)
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(20.dp),
+                            ) {
+                                Text(
+                                    text = hadithAnnotated(hadith.text_ar, emptyList(), ayahFont),
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontSize = (READER_BASE_SP * textScale).sp,
+                                        // ارتفاعُ سطرٍ مُرحى كي لا تُقصّ الحركاتُ
+                                        // العثمانيةُ العاليةُ أسطرَ الآيات عند الزوم
+                                        lineHeight = ((READER_BASE_SP * textScale) * 1.65f).sp,
+                                    ),
+                                    fontWeight = FontWeight.Bold,
+                                    color = scheme.onSurface,
+                                    // ضبطُ الفقرات على الحدَّين معاً (RTL) عين
+                                    // نص الخطبة — فلا هامشٌ يغِبّ عن جهةٍ
+                                    // ولا نصٌّ يلاصق البرواز
+                                    textAlign = TextAlign.Justify,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                hadith.chapter?.takeIf { it.isNotBlank() }?.let { chapter ->
+                                    Spacer(Modifier.height(14.dp))
+                                    Text(
+                                        text = chapter,
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontSize = MaterialTheme.typography.labelMedium.fontSize * textScale,
+                                        ),
+                                        color = scheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                                hadith.comment?.takeIf { it.isNotBlank() }?.let { comment ->
+                                    Spacer(Modifier.height(14.dp))
+                                    Text(
+                                        text = "التحقيق: " + comment,
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontSize = MaterialTheme.typography.labelMedium.fontSize * textScale,
+                                        ),
+                                        color = scheme.onSurfaceVariant,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                                Spacer(Modifier.height(8.dp))
+                            }
+                            // شريط زوم الخط — أسفل البرواز من الداخل بنفس
+                            // هندسة صفحة الخطبة: فاصلٌ رفيعٌ ثم زرّا العدسة
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(1.dp)
+                                    .background(scheme.primary.copy(alpha = 0.15f)),
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                KhutbahZoomIconButton(
+                                    icon = KhutbahZoomOutIcon,
+                                    contentDescription = "تصغير الخط",
+                                    enabled = textScale > READER_SCALE_MIN,
+                                    onClick = {
+                                        textScale = (textScale - READER_SCALE_STEP)
+                                            .coerceAtLeast(READER_SCALE_MIN)
+                                    },
+                                )
+                                Spacer(Modifier.width(16.dp))
+                                KhutbahZoomIconButton(
+                                    icon = KhutbahZoomInIcon,
+                                    contentDescription = "تكبير الخط",
+                                    enabled = textScale < READER_SCALE_MAX,
+                                    onClick = {
+                                        textScale = (textScale + READER_SCALE_STEP)
+                                            .coerceAtMost(READER_SCALE_MAX)
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }

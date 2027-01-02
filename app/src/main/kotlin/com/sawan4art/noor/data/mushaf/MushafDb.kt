@@ -158,6 +158,29 @@ object MushafDb {
         return surahCounts?.get(sura) ?: 0
     }
 
+    /**
+     * **vc50151 — البند ٧** — آياتٌ عشوائيةٌ من الكل لمشوِّشات اختبارات
+     * المراجعة (أكمل الآية / ما الآية التالية؟ / من أي سورة؟): اختيارٌ
+     * من القاعدة نفسها بORDER BY RANDOM فلا نصَّ مُلفَّقاً ولا دورةٌ
+     * خارجية — والنتيجة (السورة، الآية، النص) جاهزةً لـHifzQuiz.
+     */
+    fun randomAyahTexts(context: Context, limit: Int): List<Triple<Int, Int, String>> =
+        open(context).query(
+            "ayah_text",
+            arrayOf("sura", "ayah", "text"),
+            null,
+            null,
+            null,
+            null,
+            "RANDOM() LIMIT ${limit.coerceIn(1, 100)}",
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    add(Triple(cursor.getInt(0), cursor.getInt(1), cursor.getString(2)))
+                }
+            }
+        }
+
     /** ترتيب الآية العالمي (١..٦٢٣٦) — رابط تلاوة الآية في شبكة القرآن */
     fun globalAyah(context: Context, sura: Int, ayah: Int): Int {
         var before = 0

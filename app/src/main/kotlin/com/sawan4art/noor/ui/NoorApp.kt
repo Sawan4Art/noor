@@ -29,6 +29,7 @@ import com.sawan4art.noor.data.SettingsRepository
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -43,11 +44,13 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.sawan4art.noor.data.ThemeMode
 import com.sawan4art.noor.data.update.DownloadState
 import com.sawan4art.noor.data.update.UpdateManager
 import com.sawan4art.noor.data.update.UpdateUiState
+import com.sawan4art.noor.ui.home.CalendarOverlay
 import com.sawan4art.noor.ui.home.HomeScreen
 import com.sawan4art.noor.ui.home.HomeViewModel
 import com.sawan4art.noor.ui.home.KhutbahDisplaySheet
@@ -87,6 +90,14 @@ private val AppDirection = LayoutDirection.Rtl
  * ضعيف (١٣sp × ١.٤ ≈ ١٨ فوق الأساس).
  */
 private const val APP_FONT_SCALE = 1.4f
+
+/**
+ * **vc50151 — البند ٢** — شدة الضباب خلف التقويم: ٢٤dp تقريباً ٧٥٪ من
+ * السقف العملي (٣٢dp) فتختفي تفاصيل الرئيسية وتظل طبقة اللون قابلة للتمييز،
+ * ولا يُطبَّق إلا على أجهزة API 31+ (RenderEffect) — والأقدم يكتفي
+ * بطبقة التعتيم في التراكب نفسه.
+ */
+private val CALENDAR_BLUR = 24.dp
 
 @Composable
 fun NoorApp(
@@ -660,19 +671,31 @@ private fun NoorBody(
     // تغيير التبويب كي لا يبقى الشريط مخفياً خارج القراءة
     var mushafImmersive by remember { mutableStateOf(false) }
     // khutbahOpen معلَمٌ مرفوعٌ من الجذر كي يُخفى مزلاج الثيم أثناء العرض (v2.5.4)
+    // **vc50151 — البند ٢** — التقويمان مرفوعان إلى الجذر: عرضهما يخفي
+    // شريط التنقل السفلي ويضبّب خلفية الشاشة خلفه بنسبة ٧٥٪، والتراكب
+    // يُرسَم فوق كل شيءٍ في جذر التطبيق نفسه (عين رفع الخطبة v2.5.4)
+    var calendarOpen by remember { mutableStateOf(false) }
+    var calendarHijri by rememberSaveable { mutableStateOf(true) }
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
     ) {
         LaunchedEffect(tab) { if (tab != NoorTab.QURAN) mushafImmersive = false }
         LiquidNavScaffold(
+            // **vc50151 — البند ٢: الخلفية الضبابية ٧٥٪** — الضباب يلفّ
+            // واجهة التطبيق كلها (المحتوى والشريط) طالما التقويم مفتوح،
+            // والتراكب نفسه خارجه فلا يتضبّب
+            modifier = if (calendarOpen) Modifier.blur(CALENDAR_BLUR) else Modifier,
             selectedTab = tab,
             onSelectTab = onTab,
             // شريط التنقل يختفي في صفحة قراءة المصحف فقط (v1.83 بلاغ
             // المالك: «شريط التنقل يختفي في صفحه المصحف فقط و يظهر مره
             // اخرى عند الرجوع … مع ظهور صفحه اختيار السوره») والصفحة
-            // بكامل الشاشة من أولها إلى آخرها
-            hideBar = tab == NoorTab.QURAN && mushafImmersive,
+            // بكامل الشاشة من أولها إلى آخرها — **vc50151 البند ٢**:
+            // ويختفي كذلك أثناء عرض التقويم (الهجري أو الميلادي) بأمر
+            // المالك «عند فتح التقويم يجب إخفاء شريط التنقل السفلي»
+            hideBar = (tab == NoorTab.QURAN && mushafImmersive) ||
+                (tab == NoorTab.PRAYER && calendarOpen),
         ) {
             // الانزلاق الاتجاهي: التبويب «الأبعد يمينًا» في RTL يعني انزلاقًا لليسار
             AnimatedContent(
@@ -698,6 +721,11 @@ private fun NoorBody(
                         khutbahEnabled = khutbahEnabled,
                         khutbahOpen = khutbahOpen,
                         onKhutbahOpenChange = onKhutbahOpenChange,
+                        // **vc50151 — البند ٢** — التقويمان من الجذر
+                        onOpenCalendar = { hijri ->
+                            calendarHijri = hijri
+                            calendarOpen = true
+                        },
                     )
                     NoorTab.TASBIH -> MisbahaScreen()
                     NoorTab.ADHKAR -> AzkarScreen(onExitTab = { onTab(NoorTab.PRAYER) })
@@ -766,6 +794,13 @@ private fun NoorBody(
                     )
                 }
             }
+        }
+
+        // **vc50151 — البند ٢: التقويمان فوق كل شيء** — يُرسمان من جذر
+        // NoorApp فوق شريط التنقل المخفي وخلفية الرئيسية المضبَّبة،
+        // ووضوحُ شبكته محسَّنٌ في CalendarOverlay نفسها (البند ٢)
+        if (calendarOpen) {
+            CalendarOverlay(hijri = calendarHijri, onDismiss = { calendarOpen = false })
         }
 
         // **المحرر الكامل الشاشة لكتابة الخطبة** — تراكبٌ داخل نافذة التطبيق

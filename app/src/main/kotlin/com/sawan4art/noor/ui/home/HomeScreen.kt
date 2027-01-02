@@ -121,6 +121,10 @@ fun HomeScreen(
      *  (بلاغ المالك بلقطة الشاشة 2026-12-25) */
     khutbahOpen: Boolean,
     onKhutbahOpenChange: (Boolean) -> Unit,
+    // **vc50151 — البند ٢**: فتح التقويمين رُفع إلى جذر NoorApp (عين رفع
+    // الخطبة) كي يُخفى شريط التنقل السفلي أثناء عرض التقويم وتُضبَّب
+    // خلفية الرئيسية خلفه — وهنا يبقى طلب الفتح فقط
+    onOpenCalendar: (hijri: Boolean) -> Unit,
 ) {
     val zone = remember { ZoneId.systemDefault() }
     val now: ZonedDateTime = remember(state.nowMillis) {
@@ -151,8 +155,6 @@ fun HomeScreen(
     var rawatibFor by remember { mutableStateOf<PrayerTimeKey?>(null) }
     // v1.93 — بلاغ المالك: «خلي ايقونتي التاريخ في الرئيسيه عند الضغط
     // عليهما تعرض التقويم … هجري … ميلادي» بالأعياد والعطل الرسمية
-    var calHijri by remember { mutableStateOf(false) }
-    var calGreg by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val isFriday = today.dayOfWeek == DayOfWeek.FRIDAY
     val khutbahVisible = isFriday && khutbahEnabled
@@ -196,8 +198,8 @@ fun HomeScreen(
             onDetectLocation = onDetectLocation,
             isFriday = khutbahVisible,
             onKhutbahClick = { onKhutbahOpenChange(true) },
-            onHijriDateClick = { calHijri = true },
-            onGregDateClick = { calGreg = true },
+            onHijriDateClick = { onOpenCalendar(true) },
+            onGregDateClick = { onOpenCalendar(false) },
             modifier = Modifier
                 .weight(1f)
                 .breakoutHorizontal(12.dp - with(LocalDensity.current) { (2f / density).dp }),
@@ -266,9 +268,8 @@ fun HomeScreen(
             onDismiss = { rawatibFor = null },
         )
     }
-    // التقويمان — الهجري والميلادي بالأعياد والعطل الرسمية
-    if (calHijri) CalendarOverlay(hijri = true, onDismiss = { calHijri = false })
-    if (calGreg) CalendarOverlay(hijri = false, onDismiss = { calGreg = false })
+    // **vc50151 — البند ٢**: التقويمان نُقلا إلى جذر NoorApp فوق شريط
+    // التنقل (كالخطبة تماماً) — هنا لا يُرسمان بعد اليوم
 
     // لوحة خطبة الجمعة — صارت تراكباً في جذر NoorApp فوق شريط التنقل (v2.5.4)
     } // Box

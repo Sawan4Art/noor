@@ -17,10 +17,13 @@ import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -47,6 +50,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
@@ -54,6 +58,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -115,6 +120,10 @@ import com.sawan4art.noor.data.mushaf.AyahAudioCache
 import com.sawan4art.noor.data.mushaf.AyahTimings
 import com.sawan4art.noor.data.mushaf.MushafDb
 import com.sawan4art.noor.data.mushaf.QuranAudioLibrary
+import com.sawan4art.noor.domain.mushaf.HifzAyah
+import com.sawan4art.noor.domain.mushaf.HifzQuiz
+import com.sawan4art.noor.domain.mushaf.HifzQuizQuestion
+import com.sawan4art.noor.domain.mushaf.HifzQuizType
 import com.sawan4art.noor.domain.mushaf.MushafAyah
 import com.sawan4art.noor.domain.mushaf.MushafGeometry
 import com.sawan4art.noor.domain.mushaf.MushafHizb
@@ -269,6 +278,9 @@ private val CLUSTER_SIZE = 208.dp
 
 /** تكرار تلاوة الحفظ الميسر — كل آية تُتشغَّل ثلاث مرات */
 private const val HIFZ_REPEATS = 3
+
+/** **vc50151 — البند ٧** — عدد أسئلة جلسة مراجعة المحفوظ الواحدة */
+private const val HIFZ_QUIZ_COUNT = 10
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -702,6 +714,7 @@ fun MushafScreen(
                         playing = playing,
                         bookmarkedHere = bookmarkSura == sel.sura &&
                             bookmarkAyah == MushafSelectionOps.firstOf(sel).ayah,
+                        keepOn = mushafKeepOn,
                         onPlay = {
                             // تلاوة تعمل وضغطة ثانية تقف — توجيه المالك الحرفي
                             if (playing) MushafPlayer.stop() else playMenuOpen = true
@@ -1421,6 +1434,8 @@ private fun AyahMenuCluster(
     onTv: () -> Unit,
     // **v2.5.0 — زر «إبقاء الشاشة مضاءة»** في المنغّلة تفتح صفحة المفتاح
     onKeepAwake: () -> Unit = {},
+    // **vc50151 — حالة الإبقاء تلوّن الأيقونة**: لمبة مضيئة مفعّلة، ومطفأة متوقفة
+    keepOn: Boolean = true,
     onClose: () -> Unit,
 ) {
     val density = LocalDensity.current
@@ -1466,7 +1481,12 @@ private fun AyahMenuCluster(
         -90f + 3 * 360f / 7f to MenuAction("تفسير", NoorIcons.QuranTafsir, onTafsir),
         -90f + 4 * 360f / 7f to MenuAction("نسخ", NoorIcons.QuranCopy, onCopy),
         -90f + 5 * 360f / 7f to MenuAction("تلفاز", TvScreenIcon, onTv),
-        -90f + 6 * 360f / 7f to MenuAction("إبقاء الشاشة مضاءة", KeepScreenIcon, onKeepAwake),
+        -90f + 6 * 360f / 7f to MenuAction(
+            "إبقاء الشاشة مضاءة",
+            // **vc50151** — اللمبة تتبع الحالة: مضيئةٌ عند التفعيل ومطفأةٌ عند الإيقاف
+            if (keepOn) BulbLitIcon else BulbDimIcon,
+            onKeepAwake,
+        ),
     )
 
     Box(modifier = Modifier.offset {
@@ -2016,6 +2036,52 @@ private fun HifzPanel(
     var hiddenAll by remember(selection) { mutableStateOf(true) }
     var revealed by remember(selection) { mutableStateOf(setOf<Int>()) }
 
+    // **vc50151 — البند ٧** — اختبارات مراجعة المحفوظ بثلاثة أساليبٍ
+    // يختار المستخدم منها: أكمل الآية (اختيار من متعدد) / ما الآية
+    // التالية؟ / من أي سورة؟ — الأسئلة من آياته المحفوظة كلها (لا
+    // المُدى الحالي وحده) وخياراتها من نصوص المصحف نفسها
+    var quizType by remember { mutableStateOf<HifzQuizType?>(null) }
+    var quizQuestions by remember { mutableStateOf<List<HifzQuizQuestion>>(emptyList()) }
+    var quizBuilding by remember { mutableStateOf(false) }
+    var quizIndex by remember { mutableStateOf(0) }
+    var quizPicked by remember { mutableStateOf(-1) }
+    var quizCorrect by remember { mutableStateOf(0) }
+    // بناء الأسئلة خلفيةً عند اختيار الأسلوب — قراءة نصوصٍ من القاعدة
+    LaunchedEffect(quizType) {
+        val type = quizType ?: return@LaunchedEffect
+        quizBuilding = true
+        quizQuestions = emptyList()
+        quizIndex = 0
+        quizPicked = -1
+        quizCorrect = 0
+        val built = withContext(Dispatchers.IO) {
+            val memorized = hifzMemorized.mapNotNull { key ->
+                val parts = key.split(":")
+                val sura = parts.getOrNull(0)?.toIntOrNull() ?: return@mapNotNull null
+                val ayah = parts.getOrNull(1)?.toIntOrNull() ?: return@mapNotNull null
+                val text = MushafDb.ayahText(context, sura, ayah) ?: return@mapNotNull null
+                HifzAyah(sura, ayah, text)
+            }
+            val nextTexts = memorized.associate {
+                it.key to (MushafDb.ayahText(context, it.sura, it.ayah + 1) ?: "")
+            }
+            val pool = MushafDb.randomAyahTexts(context, 60)
+                .map { (sura, ayah, text) -> HifzAyah(sura, ayah, text) }
+            val names = (1..114).associateWith { MushafSurahs.name(it) }
+                .filterValues { it.isNotBlank() }
+            HifzQuiz.buildQuestions(
+                memorized = memorized,
+                distractorPool = pool,
+                nextTexts = nextTexts,
+                surahNames = names,
+                type = type,
+                count = HIFZ_QUIZ_COUNT,
+            )
+        }
+        quizQuestions = built
+        quizBuilding = false
+    }
+
     val accent = MaterialTheme.colorScheme.primary
     val ayahs = selection.ayahs.toList()
     val memorizedInRange = ayahs.count { hifzMemorized.contains("${selection.sura}:$it") }
@@ -2074,8 +2140,82 @@ private fun HifzPanel(
             modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
         )
 
+        // **vc50151 — البند ٧** — قسم مراجعة المحفوظ بالاختبار: ثلاثة
+        // أساليبٍ يختار المستخدم منها، والأسئلة تُبنى من آياته المحفوظة
+        androidx.compose.foundation.layout.Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 6.dp)
+                .height(0.5.dp)
+                .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
+        )
+        Text(
+            text = "مراجعة المحفوظ بالاختبار — اختر الأسلوب",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            HifzQuizType.entries.forEach { type ->
+                SheetChip(
+                    text = type.label,
+                    filled = quizType == type,
+                    accent = accent,
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        quizType = if (quizType == type) null else type
+                    },
+                )
+            }
+        }
+        Text(
+            text = if (hifzMemorized.isEmpty()) {
+                "علّم آياتٍ محفوظةً أولاً من نقاط الدوائر ثم اختبر نفسك بالأساليب الثلاثة"
+            } else {
+                "الأسئلة من آياتك المحفوظة كلها، والخيارات من نصوص المصحف نفسها"
+            },
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp),
+        )
+
         val content = entries
-        if (content == null) {
+        if (quizType != null) {
+            // **vc50151 — البند ٧** — شاشة الاختبار تحلّ محل قائمة الآيات
+            HifzQuizView(
+                type = quizType!!,
+                questions = quizQuestions,
+                building = quizBuilding,
+                index = quizIndex,
+                picked = quizPicked,
+                correctCount = quizCorrect,
+                accent = accent,
+                onPick = { pick ->
+                    if (quizPicked == -1 && pick in quizQuestions[quizIndex].options.indices) {
+                        quizPicked = pick
+                        if (pick == quizQuestions[quizIndex].correctIndex) quizCorrect += 1
+                    }
+                },
+                onNext = {
+                    if (quizIndex < quizQuestions.size) {
+                        quizIndex += 1
+                        quizPicked = -1
+                    }
+                },
+                onRestart = {
+                    quizIndex = 0
+                    quizPicked = -1
+                    quizCorrect = 0
+                },
+                onFinish = { quizType = null },
+            )
+        } else if (content == null) {
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center,
@@ -2170,6 +2310,267 @@ private fun HifzPanel(
                             .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
                     )
                 }
+            }
+        }
+    }
+}
+
+/**
+ * **vc50151 — البند ٧** — شاشة اختبار مراجعة المحفوظ داخل لوحة الحفظ
+ * الميسر: سؤالٌ واحدٌ في الوجه، عدّادُ تقدّمٍ ونتيجةٍ حيّة، نصُّ السؤال
+ * في بطاقةٍ بارزةٍ، وأربعة خياراتٍ بأرقامٍ هنديةٍ — الضغطة تجيب وتلوّن
+ * الصحيحَ أخضرَ الحاوية والخطأَ خطأً فوراً، ثم زرّ «السؤال التالي»،
+ * وفي النهاية خلاصةُ الجلسة مع «إعادة» و«إنهاء» — والأسئلة كلها من
+ * آيات المستخدم المحفوظة وخياراتها من نصوص المصحف الحقيقية.
+ */
+@Composable
+private fun HifzQuizView(
+    type: HifzQuizType,
+    questions: List<HifzQuizQuestion>,
+    building: Boolean,
+    index: Int,
+    picked: Int,
+    correctCount: Int,
+    accent: Color,
+    onPick: (Int) -> Unit,
+    onNext: () -> Unit,
+    onRestart: () -> Unit,
+    onFinish: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    when {
+        building -> {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(26.dp),
+                        color = accent,
+                        strokeWidth = 2.dp,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = "يُبنى الاختبار من المحفوظ…",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+        questions.isEmpty() -> {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "لا أسئلة بعد",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = scheme.onSurface,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "علّم آياتٍ محفوظةً أكثر كي تُبنى أسئلةٌ كافية لهذا الأسلوب",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = scheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 24.dp),
+                    )
+                }
+            }
+        }
+        index >= questions.size -> {
+            // الخلاصة — نتيجة الجلسة وإعادتها أو إنهاؤها
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "انتهى الاختبار",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = scheme.onSurface,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "أجبت صحيحاً عن " + MushafSurahs.arabicDigits(correctCount) +
+                            " من " + MushafSurahs.arabicDigits(questions.size) +
+                            " — أسلوب «" + type.label + "»",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (correctCount == questions.size) accent else scheme.onSurfaceVariant,
+                        fontWeight = if (correctCount == questions.size) FontWeight.Bold else FontWeight.Normal,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 24.dp),
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SheetChip(
+                            text = "إعادة الاختبار",
+                            filled = true,
+                            accent = accent,
+                            onClick = onRestart,
+                        )
+                        SheetChip(
+                            text = "إنهاء المراجعة",
+                            filled = false,
+                            accent = accent,
+                            onClick = onFinish,
+                        )
+                    }
+                }
+            }
+        }
+        else -> {
+            val question = questions[index]
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 14.dp),
+            ) {
+                // رأس الجلسة — التقدّم والنتيجة الحية
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                ) {
+                    Text(
+                        text = "سؤال " + MushafSurahs.arabicDigits(index + 1) +
+                            " من " + MushafSurahs.arabicDigits(questions.size),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = scheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = "الصحيحة: " + MushafSurahs.arabicDigits(correctCount),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = accent,
+                    )
+                }
+                LinearProgressIndicator(
+                    progress = { index.toFloat() / questions.size.toFloat() },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    color = accent,
+                    trackColor = scheme.surfaceVariant,
+                )
+                Text(
+                    text = "الأسلوب: " + type.label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    modifier = Modifier.padding(vertical = 2.dp),
+                )
+                // نص السؤال — بطاقةٌ بارزةٌ تحفظ النص عن الخيارات
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = scheme.surfaceVariant.copy(alpha = 0.55f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 6.dp),
+                ) {
+                    Text(
+                        text = question.prompt,
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            lineHeight = MaterialTheme.typography.bodyLarge.fontSize * 1.7f,
+                        ),
+                        color = scheme.onSurface,
+                        textAlign = TextAlign.Start,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                    )
+                }
+                // الخيارات الأربعة — أرقامٌ هنديةٌ وتلوينٌ فوريٌّ للإجابة
+                question.options.forEachIndexed { i, option ->
+                    val isCorrect = i == question.correctIndex
+                    val isPicked = i == picked
+                    val answered = picked != -1
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = when {
+                            answered && isCorrect -> scheme.primaryContainer
+                            answered && isPicked && !isCorrect -> scheme.errorContainer
+                            else -> scheme.onSurface.copy(alpha = 0.05f)
+                        },
+                        contentColor = when {
+                            answered && isCorrect -> scheme.onPrimaryContainer
+                            answered && isPicked && !isCorrect -> scheme.onErrorContainer
+                            else -> scheme.onSurface
+                        },
+                        border = BorderStroke(
+                            1.dp,
+                            when {
+                                answered && isCorrect -> accent
+                                answered && isPicked && !isCorrect -> scheme.error
+                                else -> scheme.outline.copy(alpha = 0.3f)
+                            },
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable(enabled = !answered) { onPick(i) },
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        ) {
+                            Text(
+                                text = MushafSurahs.arabicDigits(i + 1) + ".",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = if (answered && (isCorrect || isPicked)) {
+                                    scheme.onSurface.copy(alpha = 0.6f)
+                                } else {
+                                    accent
+                                },
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                text = option,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                textAlign = TextAlign.Start,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (answered && isCorrect) {
+                                Icon(
+                                    imageVector = Icons.Filled.Check,
+                                    contentDescription = "إجابة صحيحة",
+                                    tint = accent,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            } else if (answered && isPicked && !isCorrect) {
+                                Icon(
+                                    imageVector = Icons.Filled.Close,
+                                    contentDescription = "إجابة خاطئة",
+                                    tint = scheme.error,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+                // التقدّم للسؤال التالي بعد الإجابة — وفي آخر سؤالٍ «النتيجة»
+                if (picked != -1) {
+                    Spacer(Modifier.height(8.dp))
+                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        SheetChip(
+                            text = if (index + 1 < questions.size) "السؤال التالي" else "عرض النتيجة",
+                            filled = true,
+                            accent = accent,
+                            onClick = onNext,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(20.dp))
             }
         }
     }
@@ -3840,17 +4241,28 @@ private val TvScreenIcon: ImageVector by lazy {
  * **vc50150 — البند ١: التصغير الأقصى** (توجيه المالك: «صغّر ارتفاع
  * الشريط لأقصى درجة ممكنة، وصغّر حجم الخط لأقصى درجة ممكنة مع بقاء
  * النص مقروءاً، لتوفير أقصى مساحة رأسية لصفحة المصحف») — الارتفاع
- * ٣٦٫٦dp ← ١٦٫٥dp والخط ١٣sp ← ٩٫٥sp (رقم الصفحة ١٠٫٥sp)؛ نفس
- * الألوان والأماكن الثلاثة كما هي بلا أي تغيير.
+ * ٣٦٫٦dp ← ١٦٫٥dp والخط ١٣sp ← ٩٫٥sp (رقم الصفحة ١٠٫٥sp).
+ * **vc50151 — البند ١ مرة ثانية: أنحفُ ممّا سبق وتوسيطٌ دقيق** (توجيه
+ * المالك: «صغّر حجم الشريط شوية كمان عن الحجم الحالي، وصغّر حجم الخط
+ * كذلك لأقصى درجة ممكنة مع بقاء النص مقروءاً، والترتيب أفقياً: اسم
+ * السورة أقصى اليمين مع هامشٍ من الحافة، ورقم الصفحة في المنتصف
+ * تماماً، وجزء X · حزب Y على أقصى اليسار مع هامشٍ من الحافة»):
+ * • الارتفاع ٢٠dp ← ١٤dp والحشوة الرأسية ٢dp ← ١dp والخطوط ٩٫٥/١٠٫٥sp
+ *   ← ٨/٨٫٥sp (الأدنى المقروء) — كل توفيرٍ رأسيٍّ يذهب لصفحة المصحف.
+ * • **التوسيط الدقيق للرقم**: الصف الثلاثي السابق (وزنٌ للأطراف ووزنٌ
+ *   للوسط) كان يوسّط الرقم داخل المساحة المتبقية فقط — وهو ليس منتصف
+ *   الشريط إن اختلفت عرضا الأطراف؛ الآن رقمان الصفحة معلّقٌ في
+ *   منتصف الصندوق بعينه (Alignment.Center) واسم السورة عند
+ *   CenterStart والجزء والحزب عند CenterEnd — كلٌّ بهامشٍ ٨dp من
+ *   الحافة — فالرقم في المنتصف تماماً على كل صفحةٍ مهما طال الاسم.
  * تحت دليل ألوان التجويد — **شريطٌ حقيقيٌّ بكامل العرض** لا طبقةٌ عائمة:
  * خلفيةٌ كريميةٌ هادئةٌ متدرجةٌ بلون ورق الطبعة نفسه متناسقةٍ مع هوية
- * التطبيق وفاصلٌ علويٌّ رفيعٌ يفصل الشريط عن الصفحة، وأماكنه الثلاثة
- * المقررة: اسم السورة أقصى اليمين، رقم الصفحة في المنتصف، ورقم
- * الجزء + الحزب أقصى اليسار — حساب الجزء والحزب بأول بدايةٍ لا
- * تعدي صفحة القارئ (المؤشرات المحلية بلا قاعدةٍ ولا شبكة)، واسم
- * السورة من فهرس بدايات السور المُكاش ([[MushafDb.surahStartPages]]
- * يُقرأ من القاعدة مرةً واحدةً ثم من الذاكرة). ألوان الحبر ثابتةٌ
- * داكنةٌ لأن الشريط كريميٌّ دائماً كما ورقُ المصحف في الثيمين معاً.
+ * التطبيق وفاصلٌ علويٌّ رفيعٌ يفصل الشريط عن الصفحة، وحساب الجزء
+ * والحزب بأول بدايةٍ لا تعدي صفحة القارئ (المؤشرات المحلية بلا
+ * قاعدةٍ ولا شبكة)، واسم السورة من فهرس بدايات السور المُكاش
+ * ([[MushafDb.surahStartPages]] يُقرأ من القاعدة مرةً واحدةً ثم من
+ * الذاكرة). ألوان الحبر ثابتةٌ داكنةٌ لأن الشريط كريميٌّ دائماً كما
+ * ورقُ المصحف في الثيمين معاً.
  */
 @Composable
 private fun MushafPageInfoBar(context: android.content.Context, page: Int) {
@@ -3887,48 +4299,50 @@ private fun MushafPageInfoBar(context: android.content.Context, page: Int) {
                 .height(0.5.dp)
                 .background(Color(0xFFD9CBA6)),
         )
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
+        // **الصندوق المعلَّق** — الرقم في المنتصف تماماً والأطراف عند
+        // البداية والنهاية (يمين/يسار في RTL) بهامشٍ صريحٍ من الحافة
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 20.dp)
-                .padding(horizontal = 12.dp, vertical = 2.dp),
+                .heightIn(min = 14.dp)
+                .padding(horizontal = 8.dp, vertical = 1.dp),
         ) {
-            // أقصى اليمين (بداية الصف في RTL): اسم السورة
-            Text(
-                text = "سورة ${MushafSurahs.name(sura)}",
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 9.5.sp,
-                    lineHeight = 12.sp,
-                ),
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF6B5738),
-                maxLines = 1,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            // المنتصف: رقم الصفحة
+            // المنتصف تماماً: رقم الصفحة
             Text(
                 text = MushafSurahs.arabicDigits(page),
                 style = MaterialTheme.typography.labelMedium.copy(
-                    fontSize = 10.5.sp,
-                    lineHeight = 12.sp,
+                    fontSize = 8.5.sp,
+                    lineHeight = 10.5.sp,
                 ),
                 fontWeight = FontWeight.Black,
                 color = Color(0xFF3E3118),
                 textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                modifier = Modifier.align(Alignment.Center),
             )
-            // أقصى اليسار (نهاية الصف في RTL): الجزء + الحزب
+            // أقصى اليمين (بداية الصف في RTL): اسم السورة — بهامش الحافة
+            Text(
+                text = "سورة ${MushafSurahs.name(sura)}",
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 8.sp,
+                    lineHeight = 10.5.sp,
+                ),
+                fontWeight = FontWeight.Bold,
+                color = Color(0xFF6B5738),
+                maxLines = 1,
+                modifier = Modifier.align(Alignment.CenterStart),
+            )
+            // أقصى اليسار (نهاية الصف في RTL): الجزء + الحزب — بهامش الحافة
             Text(
                 text = "جزء ${MushafSurahs.arabicDigits(juz)} · حزب ${MushafSurahs.arabicDigits(hizb)}",
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 9.5.sp,
-                    lineHeight = 12.sp,
+                    fontSize = 8.sp,
+                    lineHeight = 10.5.sp,
                 ),
                 color = Color(0xFF6B5738),
                 maxLines = 1,
                 textAlign = TextAlign.End,
-                modifier = Modifier.weight(1f, fill = false),
+                modifier = Modifier.align(Alignment.CenterEnd),
             )
         }
     }
@@ -3957,9 +4371,14 @@ private fun KeepAwakePanel(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        imageVector = KeepScreenIcon,
+                        // **vc50151** — اللمبة هنا أيضاً بالحالة: مضيئة/مطفأة
+                        imageVector = if (enabled) BulbLitIcon else BulbDimIcon,
                         contentDescription = "إبقاء الشاشة مضاءة",
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = if (enabled) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                         modifier = Modifier.size(22.dp),
                     )
                     Spacer(Modifier.width(10.dp))
@@ -4021,12 +4440,14 @@ private fun KeepAwakePanel(
 }
 
 /**
- * **v2.5.0 — أيقونة إبقاء الشاشة مضاءة** — شاشةٌ بأشعةٍ فوقها بنمط
- * الأيقونات المرسومة بالتطبيق (بلا اعتمادٍ على مكتبة الأيقونات الموسعة).
+ * **vc50151 — أيقونتا إبقاء الشاشة مضاءة بالحالة** (توجيه المالك: «زر
+ * الإضاءة المستمرة: عند التفعيل شكل لمبة مضيئة، وعند الإيقاف شكل لمبة
+ * مطفئة») — لمبةٌ واحدةٌ الهيئة تُميَّز بالنور: المضيئة مملوءةٌ وأشعتها
+ * تتوهج فوقها، والمطفأة مجوّفةٌ بلا شعاعٍ فتُقرأ الحالة بنظرةٍ واحدة.
  */
-private val KeepScreenIcon: ImageVector by lazy {
+private fun bulbIcon(lit: Boolean, name: String): ImageVector =
     ImageVector.Builder(
-        name = "KeepScreenOn",
+        name = name,
         defaultWidth = 24.dp,
         defaultHeight = 24.dp,
         viewportWidth = 24f,
@@ -4034,57 +4455,74 @@ private val KeepScreenIcon: ImageVector by lazy {
     ).apply {
         path(
             fill = androidx.compose.ui.graphics.SolidColor(androidx.compose.ui.graphics.Color.Black),
+            pathFillType = androidx.compose.ui.graphics.PathFillType.EvenOdd,
         ) {
-            // إطار الشاشة
-            moveTo(17f, 2f)
-            horizontalLineTo(7f)
-            curveToRelative(-1.1f, 0f, -2f, 0.9f, -2f, 2f)
-            verticalLineTo(16f)
-            curveToRelative(0f, 1.1f, 0.9f, 2f, 2f, 2f)
-            horizontalLineTo(17f)
-            curveToRelative(1.1f, 0f, 2f, -0.9f, 2f, -2f)
-            verticalLineTo(4f)
-            curveToRelative(0f, -1.1f, -0.9f, -2f, -2f, -2f)
+            // زجاجة اللمبة — دائرة الزجاج
+            moveTo(12f, 3.2f)
+            curveTo(8.9f, 3.2f, 6.4f, 5.7f, 6.4f, 8.8f)
+            curveTo(6.4f, 10.9f, 7.6f, 12.7f, 9.3f, 13.6f)
+            verticalLineTo(15.1f)
+            curveTo(9.3f, 15.6f, 9.7f, 16f, 10.2f, 16f)
+            horizontalLineTo(13.8f)
+            curveTo(14.3f, 16f, 14.7f, 15.6f, 14.7f, 15.1f)
+            verticalLineTo(13.6f)
+            curveTo(16.4f, 12.7f, 17.6f, 10.9f, 17.6f, 8.8f)
+            curveTo(17.6f, 5.7f, 15.1f, 3.2f, 12f, 3.2f)
             close()
-            moveTo(17f, 15f)
-            horizontalLineTo(7f)
-            verticalLineTo(4f)
-            horizontalLineTo(17f)
+            if (!lit) {
+                // المطفأة — تجويفٌ داخليٌّ يفرغ الزجاج فتُقرأ مطفأةً
+                moveTo(12f, 4.7f)
+                curveTo(14.3f, 4.7f, 16.1f, 6.5f, 16.1f, 8.8f)
+                curveTo(16.1f, 10.3f, 15.3f, 11.7f, 14.1f, 12.5f)
+                curveTo(13.7f, 12.7f, 13.5f, 13.1f, 13.5f, 13.5f)
+                verticalLineTo(14.5f)
+                horizontalLineTo(10.5f)
+                verticalLineTo(13.5f)
+                curveTo(10.5f, 13.1f, 10.3f, 12.7f, 9.9f, 12.5f)
+                curveTo(8.7f, 11.7f, 7.9f, 10.3f, 7.9f, 8.8f)
+                curveTo(7.9f, 6.5f, 9.7f, 4.7f, 12f, 4.7f)
+                close()
+            }
+            // قاعدة اللمبة — شرائط الفتيلة السفلية
+            moveTo(9.9f, 17.2f)
+            horizontalLineTo(14.1f)
+            verticalLineTo(18.3f)
+            horizontalLineTo(9.9f)
             close()
-            // القاعدة
-            moveTo(10f, 21f)
-            horizontalLineTo(14f)
-            verticalLineTo(19f)
-            horizontalLineTo(10f)
-            close()
-            // شعاع النور الأوسط
-            moveTo(12f, 6.2f)
-            curveTo(10.56f, 6.2f, 9.4f, 7.36f, 9.4f, 8.8f)
-            curveTo(9.4f, 10.24f, 10.56f, 11.4f, 12f, 11.4f)
-            curveTo(13.44f, 11.4f, 14.6f, 10.24f, 14.6f, 8.8f)
-            curveTo(14.6f, 7.36f, 13.44f, 6.2f, 12f, 6.2f)
-            close()
-            // أشعة اليمين واليسار
-            moveTo(15.7f, 5.6f)
-            lineTo(16.6f, 4.7f)
-            lineTo(17.2f, 5.3f)
-            lineTo(16.3f, 6.2f)
-            close()
-            moveTo(6.8f, 5.3f)
-            lineTo(7.4f, 4.7f)
-            lineTo(8.3f, 5.6f)
-            lineTo(7.7f, 6.2f)
-            close()
-            moveTo(16.9f, 8.8f)
-            horizontalLineTo(18.2f)
-            verticalLineTo(9.6f)
-            horizontalLineTo(16.9f)
-            close()
-            moveTo(5.8f, 8.8f)
-            horizontalLineTo(7.1f)
-            verticalLineTo(9.6f)
-            horizontalLineTo(5.8f)
+            moveTo(10.6f, 19.4f)
+            horizontalLineTo(13.4f)
+            verticalLineTo(20.4f)
+            curveTo(13.4f, 20.8f, 13f, 21.1f, 12.6f, 21.1f)
+            horizontalLineTo(11.4f)
+            curveTo(11f, 21.1f, 10.6f, 20.8f, 10.6f, 20.4f)
             close()
         }
+        if (lit) {
+            path(
+                fill = androidx.compose.ui.graphics.SolidColor(androidx.compose.ui.graphics.Color.Black),
+            ) {
+                // أشعة التوهج الثلاث فوق اللمبة — المضيئة وحدها
+                moveTo(12f, 0.9f)
+                lineTo(12.9f, 0.9f)
+                lineTo(12.9f, 2.2f)
+                lineTo(12f, 2.2f)
+                close()
+                moveTo(5.2f, 3.1f)
+                lineTo(6.1f, 2.2f)
+                lineTo(6.9f, 3f)
+                lineTo(6f, 3.9f)
+                close()
+                moveTo(18.8f, 2.2f)
+                lineTo(19.7f, 3.1f)
+                lineTo(18.9f, 3.9f)
+                lineTo(18f, 3f)
+                close()
+            }
+        }
     }.build()
-}
+
+/** لمبة مضيئة — زجاج مملوء وأشعة توهج (الإضاءة المستمرة مفعّلة) */
+private val BulbLitIcon: ImageVector = bulbIcon(lit = true, name = "BulbLit")
+
+/** لمبة مطفأة — زجاج مجوّف بلا أشعة (الإضاءة المستمرة متوقفة) */
+private val BulbDimIcon: ImageVector = bulbIcon(lit = false, name = "BulbDim")

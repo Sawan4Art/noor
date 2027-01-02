@@ -1072,7 +1072,8 @@ private fun khutbahAnnotated(
  * النص برمز/أيقونة بصرية تعبّر عن التكبير والتصغير بوضوح… بدون استخدام إيموجي»)
  * — دائرةٌ بذراعٍ وعلامة زائد/ناقص، بلا أي اعتمادية أيقوناتٍ جديدة.
  */
-private fun khutbahZoomIcon(withPlus: Boolean, name: String): ImageVector =
+/** **vc50151** — مفتوحةٌ لشاشتي الحديث الكامل والأذكار الكاملة (تصميم الخطبة نفسه) */
+internal fun khutbahZoomIcon(withPlus: Boolean, name: String): ImageVector =
     ImageVector.Builder(
         name = name,
         defaultWidth = 24.dp,
@@ -1104,17 +1105,17 @@ private fun khutbahZoomIcon(withPlus: Boolean, name: String): ImageVector =
     }.build()
 
 /** تكبير الخط — عدسة مكبرة بعلامة زائد */
-private val KhutbahZoomInIcon: ImageVector = khutbahZoomIcon(withPlus = true, name = "KhutbahZoomIn")
+internal val KhutbahZoomInIcon: ImageVector = khutbahZoomIcon(withPlus = true, name = "KhutbahZoomIn")
 
 /** تصغير الخط — عدسة مكبرة بعلامة ناقص */
-private val KhutbahZoomOutIcon: ImageVector = khutbahZoomIcon(withPlus = false, name = "KhutbahZoomOut")
+internal val KhutbahZoomOutIcon: ImageVector = khutbahZoomIcon(withPlus = false, name = "KhutbahZoomOut")
 
 /**
  * زر دائري أنيق لتكبير/تصغير الخط بهوية الثيم — أيقونة متجهية بدل النص،
  * ويخفت الحدّ والرمز معاً حين يبلغ المقياس سقفَه أو أرضيّتَه.
  */
 @Composable
-private fun KhutbahZoomIconButton(
+internal fun KhutbahZoomIconButton(
     icon: ImageVector,
     contentDescription: String,
     enabled: Boolean,

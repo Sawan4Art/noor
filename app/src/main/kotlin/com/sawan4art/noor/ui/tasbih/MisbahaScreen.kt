@@ -442,10 +442,17 @@ private fun LiquidCounter(
  *
  * **vc50150 — البند ٥** (توجيه المالك: «الأزرار الأربعة أحجامها غير
  * متساوية.. وحّد حجم الأزرار الأربعة تماماً») — ارتفاعٌ ثابتٌ واحد
- * (٤٠dp) وحشوةٌ وخطٌّ واحدٌ للأربعة جميعاً: الاكتمال في السابق كان
+ * وحشوةٌ وخطٌّ واحدٌ للأربعة جميعاً: الاكتمال في السابق كان
  * يضيف أيقونة ✓ فيرفع ارتفاع الخرزة فرقَ البكسلات بينها؛ الآن
  * المحتوى كله يُوسَّط داخل الارتفاع الثابت فيتساوى العرض والارتفاع
  * والحشو وحجم الخط تماماً — والتمييز باللون/الحدود فقط كما هو.
+ *
+ * **vc50151 — البند ٥: تكبير الأزرار والخط** (توجيه المالك: «تكبير حجم
+ * الأزرار نفسها — العرض والارتفاع والحشو — وتكبير حجم الخط بداخلها لتكون
+ * واضحة») — الارتفاع الثابت ٤٠dp ← ٥٢dp والحشوة الأفقية ٢dp ← ٦dp
+ * والخط ١١sp ← ١٣٫٥sp (ارتفاع سطر ١٦sp) وعلامة ✓ ١٤dp ← ١٧dp —
+ * والسطران المتعاقبان («لا إله إلا الله») كلاهما داخل الارتفاع الجديد
+ * بلا قصٍّ والاستواء داخل الصف موصولٌ بـweight كما هو.
  */
 @Composable
 private fun SequenceStepChip(
@@ -471,32 +478,32 @@ private fun SequenceStepChip(
             width = if (current) 1.5.dp else 1.dp,
             color = if (current) scheme.primary else scheme.outline.copy(alpha = 0.35f),
         ),
-        // **البند ٥** — ارتفاعٌ ثابتٌ موحَّد للأزرار الأربعة كلها
-        modifier = modifier.height(40.dp),
+        // **البند ٥** — ارتفاعٌ ثابتٌ موحَّد للأزرار الأربعة كلها — وقد كُبِّر
+        modifier = modifier.height(52.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
             // نفس الحشوة الأفقية للأربعة بلا حشوةٍ رأسيةٍ متغيرةٍ
             // مع العناصر — الارتفاع من الثابت لا من المحتوى
-            modifier = Modifier.fillMaxHeight().padding(horizontal = 2.dp),
+            modifier = Modifier.fillMaxHeight().padding(horizontal = 6.dp),
         ) {
             if (done) {
                 Icon(
                     Icons.Filled.Check,
                     contentDescription = null,
-                    modifier = Modifier.size(14.dp),
+                    modifier = Modifier.size(17.dp),
                 )
-                Spacer(Modifier.width(2.dp))
+                Spacer(Modifier.width(3.dp))
             }
             Text(
                 text = label,
-                // **البند ٥** — حجم الخط واحدٌ للأربعة، و**البند ٦**:
-                // «لا إله إلا الله» كاملةً قد تلتفّ سطرين فالسطران
+                // **البند ٥** — حجم الخط واحدٌ للأربعة وقد كُبِّر ليقرأ بوضوح،
+                // و«لا إله إلا الله» كاملةً قد تلتفّ سطرين فالسطران
                 // يظلان داخل الارتفاع الثابت نفسه
                 style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 11.sp,
-                    lineHeight = 13.sp,
+                    fontSize = 13.5.sp,
+                    lineHeight = 16.sp,
                 ),
                 maxLines = 2,
                 textAlign = TextAlign.Center,

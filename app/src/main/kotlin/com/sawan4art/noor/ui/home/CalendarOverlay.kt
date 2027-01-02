@@ -54,6 +54,15 @@ import java.time.temporal.ChronoField
  * الرسمية المصرية الثابتة والأعيادُ الهجريةُ محسوبةً حياً بتحويل
  * أم القرى لا بأرقامٍ مكتوبةٍ تَهتِك — وكلا التقويمين يعرض العطلَ
  * في الشهر المعروض وتحتها قائمةُ أسمائها.
+ *
+ * **vc50151 — البند ٢** (توجيه المالك: «اجعل التقويم يظهر بشكل أوضح من
+ * الحالي: وضوح الأيام والشهور والأحداث وتباينها») — وُضوحٌ شاملٌ بلا
+ * تغييرٍ في المنطق: خلفيةٌ أفتتُ بظلٍّ رفيعٍ تفصل اللوحة عن الضباب،
+ * عنوان الشهر أكبر (titleLarge) وأثقل، أيام الأسبوع أعلى لوناً ووزناً
+ * (labelMedium بلون الثيم الأساسي)، أرقام الأيام أكبر (bodyMedium)
+ * وبأسطرٍ أعلى، دائرة اليوم أكبر (٣٢dp) بلونٍ أعمق، وسم العطلة
+ * أوضح (١٠sp بأسطر ١٣sp) ولونُ العطل أقوى تبايناً، وقائمةُ الأسماء
+ * أسفل الشبكة بلونِ النص الكامل بدل الرمادي.
  */
 @Composable
 fun CalendarOverlay(hijri: Boolean, onDismiss: () -> Unit) {
@@ -118,7 +127,9 @@ fun CalendarOverlay(hijri: Boolean, onDismiss: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.5f))
+            // **vc50151 — البند ٢**: تعتيمٌ أعلى (٠٫٥ ← ٠٫٧٥) خلف الضباب
+            // فتقف اللوحة على خلفيةٍ موحّدةٍ قاتمةٍ والتباين كله لها
+            .background(Color.Black.copy(alpha = 0.75f))
             .clickable(
                 interactionSource = scrim,
                 indication = null,
@@ -129,6 +140,8 @@ fun CalendarOverlay(hijri: Boolean, onDismiss: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(26.dp),
         color = scheme.surface,
+        // **vc50151 — البند ٢**: ظلٌّ رفيعٌ يفصل اللوحة عن الخلفية الضبابية
+        shadowElevation = 12.dp,
         modifier = Modifier
             // v1.104 — بلاغ المالك: «كبر حجم صفحه التقويم لعرض كامل
             // النصوص التي فيها بشكل واضح وصحيح لان الاجزاء السفليه من
@@ -169,8 +182,9 @@ fun CalendarOverlay(hijri: Boolean, onDismiss: () -> Unit) {
                         )
                     }
                     Text(
+                        // **vc50151 — البند ٢** — عنوان الشهر أكبر وأثقل
                         text = title,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                         color = scheme.primary,
                         textAlign = TextAlign.Center,
@@ -197,8 +211,11 @@ fun CalendarOverlay(hijri: Boolean, onDismiss: () -> Unit) {
                     WeekdayAr.forEach { w ->
                         Text(
                             text = w,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = scheme.onSurfaceVariant,
+                            // **vc50151 — البند ٢** — أيام الأسبوع أوضح:
+                            // خطٌّ أكبر ووزنٌ أثقل ولونُ الثيم الأساسي
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = scheme.primary,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.weight(1f),
                         )
@@ -251,16 +268,18 @@ fun CalendarOverlay(hijri: Boolean, onDismiss: () -> Unit) {
                                         null
                                     }
                                     if (isToday) {
+                                        // **vc50151 — البند ٢** — دائرة اليوم أكبر
                                         Box(
                                             Modifier
-                                                .size(30.dp)
+                                                .size(32.dp)
                                                 .background(scheme.primaryContainer, CircleShape),
                                         )
                                     }
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Text(
                                             text = Hijri.arabicDigits(d.toString()),
-                                            style = MaterialTheme.typography.bodySmall,
+                                            // **vc50151 — البند ٢** — أرقام الأيام أكبر
+                                            style = MaterialTheme.typography.bodyMedium,
                                             fontWeight = if (isToday || holiday != null) {
                                                 FontWeight.Bold
                                             } else {
@@ -286,16 +305,18 @@ fun CalendarOverlay(hijri: Boolean, onDismiss: () -> Unit) {
                                                 // v1.104 — الوسم أوضح وأكبر (٧←٩sp)
                                                 // ويسمح بسطرين فاسمُ العُطلِ
                                                 // الطويل يظهر كاملاً لا مقطوعاً
+                                                // **vc50151 — البند ٢** — أوضح بعدّ:
+                                                // ١٠sp بأسطرٍ ١٣sp ووزنٌ أثقل للعطل
                                                 style = MaterialTheme.typography.bodySmall.copy(
-                                                    fontSize = 9.sp,
-                                                    lineHeight = 11.sp,
+                                                    fontSize = 10.sp,
+                                                    lineHeight = 13.sp,
                                                 ),
                                                 maxLines = 2,
                                                 overflow = TextOverflow.Ellipsis,
                                                 fontWeight = if (holiday != null) {
                                                     FontWeight.Bold
                                                 } else {
-                                                    FontWeight.Normal
+                                                    FontWeight.Medium
                                                 },
                                                 color = when {
                                                     holiday != null -> scheme.tertiary
@@ -327,14 +348,17 @@ fun CalendarOverlay(hijri: Boolean, onDismiss: () -> Unit) {
                             ) {
                                 Box(
                                     Modifier
-                                        .size(7.dp)
+                                        .size(8.dp)
                                         .background(scheme.tertiary, CircleShape),
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 Text(
                                     text = "${Hijri.arabicDigits(d.toString())} — $name",
+                                    // **vc50151 — البند ٢** — قائمة الأسماء بلونِ النص
+                                    // الكامل بدل الرمادي فتقرأ بوضوح
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = scheme.onSurfaceVariant,
+                                    fontWeight = FontWeight.Medium,
+                                    color = scheme.onSurface,
                                 )
                             }
                         }
