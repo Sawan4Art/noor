@@ -8,10 +8,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * **vc50151 — البند ٧** — اختبارات منشئ أسئلة مراجعة المحفوظ:
+ * **vc50154 — البند ١** — اختبارات منشئ أسئلة مراجعة المحفوظ:
  * الأسئلة الأربعة خياراتٍ بنصوصٍ حقيقية، الخيار الصحيح موجودٌ دائماً،
- * ولا سؤالاً بلا أربعة خياراتٍ متمايزة، والآيات الغائية (قصيرةٌ أو بلا
- * تالية) تُتخطَّى فلا سؤالاً مكسوراً، وعدد الأسئلة يحترم السقف المطلوب.
+ * ولا سؤالاً بلا أربعة خياراتٍ متمايزة، والآيات الغائية تُتخطَّى فلا
+ * سؤالاً مكسوراً — واختبار «من أي سورة؟» حُذف بأمر المالك («غير منطقي
+ * لأن اسم السورة معروف/ظاهر أصلًا») محلاه الأساليبُ الجديدة الثلاثة.
  */
 class HifzQuizTest {
 
@@ -84,23 +85,87 @@ class HifzQuizTest {
     }
 
     @Test
-    fun `من أي سورة — الخيارات أسماء سورٍ متمايزة`() {
+    fun `أكمل كلمة أو كلمتين — فراغٌ وتكملةٌ صحيحةٌ من اختياراتٍ حقيقية`() {
         val questions = HifzQuiz.buildQuestions(
             memorized = memorized,
-            distractorPool = emptyList(),
+            distractorPool = pool,
             nextTexts = emptyMap(),
             surahNames = names,
-            type = HifzQuizType.SURAH,
+            type = HifzQuizType.WORD,
             count = 5,
             seed = 99L,
         )
+        assertTrue("يُبنى أسئلةٌ كافية", questions.size >= 2)
+        questions.forEach { q ->
+            assertEquals(HifzQuizType.WORD, q.type)
+            assertEquals(4, q.options.size)
+            assertEquals("لا تكرارٍ في الخيارات", 4, q.options.toSet().size)
+            assertTrue("الخيار الصحيح داخل المدى", q.correctIndex in 0..3)
+            val correct = q.options[q.correctIndex]
+            assertTrue("الفراغ موجودٌ في نص السؤال", q.prompt.contains("……"))
+            // الخيار الصحيح كلماتٌ حقيقيةٌ من نصٍّ قرآنيٍّ معروف
+            assertTrue("التكملة غير فارغة", correct.isNotBlank())
+        }
+    }
+
+    @Test
+    fun `كلمة بكلمة — سلسلةُ آيةٍ واحدةٍ حتى نهايتها`() {
+        val questions = HifzQuiz.buildQuestions(
+            memorized = memorized,
+            distractorPool = pool,
+            nextTexts = emptyMap(),
+            surahNames = names,
+            type = HifzQuizType.WORD_BY_WORD,
+            count = 5,
+            seed = 11L,
+        )
+        assertTrue("تُبنى سلسلةٌ لآيةٍ واحدة", questions.isNotEmpty())
+        val sura = questions.first().sura
+        val ayah = questions.first().ayah
+        assertTrue(
+            "كل أسئلة السلسلة من الآية نفسها",
+            questions.all { it.sura == sura && it.ayah == ayah },
+        )
+        questions.forEach { q ->
+            assertEquals(HifzQuizType.WORD_BY_WORD, q.type)
+            assertEquals(4, q.options.size)
+            assertEquals("لا تكرارٍ في الخيارات", 4, q.options.toSet().size)
+            assertTrue("الخيار الصحيح داخل المدى", q.correctIndex in 0..3)
+            // الترويسة: اسم السورة ورقم الآية
+            assertTrue("الترويسة تحمل اسم السورة", q.prompt.contains(names[sura]!!))
+            assertTrue("الترويسة تحمل رقم الآية", q.prompt.contains("الآية"))
+        }
+        // الأسئلة تتكامل كلمةً كلمةً — كل سؤالٍ يعرض كلماتٍ أكثر من سابقه
+        val shownCounts = questions.map { q -> q.prompt.substringAfter("\n").split(" ").size }
+        assertEquals("العرض يتزايد كلمةً كلمةً", shownCounts, shownCounts.sorted())
+        assertTrue("العدد يتزايد فعلاً", shownCounts.zipWithNext().all { (a, b) -> b > a })
+    }
+
+    @Test
+    fun `الشامل — يجمع الأساليب الأربعة عشوائياً`() {
+        val questions = HifzQuiz.buildQuestions(
+            memorized = memorized,
+            distractorPool = pool,
+            nextTexts = nextTexts,
+            surahNames = names,
+            type = HifzQuizType.MIXED,
+            count = 10,
+            seed = 33L,
+        )
         assertTrue(questions.isNotEmpty())
         questions.forEach { q ->
-            assertEquals(HifzQuizType.SURAH, q.type)
             assertEquals(4, q.options.size)
             assertEquals(4, q.options.toSet().size)
-            val correct = q.options[q.correctIndex]
-            assertEquals("الاسم الصحيح مطابقٌ لسورة الآية", names[q.sura], correct)
+            assertTrue("الخيار الصحيح داخل المدى", q.correctIndex in 0..3)
+            assertTrue(
+                "كل سؤالٍ من الأساليب الأربعة الفعلية",
+                q.type in listOf(
+                    HifzQuizType.COMPLETE,
+                    HifzQuizType.NEXT,
+                    HifzQuizType.WORD,
+                    HifzQuizType.WORD_BY_WORD,
+                ),
+            )
         }
     }
 
@@ -111,7 +176,7 @@ class HifzQuizTest {
             HifzQuiz.buildQuestions(memorized, pool, nextTexts, names, HifzQuizType.COMPLETE, 3, 1L).size,
         )
         assertTrue(
-            HifzQuiz.buildQuestions(emptyList(), pool, nextTexts, names, HifzQuizType.SURAH, 10, 1L).isEmpty(),
+            HifzQuiz.buildQuestions(emptyList(), pool, nextTexts, names, HifzQuizType.WORD, 10, 1L).isEmpty(),
         )
     }
 

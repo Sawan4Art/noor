@@ -61,21 +61,27 @@ import java.time.temporal.ChronoField
 import android.widget.Toast
 
 /**
- * التقويمان — **إعادة التنظيم الكاملة** (توجيه المالك 2027-01-02 — البند ١):
+ * التقويمان — **إعادة التنظيم الكاملة** (توجيه المالك 2027-01-02 — البند ١)
+ * **وتحسينات vc50154** (توجيه المالك 2027-01-02 — البند ٢):
  *
- * • **نافذةٌ بنسبة ٧٠٪ من الشاشة** بحوافٍ دائريةٍ وعنوانٍ = اسم الشهر +
- *   السنة بسطرين منظمين (سطر التقويم المعروض كبيرٌ وسطر التقويم الآخر
- *   الموافق صغيرٌ تحته) — لا عنواناً مكسوراً عمودياً بين زرين.
+ * • **البند ٢-أ: العرض بكامل الشاشة بهامش ٥ بكسلٍ من كل جانبٍ فقط**
+ *   (يمين ويسار) وهي في المنتصف، وبطولٍ ثابتٍ في كل الصفحات — واتساعُ
+ *   العرض يحلّ تداخل أسماء الأيام والنصوص كما أمر المالك.
+ * • **البند ٢-ب: اتجاه التمرير الأفقي صُحّح** — كان معكوساً فصار
+ *   سحبةٌ لليمين تُطلع الشهر التالي وسحبةٌ لليسار السابق بأصبع القراءة.
+ * • **البند ٢-ج: منع ضبط تنبيهٍ ليومٍ فائت** — محاولةُ الضبط لتاريخٍ
+ *   قديمٍ تُمنع برسالةٍ واضحةٍ: «التاريخ قديم، لا يمكن ضبط المنبه».
+ * • **البند ٢-د: اختيار الوقت بثلاث خاناتٍ بجانب بعضها** — الساعة
+ *   والدقائق (حتى ٥٩) وعلامة ص/م — بنظام ١٢ ساعةً.
  * • **حُذفت زرّا «الشهر السابق/التالي» نهائياً** — التنقل بين الشهور
- *   تمريرٌ أفقيٌّ بالإصبع (يميناً للشهر السابق ويساراً للتالي في RTL).
+ *   تمريرٌ أفقيٌّ بالإصبع.
  * • **أسماء الأيام** (سبت..جمعة) سطرٌ واحدٌ بلا كسرٍ ولا تداخل،
  *   و**أرقام الأيام مصطفةٌ في شبكةٍ منتظمةٍ** من بطاقات اليوم.
  * • **كل يومٍ كارتٌ قابلٌ للضغط** — الضغطة تفتح صفحة اليوم: عرضُ
  *   المناسبة إن وُجدت، وضبطُ اسم التنبيه ونوعه (**قبل الأذان** بمدةٍ
- *   يحددها المستخدم / **بعد الأذان** بمدةٍ / **وقت محدد**) — البند ١-هـ.
+ *   يحددها المستخدم / **بعد الأذان** بمدةٍ / **وقت محدد**).
  * • **الأيام ذات المناسبة يتغيّر لونها فقط** — بلا كتابةِ اسمِ المناسبة
- *   تحت الرقم (كان «رأس ال…» مقطوعاً) — والقائمة الكاملة لأسماء
- *   المناسبات تظل أسفل التقويم كما هي.
+ *   تحت الرقم — والقائمة الكاملة لأسماء المناسبات تظل أسفل التقويم.
  *
  * التقويمان (الهجري والميلادي) بمنطق الحساب الحي نفسه: الأعياد الهجرية
  * بأم القرى وقيامة الشرق باليولياني، وعُطل مصر الثابتة — ولا شيءٌ من
@@ -175,8 +181,8 @@ fun CalendarOverlay(
     }
 
     val scheme = MaterialTheme.colorScheme
-    // **نافذة ٧٠٪** — العرض ٧٠٪ من الشاشة وأقصى ارتفاع ٧٠٪ كذلك،
-    // والحواف دائرية (٢٨dp) والعنوان اسم الشهر + السنة
+    // **البند ٢-أ (vc50154)** — بطولٍ ثابتٍ في كل الصفحات كي يبقى التنسيق
+    // والطول نفسهما حين يتقلّب الشهر بالتمرير الأفقي
     val maxH = LocalConfiguration.current.screenHeightDp.dp * 0.70f
 
     Box(
@@ -202,8 +208,13 @@ fun CalendarOverlay(
             color = scheme.surface,
             shadowElevation = 14.dp,
             modifier = Modifier
-                .fillMaxWidth(0.70f)
-                .heightIn(max = maxH)
+                // **البند ٢-أ (vc50154)** — بعرض الشاشة كاملاً بهامش ٥ بكسلٍ
+                // فقط من كل جانبٍ (يمين ويسار) وهي في منتصف الشاشة — اتساعٌ
+                // يحلّ تداخل أسماء الأيام والنصوص — وبارتفاعٍ ثابتٍ لا يتغيّر
+                // بين الشهور كي يبقى التنسيق والطول نفسهما في كل الصفحات
+                .padding(horizontal = 5.dp)
+                .fillMaxWidth()
+                .height(maxH)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -253,9 +264,9 @@ fun CalendarOverlay(
                     }
                 }
                 Spacer(Modifier.height(4.dp))
-                // **الشبكة القابلة للتمرير الأفقي** — سحبةٌ يميناً تعرض
-                // الشهر السابق ويساراً التالي (عين اتجاه القراءة RTL)
-                // بلا أي زرّي «السابق/التالي» أُلغيا بأمر المالك
+                // **الشبكة القابلة للتمرير الأفقي** — **البند ٢-ب (vc50154)**:
+                // الاتجاه صُحّح بعد أن كان معكوساً — سحبةٌ لليمين تُعرض
+                // الشهر التالي ولليسار السابق، بلا أي زرّي «السابق/التالي»
                 var dragAcc by remember { mutableStateOf(0f) }
                 Column(
                     modifier = Modifier
@@ -264,14 +275,17 @@ fun CalendarOverlay(
                             detectHorizontalDragGestures(
                                 onDragStart = { dragAcc = 0f },
                                 onDragEnd = {
-                                    // عتبة ٨٠dp من الجذمور — سحبةٌ صادقةٌ لا سحبةُ تمريرٍ عرضية
+                                    // **البند ٢-ب (vc50154)** — الاتجاه الصحيح بعد
+                                    // أن كان معكوساً: عتبة ٨٠dp من الجذمور —
+                                    // سحبةٌ لليمين (موجبة) الشهرُ التالي، ولليسار
+                                    // (سالبة) الشهرُ السابق
                                     val threshold = 80.dp.toPx()
                                     when {
                                         dragAcc <= -threshold -> {
-                                            if (hijri) hijriOffset++ else gregMonth = gregMonth.plusMonths(1)
+                                            if (hijri) hijriOffset-- else gregMonth = gregMonth.minusMonths(1)
                                         }
                                         dragAcc >= threshold -> {
-                                            if (hijri) hijriOffset-- else gregMonth = gregMonth.minusMonths(1)
+                                            if (hijri) hijriOffset++ else gregMonth = gregMonth.plusMonths(1)
                                         }
                                     }
                                     dragAcc = 0f
@@ -493,6 +507,10 @@ private fun DaySheet(
     var hour by remember(day) { mutableIntStateOf(8) }
     var minute by remember(day) { mutableIntStateOf(0) }
 
+    // **البند ٢-ج (vc50154)** — اليوم الفائت لا يُضبط له تنبيهٌ:
+    // محاولةُ الضبط تُمنع برسالةٍ واضحةٍ كما أمر المالك
+    val isPast = day.isBefore(LocalDate.now())
+
     // اسم المناسبة إن وُجدت — من قائمة الشهر المعروض (عمود اليوم)
     val dayOffset = java.time.temporal.ChronoUnit.DAYS.between(firstOfMonth, day).toInt()
     val occasion = holidays.firstOrNull { it.first == dayOffset + 1 }?.second
@@ -638,6 +656,24 @@ private fun DaySheet(
                     fontWeight = FontWeight.Bold,
                     color = scheme.onSurface,
                 )
+                // **البند ٢-ج (vc50154)** — تنبيهٌ ظاهرٌ أن اليوم فائت
+                // والضبط له ممنوعٌ قبل المحاولة نفسها
+                if (isPast) {
+                    Spacer(Modifier.height(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = scheme.errorContainer.copy(alpha = 0.55f),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = "التاريخ قديم، لا يمكن ضبط المنبه",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = scheme.onErrorContainer,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        )
+                    }
+                }
                 Spacer(Modifier.height(8.dp))
                 // اسم التنبيه — يضعه المستخدم ويظهر في الإشعار
                 OutlinedTextField(
@@ -762,21 +798,52 @@ private fun DaySheet(
                         )
                     }
                     CalendarAlertKind.EXACT_TIME -> {
-                        // وقت محدد — ساعةٌ ودقيقةٌ بعدّادٍ يسارٍ ويمين
-                        StepperRow(
-                            label = "الساعة",
-                            value = hour,
-                            onChange = { hour = it },
-                            range = 0..23,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        StepperRow(
-                            label = "الدقيقة",
-                            value = minute,
-                            onChange = { minute = it },
-                            range = 0..55,
-                            step = 5,
-                        )
+                        // **البند ٢-د (vc50154)** — ثلاث خاناتٍ بجانب بعضها
+                        // بنظام ١٢ ساعةً: الساعة (١..١٢) والدقائق (٠..٥٩)
+                        // وعلامة ص/م بضغطةٍ واحدةٍ على الخانة
+                        val h12 = when {
+                            hour == 0 -> 12
+                            hour > 12 -> hour - 12
+                            else -> hour
+                        }
+                        val isAm = hour < 12
+                        fun setH12(newH: Int) {
+                            hour = if (isAm) {
+                                if (newH == 12) 0 else newH
+                            } else {
+                                if (newH == 12) 12 else newH + 12
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            TimeFieldBox(
+                                label = "الساعة",
+                                value = Hijri.arabicDigits(h12.toString()),
+                                onMinus = { setH12(if (h12 <= 1) 12 else h12 - 1) },
+                                onPlus = { setH12(if (h12 >= 12) 1 else h12 + 1) },
+                                modifier = Modifier.weight(1f),
+                            )
+                            TimeFieldBox(
+                                label = "الدقيقة",
+                                value = Hijri.arabicDigits("%02d".format(minute)),
+                                // الدقائق حتى ٥٩ بخطوةٍ واحدةٍ كما أمر المالك
+                                onMinus = { minute = if (minute <= 0) 59 else minute - 1 },
+                                onPlus = { minute = if (minute >= 59) 0 else minute + 1 },
+                                modifier = Modifier.weight(1f),
+                            )
+                            TimeFieldBox(
+                                label = "ص/م",
+                                value = if (isAm) "صباحاً" else "مساءً",
+                                onClick = {
+                                    hour = when {
+                                        isAm && hour == 0 -> 12
+                                        isAm -> hour + 12
+                                        hour == 12 -> 0
+                                        else -> hour - 12
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     }
                 }
 
@@ -785,33 +852,43 @@ private fun DaySheet(
                 // التطبيق مقفول والهاتف نائم (جدولته في CalendarAlertScheduler)
                 androidx.compose.material3.Button(
                     onClick = {
-                        onSaveAlert(
-                            CalendarAlert(
-                                id = CalendarAlerts.newId(),
-                                dateIso = day.toString(),
-                                label = alertName.trim(),
-                                kind = kind,
-                                prayer = prayer,
-                                offsetMinutes = offset,
-                                hour = hour,
-                                minute = minute,
-                            ),
-                        )
-                        alertName = ""
-                        Toast.makeText(
-                            context,
-                            when (kind) {
-                                CalendarAlertKind.BEFORE_ADHAN -> "ضُبط: قبل أذان " +
-                                    CalendarAlerts.prayerNameAr(prayer) + " بـ" +
-                                    Hijri.arabicDigits(offset.toString()) + " دقيقة"
-                                CalendarAlertKind.AFTER_ADHAN -> "ضُبط: بعد أذان " +
-                                    CalendarAlerts.prayerNameAr(prayer) + " بـ" +
-                                    Hijri.arabicDigits(offset.toString()) + " دقيقة"
-                                CalendarAlertKind.EXACT_TIME ->
-                                    "ضُبط: في " + CalendarAlerts.timeText(hour, minute)
-                            },
-                            Toast.LENGTH_LONG,
-                        ).show()
+                        // **البند ٢-ج (vc50154)** — التاريخ الفائت يُمنع ضبطه
+                        // برسالةٍ واضحةٍ كما أمر المالك حرفياً
+                        if (isPast) {
+                            Toast.makeText(
+                                context,
+                                "التاريخ قديم، لا يمكن ضبط المنبه",
+                                Toast.LENGTH_LONG,
+                            ).show()
+                        } else {
+                            onSaveAlert(
+                                CalendarAlert(
+                                    id = CalendarAlerts.newId(),
+                                    dateIso = day.toString(),
+                                    label = alertName.trim(),
+                                    kind = kind,
+                                    prayer = prayer,
+                                    offsetMinutes = offset,
+                                    hour = hour,
+                                    minute = minute,
+                                ),
+                            )
+                            alertName = ""
+                            Toast.makeText(
+                                context,
+                                when (kind) {
+                                    CalendarAlertKind.BEFORE_ADHAN -> "ضُبط: قبل أذان " +
+                                        CalendarAlerts.prayerNameAr(prayer) + " بـ" +
+                                        Hijri.arabicDigits(offset.toString()) + " دقيقة"
+                                    CalendarAlertKind.AFTER_ADHAN -> "ضُبط: بعد أذان " +
+                                        CalendarAlerts.prayerNameAr(prayer) + " بـ" +
+                                        Hijri.arabicDigits(offset.toString()) + " دقيقة"
+                                    CalendarAlertKind.EXACT_TIME ->
+                                        "ضُبط: في " + CalendarAlerts.timeText(hour, minute)
+                                },
+                                Toast.LENGTH_LONG,
+                            ).show()
+                        }
                     },
                     modifier = Modifier.fillMaxWidth(),
                     colors = androidx.compose.material3.ButtonDefaults.buttonColors(
@@ -827,59 +904,89 @@ private fun DaySheet(
 }
 
 /**
- * عدّاد القيم — «قبل الأذان/بعد الأذان» بمدةٍ و«وقت محدد» بساعةٍ
- * ودقيقة: زرا ناقصٌ وزائدٌ حول القيمة بالأرقام الهندية بخطوةٍ ثابتة.
+ * **البند ٢-د (vc50154)** — خانةٌ من الخانات الثلاث للوقت بنظام ١٢
+ * ساعةً: عنوانٌ صغيرٌ فوق القيمة الكبيرة، وتحتها زرا ناقصٌ وزائدٌ
+ * (للساعة ١..١٢ والدقائق ٠..٥٩)، أو «اضغط للتبديل» في خانة ص/م —
+ * والثلاث بجانب بعضها كما أمر المالك.
  */
 @Composable
-private fun StepperRow(
+private fun TimeFieldBox(
     label: String,
-    value: Int,
-    onChange: (Int) -> Unit,
-    range: IntRange,
-    step: Int = 1,
+    value: String,
+    modifier: Modifier = Modifier,
+    onMinus: (() -> Unit)? = null,
+    onPlus: (() -> Unit)? = null,
+    /** خانة ص/م — ضغطةٌ على الخانة نفسها تبدّل صباحاً/مساءً */
+    onClick: (() -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth(),
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = scheme.surfaceVariant.copy(alpha = 0.35f),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            scheme.outline.copy(alpha = 0.3f),
+        ),
+        onClick = { onClick?.invoke() },
+        enabled = onClick != null,
+        modifier = modifier,
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = scheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-        )
-        Surface(
-            shape = CircleShape,
-            color = scheme.surfaceVariant.copy(alpha = 0.6f),
-            onClick = { onChange((value - step).coerceIn(range.first, range.last)) },
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp),
         ) {
             Text(
-                text = "−",
-                fontWeight = FontWeight.Bold,
-                color = scheme.onSurface,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = scheme.onSurfaceVariant,
             )
-        }
-        Text(
-            text = Hijri.arabicDigits("%d".format(value)),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            color = scheme.onSurface,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(horizontal = 12.dp),
-        )
-        Surface(
-            shape = CircleShape,
-            color = scheme.surfaceVariant.copy(alpha = 0.6f),
-            onClick = { onChange((value + step).coerceIn(range.first, range.last)) },
-        ) {
             Text(
-                text = "+",
+                text = value,
+                style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = scheme.onSurface,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+                modifier = Modifier.padding(top = 2.dp),
             )
+            if (onMinus != null && onPlus != null) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.padding(top = 6.dp),
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = scheme.surfaceVariant.copy(alpha = 0.6f),
+                        onClick = onMinus,
+                    ) {
+                        Text(
+                            text = "−",
+                            fontWeight = FontWeight.Bold,
+                            color = scheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 1.dp),
+                        )
+                    }
+                    Surface(
+                        shape = CircleShape,
+                        color = scheme.surfaceVariant.copy(alpha = 0.6f),
+                        onClick = onPlus,
+                    ) {
+                        Text(
+                            text = "+",
+                            fontWeight = FontWeight.Bold,
+                            color = scheme.onSurface,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 1.dp),
+                        )
+                    }
+                }
+            } else {
+                Text(
+                    text = "اضغط للتبديل",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant.copy(alpha = 0.55f),
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
         }
     }
 }
