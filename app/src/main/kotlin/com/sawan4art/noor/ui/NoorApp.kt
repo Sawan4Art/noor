@@ -235,6 +235,25 @@ private fun NoorRoot(
     // بوابات الموقع — حوار الرسالة مع إجراء فتح الإعدادات المناسب (alpha18)
     val context = LocalContext.current
 
+    // **تنبيهات التقويم** (البند ١-هـ) — إعادة جدولة منبهاتها عند فتح
+    // التطبيق فتبقى حيةً ولو تغيّر التاريخ أو ماتت المنبهات المعلّقة
+    LaunchedEffect(Unit) {
+        runCatching { com.sawan4art.noor.alarm.CalendarAlertScheduler.reschedule(context) }
+    }
+
+    // **البند ٤ — الرجوع خطوةً واحدةً لكل الصفحات** (توجيه المالك
+    // 2027-01-02): معالج الرجوع العام يُركَّب **أولاً** قبل جسد التطبيق
+    // كله — آخر معالجٍ مُركَّبٍ هو الأسبق في أخذ ضغطة الرجوع، وتركيبه
+    // بعد الجسد كان يأكل ضغطات معالجات الشاشات الداخلية كلها فيقفز
+    // للرئيسية خطوتين مرةً واحدة (من كتابٍ للأحاديث للرئيسية، ومن قسم
+    // الإعدادات للرئيسية، ومن لوحات المصحف للرئيسية). وبتركيبه هنا
+    // قبلها تصعد الشاشاتُ درجةً واحدةً بمعالجاتها الداخلية (باب ←
+    // أبواب الكتاب ← قائمة الكتب ← الرئيسية…) ولا يأخذ العامُ إلا ما
+    // لم يتناوله معالجٌ داخليٌّ مفعَّل.
+    BackHandler(enabled = tab != NoorTab.PRAYER && tab != NoorTab.ADHKAR) {
+        tab = NoorTab.PRAYER
+    }
+
     CompositionLocalProvider(LocalLayoutDirection provides AppDirection) {
         Box(modifier = Modifier.fillMaxSize()) {
             // ===== الطبقة الأساسية — الثيم المثبت =====
@@ -294,6 +313,8 @@ private fun NoorRoot(
                     onCloseHadithReading = { hadithReading = null },
                     azkarExpanded = azkarExpanded,
                     onExpandAzkar = { azkarExpanded = it },
+                    onSetCalendarAlert = viewModel::setCalendarAlert,
+                    onDeleteCalendarAlert = viewModel::deleteCalendarAlert,
                     onSetKhutbah = viewModel::setKhutbah,
                     onAddKhutbahSavedSermon = viewModel::addKhutbahSavedSermon,
                     onUpdateKhutbahSavedSermon = viewModel::updateKhutbahSavedSermon,
@@ -443,6 +464,8 @@ private fun NoorRoot(
                             onCloseHadithReading = { hadithReading = null },
                             azkarExpanded = azkarExpanded,
                             onExpandAzkar = { azkarExpanded = it },
+                            onSetCalendarAlert = viewModel::setCalendarAlert,
+                            onDeleteCalendarAlert = viewModel::deleteCalendarAlert,
                             onSetKhutbah = viewModel::setKhutbah,
                     onAddKhutbahSavedSermon = viewModel::addKhutbahSavedSermon,
                     onUpdateKhutbahSavedSermon = viewModel::updateKhutbahSavedSermon,
@@ -500,13 +523,8 @@ private fun NoorRoot(
         }
     }
 
-    // زر الرجوع العام — شاشات القسم الواحد فقط. تبويب الأذكار يدير رجوعه
-    // داخلياً (مجموعة/عدّاد ← قائمة التبويب ← المواقيت) فلا يقفز فوقه معالجٌ
-    // آخر (آخر معالج مُركَّب هو الأسبق — ولو بقي هذا مفعّلاً لأكل ضغطات
-    // التنقل الداخلي وقفز للرئيسية مباشرة)
-    BackHandler(enabled = tab != NoorTab.PRAYER && tab != NoorTab.ADHKAR) {
-        tab = NoorTab.PRAYER
-    }
+    // زر الرجوع العام رُكِّب أعلاه قبل جسد التطبيق (البند ٤) كي لا
+    // يقفز فوق معالجات الشاشات الداخلية — والرجوع درجةً واحدةً من كل صفحة.
 
     // مغادرة الرئيسية (أو تغيّر الثيم بعيداً عنها) تُطبّع حالة المزلاج كاملة —
     // الطبقة أُزيلت فنطاقها مات وأنيميشناتها أُلغيت؛ التطبيع **بلا شرط** (درس
@@ -717,6 +735,9 @@ private fun NoorBody(
     onCloseHadithReading: () -> Unit,
     azkarExpanded: AzkarItem?,
     onExpandAzkar: (AzkarItem?) -> Unit,
+    /** **البند ١-هـ** — ضبط/حذف تنبيه يومٍ من التقويم */
+    onSetCalendarAlert: (com.sawan4art.noor.domain.calendar.CalendarAlert) -> Unit,
+    onDeleteCalendarAlert: (String) -> Unit,
 ) {
 
     // v1.89 — تفضيلات التحديث التلقائي (مفعّل؟ وشبكته: وايفاي فقط/أي شبكة)
@@ -863,7 +884,13 @@ private fun NoorBody(
         // NoorApp فوق شريط التنقل المخفي وخلفية الرئيسية المضبَّبة،
         // ووضوحُ شبكته محسَّنٌ في CalendarOverlay نفسها (البند ٢)
         if (calendarOpen) {
-            CalendarOverlay(hijri = calendarHijri, onDismiss = onCloseCalendar)
+            CalendarOverlay(
+                hijri = calendarHijri,
+                onDismiss = onCloseCalendar,
+                alerts = uiState.settings.calendarAlerts,
+                onSaveAlert = onSetCalendarAlert,
+                onDeleteAlert = onDeleteCalendarAlert,
+            )
         }
 
         // **vc50152 — البند ١: قارئا الحديث والأذكار الكاملان فوق كل شيء** —

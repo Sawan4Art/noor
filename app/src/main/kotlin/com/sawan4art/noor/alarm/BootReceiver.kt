@@ -29,6 +29,9 @@ class BootReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.Default).launch {
             try {
                 AlarmScheduler.reschedule(context)
+                // **تنبيهات التقويم** (البند ١-هـ): المنبهات المعلّقة تموت
+                // مع الإقلاع فتُعاد جدولة تنبيهات الأيام المضبوطة كالأذان
+                runCatching { CalendarAlertScheduler.reschedule(context) }
                 // غفوة التنبيه المؤجَّل تعود بعد الإقلاع — حملُه في
                 // التفضيلات ومنبهاتُ الفحص تموت مع إعادة التشغيل
                 DeferredAlerts.resume(context)

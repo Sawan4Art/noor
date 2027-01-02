@@ -63,6 +63,13 @@
             android:enabled="true"
             android:exported="false" />
 
+        <!-- **تنبيهات التقويم** (البند ١-هـ): يدقّ في موعد التنبيه المضبوط
+             ليومٍ من التقويم فينشر إشعاراً باسمه — مستقلٌّ عن نطاقات الأذان -->
+        <receiver
+            android:name=".alarm.CalendarAlertReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
         <!--
           **البند ٦-ج — مستقبِل اكتمال تحديث التطبيق** (توجيه المالك
           2026-12-31): أندرويد يبثّ MY_PACKAGE_REPLACED للنسخة المثبتة

@@ -134,7 +134,14 @@ fun HadithScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val scheme = MaterialTheme.colorScheme
+    // **البند ٥ — استعادة موضع التمرير عند الرجوع** (توجيه المالك
+    // 2027-01-02): حالات القوائم الثلاث مرفوعةٌ هنا إلى مستوى الشاشة
+    // التي تبقى مركّبةً أثناء التنقل (كتب ← أبواب ← أحاديث) — فحين
+    // يرجع المستخدم من صفحةٍ إلى ما قبلها تعود القائمة إلى نفس
+    // الموضع الأخير الذي كان فيه، لا من أولها كما كانت تتذكر صفراً
     val listState = rememberLazyListState()
+    val booksListState = rememberLazyListState()
+    val sectionsListState = rememberLazyListState()
 
     // القراءة بلغت آخر القائمة — عند الاقتراب يُحمَّل صف التالي
     val nearEnd by remember {
@@ -341,6 +348,7 @@ fun HadithScreen(
                     books = state.books,
                     counts = state.bookCounts,
                     onOpen = viewModel::onBookOpen,
+                    listState = booksListState,
                     modifier = Modifier.weight(1f),
                 )
             // **صفحة أبواب الكتاب** (البند ٢ — توجيه المالك 2027-01-01):
@@ -354,6 +362,7 @@ fun HadithScreen(
                     totalCount = state.totalCount,
                     onOpenSection = viewModel::onSectionSelect,
                     onOpenAll = { viewModel.onSectionSelect(null) },
+                    listState = sectionsListState,
                     modifier = Modifier.weight(1f),
                 )
             state.loading -> Box(
@@ -410,9 +419,17 @@ fun HadithScreen(
         }
     }
 
-    // الرجوع النظامي داخل كتابٍ مفتوح: بابٌ مفتوح يعود للأبواب ثم للكتب
-    BackHandler(enabled = state.selectedBookKey != null && state.selectedSectionId != null) {
-        viewModel.onBackToSections()
+    // **البند ٤ — الرجوع خطوةً واحدةً** (توجيه المالك 2027-01-02):
+    // الرجوع النظامي داخل الكتاب يصعد درجةً واحدةً — بابٌ مفتوح يعود
+    // لأبواب الكتاب، وصفحةُ الأبواب تعود لمكتبة الكتب، ثم يعالج العامُ
+    // (المُركَّب قبل الجسد في NoorApp) خروج التبويب للرئيسية — لا
+    // قفزَ خطوتين مرةً واحدة كما كان
+    BackHandler(enabled = state.selectedBookKey != null) {
+        if (state.selectedSectionId != null) {
+            viewModel.onBackToSections()
+        } else {
+            viewModel.onBackToBooks()
+        }
     }
 }
 
@@ -693,9 +710,12 @@ private fun BooksCardList(
     books: List<HadithBookEntity>,
     counts: Map<String, Int>,
     onOpen: (String) -> Unit,
+    /** **البند ٥** — الحالة مرفوعةٌ لشاشة الأحاديث فتموضع التمرير يُستعاد عند الرجوع */
+    listState: androidx.compose.foundation.lazy.LazyListState,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(
+        state = listState,
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -725,10 +745,13 @@ private fun BookSectionsList(
     totalCount: Int,
     onOpenSection: (Long) -> Unit,
     onOpenAll: () -> Unit,
+    /** **البند ٥** — الحالة مرفوعةٌ لشاشة الأحاديث فتموضع التمرير يُستعاد عند الرجوع */
+    listState: androidx.compose.foundation.lazy.LazyListState,
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
     LazyColumn(
+        state = listState,
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {

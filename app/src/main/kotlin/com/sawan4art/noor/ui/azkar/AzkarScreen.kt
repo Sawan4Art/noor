@@ -89,6 +89,12 @@ fun AzkarScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
+    // **البند ٥ — استعادة موضع التمرير** (توجيه المالك 2027-01-02):
+    // حالةُ شبكة الفهرس وقائمة المجموعة مرفوعةٌ هنا كي يعرض الفهرس
+    // نفس الموضع الأخير عند الرجوع من أي قسمٍ أو مجموعة
+    val homeGridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    val groupListState = androidx.compose.foundation.lazy.rememberLazyListState()
+
     // الروابط الداخلية: index ← praise / المعرّف النصي للمجموعة.
     // alpha44 إصلاح عطل «أذكار دخول البيت لا تعمل»: المرسل السابق كان
     // «home» نفسه معرّف قسم أذكار البيت — ففتح البطاقة يعود للرئيسية
@@ -127,6 +133,7 @@ fun AzkarScreen(
                     onAddGroup = { viewModel.addCustomGroup(it) },
                     onDeleteGroup = { viewModel.deleteGroup(it) },
                     onRestoreGroups = { viewModel.restoreDefaultGroups() },
+                    gridState = homeGridState,
                 )
             } else {
                 GroupScreen(
@@ -135,6 +142,7 @@ fun AzkarScreen(
                     onBack = { route = "index" },
                     expandedItem = expandedItem,
                     onExpandItem = onExpandItem,
+                    listState = groupListState,
                 )
             }
         }
@@ -147,6 +155,7 @@ fun AzkarScreen(
             onAddGroup = { viewModel.addCustomGroup(it) },
             onDeleteGroup = { viewModel.deleteGroup(it) },
             onRestoreGroups = { viewModel.restoreDefaultGroups() },
+            gridState = homeGridState,
         )
     }
 }
@@ -192,6 +201,8 @@ private fun AzkarHome(
     onAddGroup: (String) -> Unit,
     onDeleteGroup: (String) -> Unit,
     onRestoreGroups: () -> Unit,
+    /** **البند ٥** — حالة الشبكة مرفوعةٌ فتُستعاد عند الرجوع */
+    gridState: androidx.compose.foundation.lazy.grid.LazyGridState,
 ) {
     val scheme = MaterialTheme.colorScheme
     var showAddGroupDialog by rememberSaveable { mutableStateOf(false) }
@@ -259,6 +270,7 @@ private fun AzkarHome(
         }
 
         LazyVerticalGrid(
+            state = gridState,
             columns = GridCells.Fixed(2),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),

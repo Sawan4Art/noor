@@ -243,6 +243,28 @@ class HomeViewModel(application: Application) : AndroidViewModel(application), c
     fun setMushafHifz(sura: Int, ayahs: List<Int>, memorized: Boolean) =
         viewModelScope.launch { repository.setMushafHifz(sura, ayahs, memorized) }
 
+    /**
+     * **حفظ تنبيه يومٍ من التقويم** (البند ١-هـ 2027-01-02) — بعد الكتابة
+     * تُعاد جدولة منبهات التنبيهات كاملةً فتدقّ الجديدة في وقتها ولو
+     * التطبيق مقفول، وما أُلغي يُسقط منبهه.
+     */
+    fun setCalendarAlert(alert: com.sawan4art.noor.domain.calendar.CalendarAlert) =
+        viewModelScope.launch {
+            repository.setCalendarAlert(alert)
+            runCatching {
+                com.sawan4art.noor.alarm.CalendarAlertScheduler.reschedule(getApplication())
+            }
+        }
+
+    /** **حذف تنبيه تقويم** وإسقاط منبهه من الجدولة */
+    fun deleteCalendarAlert(id: String) =
+        viewModelScope.launch {
+            repository.deleteCalendarAlert(id)
+            runCatching {
+                com.sawan4art.noor.alarm.CalendarAlertScheduler.reschedule(getApplication())
+            }
+        }
+
     /** حفظ الشيخ المختار لتلاوة المصحف — قسم «أصوات الشيخ» (alpha54) */
     fun setQuranReciter(id: String) =
         viewModelScope.launch { repository.setQuranReciter(id) }

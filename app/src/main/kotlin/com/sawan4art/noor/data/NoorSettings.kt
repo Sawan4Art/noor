@@ -247,6 +247,8 @@ data class NoorSettingsState(
     val mushafBookmarkPage: Int = 1,
     /** آيات الحفظ الميسر — مجموعة «سورة:آية» المعلَّمة محفوظة (alpha53) */
     val mushafHifz: Set<String> = emptySet(),
+    /** **تنبيهات التقويم** (البند ١-هـ 2027-01-02): تنبيهات الأيام المضبوطة من التقويم — قبل/بعد الأذان أو وقت محدد */
+    val calendarAlerts: List<com.sawan4art.noor.domain.calendar.CalendarAlert> = emptyList(),
     /**
      * الشيخ المختار لتلاوة المصحف (alpha54) — معرّف من [com.sawan4art.noor.domain.mushaf.QuranReciters]،
      * والافتراضي العفاسي (كان هو المصدر الوحيد قبل قسم أصوات الشيخ).
@@ -373,6 +375,8 @@ class SettingsRepository(private val context: Context) {
         val MUSHAF_BOOKMARK_AYAH = intPreferencesKey("mushaf_bookmark_ayah")
         val MUSHAF_BOOKMARK_PAGE = intPreferencesKey("mushaf_bookmark_page")
         val MUSHAF_HIFZ = stringSetPreferencesKey("mushaf_hifz_set")
+        // **تنبيهات التقويم** (البند ١-هـ): صفوف JSON كما الخطب المحفوظة
+        val CALENDAR_ALERTS = stringPreferencesKey("calendar_alerts")
         // أصوات الشيخ وخطبة الجمعة (alpha54)
         val QURAN_RECITER = stringPreferencesKey("quran_reciter")
         val KHUTBAH_TITLE = stringPreferencesKey("khutbah_title")
@@ -489,6 +493,9 @@ class SettingsRepository(private val context: Context) {
             mushafBookmarkAyah = p[Keys.MUSHAF_BOOKMARK_AYAH] ?: 0,
             mushafBookmarkPage = MushafPages.clampPage(p[Keys.MUSHAF_BOOKMARK_PAGE] ?: 1),
             mushafHifz = p[Keys.MUSHAF_HIFZ] ?: emptySet(),
+            calendarAlerts = com.sawan4art.noor.domain.calendar.CalendarAlerts.load(
+                p[Keys.CALENDAR_ALERTS],
+            ),
             quranReciter = p[Keys.QURAN_RECITER]
                 ?: com.sawan4art.noor.domain.mushaf.QuranReciters.DEFAULT_ID,
             khutbahTitle = p[Keys.KHUTBAH_TITLE] ?: "",
@@ -931,6 +938,31 @@ class SettingsRepository(private val context: Context) {
         context.noorDataStore.edit { it[Keys.THEME] = mode.name }
         // مرآة الثيم المتزامنة (البند ١) — فلا ومضةٍ في الفتح التالي
         ThemeSnapshot.save(context, mode, ThemeSnapshot.currentAccentId, ThemeSnapshot.currentPrimaryId)
+    }
+
+    /**
+     * **حفظ تنبيه يومٍ من التقويم** (البند ١-هـ) — إضافةٌ أو تحديثٌ بالمعرّف،
+     * والقائمة مرتبةٌ بالتاريخ ثم الوقت كما تُبنى في [CalendarAlerts.upsert].
+     */
+    suspend fun setCalendarAlert(alert: com.sawan4art.noor.domain.calendar.CalendarAlert) {
+        context.noorDataStore.edit { prefs ->
+            val old = com.sawan4art.noor.domain.calendar.CalendarAlerts.load(prefs[Keys.CALENDAR_ALERTS])
+            prefs[Keys.CALENDAR_ALERTS] =
+                com.sawan4art.noor.domain.calendar.CalendarAlerts.toJson(
+                    com.sawan4art.noor.domain.calendar.CalendarAlerts.upsert(old, alert),
+                )
+        }
+    }
+
+    /** **حذف تنبيه تقويم بمعرّفه** (البند ١-هـ) */
+    suspend fun deleteCalendarAlert(id: String) {
+        context.noorDataStore.edit { prefs ->
+            val old = com.sawan4art.noor.domain.calendar.CalendarAlerts.load(prefs[Keys.CALENDAR_ALERTS])
+            prefs[Keys.CALENDAR_ALERTS] =
+                com.sawan4art.noor.domain.calendar.CalendarAlerts.toJson(
+                    com.sawan4art.noor.domain.calendar.CalendarAlerts.without(old, id),
+                )
+        }
     }
 
     /** حفظ الشيخ المختار لتلاوة المصحف — يُرجع للافتراضي لو غاب المعرّف */

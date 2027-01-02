@@ -213,8 +213,20 @@ fun SettingsScreen(
     }
     BackHandler(enabled = section != "home") { section = sectionParent }
 
+    // **البند ٥ — استعادة موضع التمرير عند الرجوع** (توجيه المالك
+    // 2027-01-02): حالةُ تمرير قائمة الأقسام وحالات صفحات الأقسام
+    // مرفوعةٌ إلى مستوى شاشة الإعدادات التي تبقى مركّبةً أثناء التنقل
+    // بينها — فالرجوع من قسمٍ في آخر الصفحة يعرض قائمة الإعدادات بنفس
+    // الموضع الأخير لا من أولها، والرجوع من قسمٍ فرعيٍّ يعرض قسمه
+    // الأب بموضعه الأخير أيضاً (لكل قسمٍ حالةٌ مستقلةٌ بمعرّفه).
+    val homeScroll = remember { androidx.compose.foundation.ScrollState(0) }
+    val sectionScrolls = remember { mutableMapOf<String, androidx.compose.foundation.ScrollState>() }
+    val sectionScroll = sectionScrolls.getOrPut(section) {
+        androidx.compose.foundation.ScrollState(0)
+    }
+
     when (section) {
-        "location" -> SectionPage(title = "الموقع", onBack = { section = "home" }) {
+        "location" -> SectionPage(title = "الموقع", onBack = { section = "home" }, scrollState = sectionScroll) {
             SectionCard {
                 LocationSection(
                     settings = settings,
@@ -229,7 +241,7 @@ fun SettingsScreen(
         // المالك: «انقل قسم كتم اصوات الهاتف الى قسم عام و اجعل كل قسم
         // في قسم عام يفتح صفحه خاصه بكل قسم») — الإشعار والبلاطة والنبي
         // ﷺ صفحاتٌ فرعيةٌ بلا شروحات، والكتم المنقول يفتح صفحته نفسها
-        "general" -> SectionPage(title = "عام", onBack = { section = "home" }) {
+        "general" -> SectionPage(title = "عام", onBack = { section = "home" }, scrollState = sectionScroll) {
             SectionCard {
                 SectionRow(
                     icon = NoorIcons.PrayerTimes,
@@ -275,6 +287,7 @@ fun SettingsScreen(
         "general-quick-notification" -> SectionPage(
             title = "إشعار الوقت المتبقي",
             onBack = { section = "general" },
+            scrollState = sectionScroll,
         ) {
             SectionCard {
                 QuickNotificationSection(
@@ -287,6 +300,7 @@ fun SettingsScreen(
         "general-quick-tile" -> SectionPage(
             title = "بلاطة الإعدادات السريعة",
             onBack = { section = "general" },
+            scrollState = sectionScroll,
         ) {
             SectionCard {
                 QuickTileSection(
@@ -303,6 +317,7 @@ fun SettingsScreen(
         "general-prophet" -> SectionPage(
             title = "تذكير الصلاة على النبي",
             onBack = { section = "general" },
+            scrollState = sectionScroll,
         ) {
             SectionCard {
                 ProphetSection()
@@ -312,6 +327,7 @@ fun SettingsScreen(
         "general-sunan" -> SectionPage(
             title = "التذكير بسنن الصلاة",
             onBack = { section = "general" },
+            scrollState = sectionScroll,
         ) {
             SectionCard {
                 AdhanSection(
@@ -323,7 +339,7 @@ fun SettingsScreen(
         }
         // alpha34: مذهب العصر داخل صفحة طريقة الحساب بأمر المالك —
         // «صفحه مذهب العصر ضيفه داخل صفحه طريقه حساب المواقيت»
-        "method" -> SectionPage(title = "طريقة حساب المواقيت", onBack = { section = "home" }) {
+        "method" -> SectionPage(title = "طريقة حساب المواقيت", onBack = { section = "home" }, scrollState = sectionScroll) {
             SectionCard {
                 MethodSection(settings = settings, onSetMethod = onSetMethod)
                 Spacer(Modifier.height(18.dp))
@@ -343,7 +359,7 @@ fun SettingsScreen(
         // معه الاذان و الاقامة») — خمس صفحاتٍ مستقلةٍ بدل صفحةٍ واحدة:
         // إعدادات الأذان (التشغيل + الإقامة مدمجَين) وصوته والجمعة
         // والتنبيه والكتم
-        "adhan" -> SectionPage(title = "إعدادات الأذان", onBack = { section = "home" }) {
+        "adhan" -> SectionPage(title = "إعدادات الأذان", onBack = { section = "home" }, scrollState = sectionScroll) {
             SectionCard {
                 AdhanSection(
                     adhan = adhanPrefs,
@@ -352,7 +368,7 @@ fun SettingsScreen(
                 )
             }
         }
-        "reminder" -> SectionPage(title = "التنبيه قبل أو بعد الأذان", onBack = { section = "general" }) {
+        "reminder" -> SectionPage(title = "التنبيه قبل أو بعد الأذان", onBack = { section = "general" }, scrollState = sectionScroll) {
             SectionCard {
                 AdhanSection(
                     adhan = adhanPrefs,
@@ -361,7 +377,7 @@ fun SettingsScreen(
                 )
             }
         }
-        "mute" -> SectionPage(title = "كتم أصوات الهاتف", onBack = { section = "general" }) {
+        "mute" -> SectionPage(title = "كتم أصوات الهاتف", onBack = { section = "general" }, scrollState = sectionScroll) {
             SectionCard {
                 AdhanSection(
                     adhan = adhanPrefs,
@@ -372,7 +388,7 @@ fun SettingsScreen(
         }
         // alpha34: اللون الأساسي داخل صفحة الألوان بأمر المالك —
         // «عايز الوان الون الاساسي داخل صفح الوان التطبيق»
-        "colors" -> SectionPage(title = "ألوان التطبيق", onBack = { section = "home" }) {
+        "colors" -> SectionPage(title = "ألوان التطبيق", onBack = { section = "home" }, scrollState = sectionScroll) {
             SectionCard {
                 ColorsSection(
                     settings = settings,
@@ -382,7 +398,7 @@ fun SettingsScreen(
             }
         }
         // قسم أصوات الشيوخ — القائمة الواحدة بلا شرح (v1.86)
-        "voices" -> SectionPage(title = "أصوات الشيوخ", onBack = { section = "home" }) {
+        "voices" -> SectionPage(title = "أصوات الشيوخ", onBack = { section = "home" }, scrollState = sectionScroll) {
             SectionCard {
                 QuranVoicesSection(
                     reciterId = reciterId,
@@ -391,7 +407,7 @@ fun SettingsScreen(
             }
         }
         // قسم التفاسير — الطبعات الست وتنزيلها واختيار الافتراضية (v1.81)
-        "tafasir" -> SectionPage(title = "التفاسير", onBack = { section = "home" }) {
+        "tafasir" -> SectionPage(title = "التفاسير", onBack = { section = "home" }, scrollState = sectionScroll) {
             SectionCard {
                 TafsirSection(
                     currentEdition = settings.tafsirEdition,
@@ -401,7 +417,7 @@ fun SettingsScreen(
         }
         // قسم خطبة الجمعة — التفعيل + مركز التعديل كلّه (alpha57):
         // الخطب الجاهزة والمكتوبة والصور من هنا، وزر الرئيسية للعرض فقط
-        "khutbah" -> SectionPage(title = "خطبة الجمعة", onBack = { section = "home" }) {
+        "khutbah" -> SectionPage(title = "خطبة الجمعة", onBack = { section = "home" }, scrollState = sectionScroll) {
             SectionCard {
                 KhutbahSettingsSection(
                     enabled = khutbahEnabled,
@@ -424,19 +440,19 @@ fun SettingsScreen(
             }
         }
         // قسم الويدجت — الأشكال الستة وتخصيص كامل لكل ويدجتٍ على حدة
-        "widgets" -> SectionPage(title = "الويدجت", onBack = { section = "home" }) {
+        "widgets" -> SectionPage(title = "الويدجت", onBack = { section = "home" }, scrollState = sectionScroll) {
             SectionCard {
                 WidgetSection(widgetId = initialWidgetId)
             }
         }
         // قسم عرض التلفاز — v2.1.5: الثيمات الخمسة والنص المخصص ومفاتيح
         // الشريط الثلاثة وزرّ الفتح — كلها تُحفظ في DataStore مستقل
-        "tv" -> SectionPage(title = "عرض التلفاز", onBack = { section = "home" }) {
+        "tv" -> SectionPage(title = "عرض التلفاز", onBack = { section = "home" }, scrollState = sectionScroll) {
             SectionCard {
                 TvDisplaySection()
             }
         }
-        "updates" -> SectionPage(title = "التحديثات", onBack = { section = "home" }) {
+        "updates" -> SectionPage(title = "التحديثات", onBack = { section = "home" }, scrollState = sectionScroll) {
             SectionCard {
                 UpdatesSection(
                     updateState = updateState,
@@ -457,6 +473,9 @@ fun SettingsScreen(
             reciterId = reciterId,
             khutbahEnabled = khutbahEnabled,
             khutbahReady = khutbahTitle.isNotBlank() || khutbahImages.isNotEmpty(),
+            // **البند ٥** — حالة التمرير مرفوعةٌ فقائمة الإعدادات تعود
+            // بنفس الموضع الأخير عند الرجوع من أي قسم
+            scrollState = homeScroll,
             onOpen = { section = it },
         )
     }
@@ -471,6 +490,8 @@ private fun SettingsHome(
     reciterId: String,
     khutbahEnabled: Boolean,
     khutbahReady: Boolean,
+    /** **البند ٥** — حالة التمرير مرفوعةٌ فتُستعاد عند الرجوع */
+    scrollState: androidx.compose.foundation.ScrollState,
     onOpen: (String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -478,7 +499,7 @@ private fun SettingsHome(
         modifier = Modifier
             .fillMaxSize()
             .statusBarsPadding()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
             .padding(horizontal = 20.dp),
     ) {
         Spacer(Modifier.height(16.dp))
@@ -752,6 +773,8 @@ private fun SectionRow(
 private fun SectionPage(
     title: String,
     onBack: () -> Unit,
+    /** **البند ٥** — حالة التمرير مرفوعةٌ فتُستعاد عند الرجوع */
+    scrollState: androidx.compose.foundation.ScrollState,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -779,7 +802,7 @@ private fun SectionPage(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(scrollState),
         ) {
             content()
             Spacer(Modifier.height(116.dp)) // مساحة شريط التنقل الزجاجي العائم

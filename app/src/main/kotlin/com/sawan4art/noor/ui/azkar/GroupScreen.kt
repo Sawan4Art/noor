@@ -106,6 +106,8 @@ fun GroupScreen(
      * Dialog مستقلة تنزاح مع RTL وedge-to-edge (عين علاج الخطبة v2.5.4) */
     expandedItem: AzkarItem?,
     onExpandItem: (AzkarItem?) -> Unit,
+    /** **البند ٥** — حالة القائمة مرفوعةٌ فتموضع التمرير يُستعاد عند الرجوع */
+    listState: androidx.compose.foundation.lazy.LazyListState,
 ) {
     val scheme = MaterialTheme.colorScheme
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -215,6 +217,7 @@ fun GroupScreen(
         // **v2.5.0 — حشوة سفلية كافية** (ارتفاع شريط التنقل + هامش) كي
         // لا يبقى آخر ذكرٍ مخفياً تحت الشريط الزجاجي — بنمط قوائم الأذكار
         LazyColumn(
+            state = listState,
             verticalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 116.dp),
             modifier = Modifier.weight(1f),

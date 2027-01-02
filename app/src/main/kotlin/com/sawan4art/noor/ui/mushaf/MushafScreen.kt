@@ -45,13 +45,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
@@ -383,8 +387,26 @@ fun MushafScreen(
     var playMenuOpen by remember { mutableStateOf(false) }
     var tafsirOpen by remember { mutableStateOf(false) }
     var hifzOpen by remember { mutableStateOf(false) }
+    // **البند ٢** (توجيه المالك 2027-01-02): الحفظ الميسر صفحتان كاملتان
+    // — صفحة طرق الحفظ (hifzOpen) ثم صفحة الاختبار (hifzQuizType) — والرجوع
+    // خطوةً واحدة: الاختبار ← الطرق ← المصحف
+    var hifzQuizType by remember { mutableStateOf<HifzQuizType?>(null) }
+    var hifzQuizQuestions by remember { mutableStateOf<List<HifzQuizQuestion>>(emptyList()) }
+    var hifzQuizBuilding by remember { mutableStateOf(false) }
+    var hifzQuizIndex by remember { mutableIntStateOf(0) }
+    var hifzQuizPicked by remember { mutableIntStateOf(-1) }
+    var hifzQuizCorrect by remember { mutableIntStateOf(0) }
     var rootSize by remember { mutableStateOf(IntSize.Zero) }
     var surahCount by remember { mutableStateOf(0) }
+
+    // **البند ٥ — استعادة موضع التمرير** (توجيه المالك 2027-01-02):
+    // حالاتُ قوائم منتقي السور الأربع مرفوعةٌ إلى مستوى شاشة المصحف
+    // كي تعود قائمة السور/الأجزاء/الأحزاب/نتائج البحث إلى نفس الموضع
+    // الأخير عند إعادة فتح المنتقي بعد التنقل أو الرجوع
+    val chooserSurahState = rememberLazyListState()
+    val chooserJuzState = rememberLazyListState()
+    val chooserHizbState = rememberLazyListState()
+    val chooserSearchState = rememberLazyListState()
 
     // **النظام الذكي (بلاغ المالك ٢٠٢٦-١١-١٢)**: التلاوة بلا حوارَ
     // تنزيلٍ ولا انتظارِ سورةٍ كاملة — الآية المطلوبة تُنزَّل وحدها
@@ -403,9 +425,12 @@ fun MushafScreen(
     // الإيماءة الرجوع: تُغلق اللوحات أولاً ثم تلغي التحديد ثم تفتح قائمة
     // السور ثم تعود للرئيسية — الرجوع خطوةً خطوة (توجيه المالك alpha56:
     // «عايز لما ارجع خطوه للوراء يتم عرض قائمه اختيار السوره مره اخرى»)
+    // **البند ٢**: صفحة الاختبار تعود لصفحة طرق الحفظ أولىً — لا تُغلق
+    // الحفظ كله بضغطة واحدة
     BackHandler(enabled = true) {
         when {
             tafsirOpen -> tafsirOpen = false
+            hifzQuizType != null -> hifzQuizType = null
             hifzOpen -> hifzOpen = false
             selection != null || menuAt != null || playMenuOpen -> {
                 selection = null
@@ -418,6 +443,44 @@ fun MushafScreen(
             }
             else -> chooserOpen = true
         }
+    }
+
+    // **البند ٢ — بناء أسئلة الاختبار خلفيةً** عند اختيار طريقة الحفظ —
+    // الأسئلة من آياته المحفوظة كلها وخياراتها من نصوص المصحف نفسها
+    // (المنطق النقي في HifzQuiz — الصفحات الكاملة في العرض فقط)
+    LaunchedEffect(hifzQuizType) {
+        val type = hifzQuizType ?: return@LaunchedEffect
+        hifzQuizBuilding = true
+        hifzQuizQuestions = emptyList()
+        hifzQuizIndex = 0
+        hifzQuizPicked = -1
+        hifzQuizCorrect = 0
+        val built = withContext(Dispatchers.IO) {
+            val memorized = hifzMemorized.mapNotNull { key ->
+                val parts = key.split(":")
+                val sura = parts.getOrNull(0)?.toIntOrNull() ?: return@mapNotNull null
+                val ayah = parts.getOrNull(1)?.toIntOrNull() ?: return@mapNotNull null
+                val text = MushafDb.ayahText(context, sura, ayah) ?: return@mapNotNull null
+                HifzAyah(sura, ayah, text)
+            }
+            val nextTexts = memorized.associate {
+                it.key to (MushafDb.ayahText(context, it.sura, it.ayah + 1) ?: "")
+            }
+            val pool = MushafDb.randomAyahTexts(context, 60)
+                .map { (sura, ayah, text) -> HifzAyah(sura, ayah, text) }
+            val names = (1..114).associateWith { MushafSurahs.name(it) }
+                .filterValues { it.isNotBlank() }
+            HifzQuiz.buildQuestions(
+                memorized = memorized,
+                distractorPool = pool,
+                nextTexts = nextTexts,
+                surahNames = names,
+                type = type,
+                count = HIFZ_QUIZ_COUNT,
+            )
+        }
+        hifzQuizQuestions = built
+        hifzQuizBuilding = false
     }
 
     // حفظ آخر صفحة عند وصول القارئ إليها — المصحف يظل مكمنه الذي تركه
@@ -791,7 +854,9 @@ fun MushafScreen(
             }
         }
 
-        // لوحة الحفظ الميسر — نص الآيات يختبئ وتكشفه ضغطة مع تلاوة تكرار وتعليم محفوظ
+        // **الحفظ الميسر — صفحة طرق الحفظ بكامل الشاشة** (البند ٢):
+        // نص الآيات يختبئ وتكشفه ضغطة مع تلاوة تكرار وتعليم محفوظ،
+        // وأيقونات طرق المراجعة الثلاث واضحةٌ ومتناسقةٌ تفتح صفحة الاختبار
         if (hifzOpen) {
             val sel = selection
             if (sel != null) {
@@ -803,9 +868,46 @@ fun MushafScreen(
                     onSetHifz = onSetHifz,
                     onPlayRepeated = { ayahs -> startPlaylist(sel.sura, ayahs, loop = true) },
                     onStopPlaying = { MushafPlayer.stop() },
+                    quizOpen = hifzQuizType,
+                    onOpenQuiz = { type -> hifzQuizType = type },
                     onDismiss = { hifzOpen = false },
                 )
             }
+        }
+
+        // **صفحة الاختبار بكامل الشاشة** (البند ٢) — تفتح بضغطة أي طريقةٍ
+        // من صفحة الطرق، والرجوع يعود خطوةً واحدةً لصفحة الطرق
+        hifzQuizType?.let { quizType ->
+            HifzQuizScreen(
+                type = quizType,
+                questions = hifzQuizQuestions,
+                building = hifzQuizBuilding,
+                index = hifzQuizIndex,
+                picked = hifzQuizPicked,
+                correctCount = hifzQuizCorrect,
+                rootSize = rootSize,
+                onPick = { pick ->
+                    val qs = hifzQuizQuestions
+                    if (hifzQuizPicked == -1 && hifzQuizIndex < qs.size &&
+                        pick in qs[hifzQuizIndex].options.indices
+                    ) {
+                        hifzQuizPicked = pick
+                        if (pick == qs[hifzQuizIndex].correctIndex) hifzQuizCorrect += 1
+                    }
+                },
+                onNext = {
+                    if (hifzQuizIndex < hifzQuizQuestions.size) {
+                        hifzQuizIndex += 1
+                        hifzQuizPicked = -1
+                    }
+                },
+                onRestart = {
+                    hifzQuizIndex = 0
+                    hifzQuizPicked = -1
+                    hifzQuizCorrect = 0
+                },
+                onDismiss = { hifzQuizType = null },
+            )
         }
 
         // شريط التجهيز الخلفي — الآية الغائبة تُنزَّل خلفيةً بلا انجمادٍ
@@ -964,6 +1066,10 @@ fun MushafScreen(
                 bookmarkAyah = bookmarkAyah,
                 bookmarkPage = bookmarkPage,
                 lastPage = pagerState.currentPage + 1,
+                surahListState = chooserSurahState,
+                juzListState = chooserJuzState,
+                hizbListState = chooserHizbState,
+                searchListState = chooserSearchState,
                 onJump = { jumpTo(it) },
                 onHighlightAyah = { sura, ayah ->
                     selection = MushafSelection(sura, ayah)
@@ -1996,15 +2102,21 @@ private fun EditionSwitcher(
 }
 
 /**
- * لوحة الحفظ الميسر — توجيه المالك: «عايز ايقونه جديده تظهر مع
- * الايقونات السائله المنبثقه في المصحف تكون خاصه بنظام حفظ القران و
- * عايز نظام حفظ ميسر». سهلٌ على المقصود به:
+ * **صفحة طرق الحفظ الميسر بكامل الشاشة** — توجيه المالك (البند ٢
+ * 2027-01-02: «عند الضغط على أيقونة التحفيظ تفتح صفحة كاملة بكامل
+ * الشاشة، بداخلها أيقونات طرق الحفظ (أكمل الآية / ما الآية التالية /
+ * من أي سورة) بشكل واضح ومتناسق، وعند اختيار أي طريقة تفتح صفحة
+ * أخرى بكامل الشاشة لتنفيذ الاختبار، وعند الرجوع رجوع خطوة واحدة»):
  *
+ * • **صفحةٌ كاملة** لا لوحة ٧٢٪ — BottomSheet بوضع fullScreen.
  * • النص يختبئ افتراضياً وضغطة على الآية تكشفه — اختبار النفس بنظرة.
  * • «تشغيل بالتكرار» — كل آية تُتشغَّل ثلاث مرات ثم تليها الأخرى
  *   وتعود الدورة على المُدى حتى يقف المستخدم (طريقة الحفظ بالتكرار).
  * • ✓ تعليم الآية محفوظة ضغطة على نقطة الدائرة، أو تعليم المُدى كله
  *   من زر الترويسة — والتعليم يبقى محفوظاً داخل التطبيق.
+ * • **أيقونات طرق المراجعة الثلاث** كروتٌ كبيرةٌ واضحةٌ ومتناسقةٌ
+ *   بأيقوناتٍ وأوصافٍ — الضغطة تفتح صفحة الاختبار الكاملة
+ *   (HifzQuizScreen) والبناءُ في المضيف والرجوعُ درجةً واحدةً هنا.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -2016,6 +2128,10 @@ private fun HifzPanel(
     onSetHifz: (Int, List<Int>, Boolean) -> Unit,
     onPlayRepeated: (List<Int>) -> Unit,
     onStopPlaying: () -> Unit,
+    /** **البند ٢** — الطريقة المفتوحة الآن (لتمييز الكارت المختار فقط) */
+    quizOpen: HifzQuizType?,
+    /** **البند ٢** — فتح صفحة الاختبار الكاملة لطريقةٍ ما */
+    onOpenQuiz: (HifzQuizType) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -2037,61 +2153,16 @@ private fun HifzPanel(
     var hiddenAll by remember(selection) { mutableStateOf(true) }
     var revealed by remember(selection) { mutableStateOf(setOf<Int>()) }
 
-    // **vc50151 — البند ٧** — اختبارات مراجعة المحفوظ بثلاثة أساليبٍ
-    // يختار المستخدم منها: أكمل الآية (اختيار من متعدد) / ما الآية
-    // التالية؟ / من أي سورة؟ — الأسئلة من آياته المحفوظة كلها (لا
-    // المُدى الحالي وحده) وخياراتها من نصوص المصحف نفسها
-    var quizType by remember { mutableStateOf<HifzQuizType?>(null) }
-    var quizQuestions by remember { mutableStateOf<List<HifzQuizQuestion>>(emptyList()) }
-    var quizBuilding by remember { mutableStateOf(false) }
-    var quizIndex by remember { mutableStateOf(0) }
-    var quizPicked by remember { mutableStateOf(-1) }
-    var quizCorrect by remember { mutableStateOf(0) }
-    // بناء الأسئلة خلفيةً عند اختيار الأسلوب — قراءة نصوصٍ من القاعدة
-    LaunchedEffect(quizType) {
-        val type = quizType ?: return@LaunchedEffect
-        quizBuilding = true
-        quizQuestions = emptyList()
-        quizIndex = 0
-        quizPicked = -1
-        quizCorrect = 0
-        val built = withContext(Dispatchers.IO) {
-            val memorized = hifzMemorized.mapNotNull { key ->
-                val parts = key.split(":")
-                val sura = parts.getOrNull(0)?.toIntOrNull() ?: return@mapNotNull null
-                val ayah = parts.getOrNull(1)?.toIntOrNull() ?: return@mapNotNull null
-                val text = MushafDb.ayahText(context, sura, ayah) ?: return@mapNotNull null
-                HifzAyah(sura, ayah, text)
-            }
-            val nextTexts = memorized.associate {
-                it.key to (MushafDb.ayahText(context, it.sura, it.ayah + 1) ?: "")
-            }
-            val pool = MushafDb.randomAyahTexts(context, 60)
-                .map { (sura, ayah, text) -> HifzAyah(sura, ayah, text) }
-            val names = (1..114).associateWith { MushafSurahs.name(it) }
-                .filterValues { it.isNotBlank() }
-            HifzQuiz.buildQuestions(
-                memorized = memorized,
-                distractorPool = pool,
-                nextTexts = nextTexts,
-                surahNames = names,
-                type = type,
-                count = HIFZ_QUIZ_COUNT,
-            )
-        }
-        quizQuestions = built
-        quizBuilding = false
-    }
-
     val accent = MaterialTheme.colorScheme.primary
     val ayahs = selection.ayahs.toList()
     val memorizedInRange = ayahs.count { hifzMemorized.contains("${selection.sura}:$it") }
     val allMemorized = ayahs.isNotEmpty() && memorizedInRange == ayahs.size
 
+    // **البند ٢ — الصفحة بكامل الشاشة** (fullScreen) بدل لوحةٍ بـ٧٢٪
     BottomSheet(
         rootSize = rootSize,
-        fraction = 0.72f,
-        // v2.5.0 — الحفظ الميسر يُفتح أثناء الغمر والشريط مخفي فلا حجزاً زائداً
+        fraction = 1f,
+        fullScreen = true,
         clearNavBar = false,
         onDismiss = onDismiss,
     ) {
@@ -2101,6 +2172,62 @@ private fun HifzPanel(
             title = "الحفظ الميسر",
             subtitle = MushafSurahs.caption(selection),
             onClose = onDismiss,
+        )
+
+        // **البند ٢ — أيقونات طرق الحفظ الثلاث** — كروتٌ كبيرةٌ واضحةٌ
+        // ومتناسقةٌ بأيقوناتٍ وأوصافٍ، وكل ضغطة تفتح صفحة الاختبار
+        Text(
+            text = "طرق الحفظ والمراجعة — اختر طريقةً للاختبار",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
+        )
+        HifzMethodCard(
+            icon = Icons.Filled.Edit,
+            title = "أكمل الآية",
+            subtitle = "يُعرض شطرٌ من آيةٍ محفوظةٍ وتختار تكملتها الصحيحة",
+            selected = quizOpen == HifzQuizType.COMPLETE,
+            accent = accent,
+            enabled = hifzMemorized.isNotEmpty(),
+            onClick = { onOpenQuiz(HifzQuizType.COMPLETE) },
+        )
+        HifzMethodCard(
+            icon = Icons.Filled.ArrowForward,
+            title = "ما الآية التالية؟",
+            subtitle = "تُعرض الآية وتختار نص الآية التي تليها",
+            selected = quizOpen == HifzQuizType.NEXT,
+            accent = accent,
+            enabled = hifzMemorized.isNotEmpty(),
+            onClick = { onOpenQuiz(HifzQuizType.NEXT) },
+        )
+        HifzMethodCard(
+            icon = NoorIcons.Mushaf,
+            title = "من أي سورة؟",
+            subtitle = "تُعرض نص الآية وتختار اسم سورتها",
+            selected = quizOpen == HifzQuizType.SURAH,
+            accent = accent,
+            enabled = hifzMemorized.isNotEmpty(),
+            onClick = { onOpenQuiz(HifzQuizType.SURAH) },
+        )
+        Text(
+            text = if (hifzMemorized.isEmpty()) {
+                "علّم آياتٍ محفوظةً أولاً من نقاط الدوائر ثم اختبر نفسك بالطرق الثلاثة"
+            } else {
+                "المحفوظ " + MushafSurahs.arabicDigits(hifzMemorized.size) +
+                    " آية — الأسئلة من آياتك المحفوظة كلها وخياراتها من نصوص المصحف نفسها"
+            },
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
+        )
+
+        androidx.compose.foundation.layout.Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 6.dp)
+                .height(0.5.dp)
+                .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
         )
 
         // صف الأدوات: تكرار + إظهار/إخفاء + تعليم المُدى — وعدّ المحفوظ
@@ -2131,8 +2258,6 @@ private fun HifzPanel(
             )
             SheetChip(
                 // **vc50152 — البند ٧** — نصٌّ قصيرٌ لا ينكسر عُدوانياً
-                // (كان «تعليم المُدى محفوظاً» يتقطع إلى أسطرٍ في الزر)،
-                // والحالة المعلَّمة تظهر بلون الزر المملوء
                 text = if (allMemorized) "مسح التعليم" else "تعليم المُدى",
                 filled = allMemorized,
                 accent = accent,
@@ -2141,97 +2266,16 @@ private fun HifzPanel(
             )
         }
         Text(
-            text = "المحفوظ في هذا المُدى: ${MushafSurahs.arabicDigits(memorizedInRange)} من ${MushafSurahs.arabicDigits(ayahs.size)}" +
+            text = "المحفوظ في هذا المُدى: " + MushafSurahs.arabicDigits(memorizedInRange) +
+                " من " + MushafSurahs.arabicDigits(ayahs.size) +
                 " — وضغطة على الآية تكشف نصها للاختبار",
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
             style = MaterialTheme.typography.labelSmall,
             modifier = Modifier.padding(horizontal = 18.dp, vertical = 4.dp),
         )
 
-        // **vc50151 — البند ٧** — قسم مراجعة المحفوظ بالاختبار: ثلاثة
-        // أساليبٍ يختار المستخدم منها، والأسئلة تُبنى من آياته المحفوظة
-        androidx.compose.foundation.layout.Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 6.dp)
-                .height(0.5.dp)
-                .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)),
-        )
-        Text(
-            text = "مراجعة المحفوظ بالاختبار — اختر الأسلوب",
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp),
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            HifzQuizType.entries.forEach { type ->
-                SheetChip(
-                    text = type.label,
-                    filled = quizType == type,
-                    accent = accent,
-                    modifier = Modifier.weight(1f),
-                    onClick = {
-                        quizType = if (quizType == type) null else type
-                    },
-                )
-            }
-        }
-        Text(
-            text = if (hifzMemorized.isEmpty()) {
-                "علّم آياتٍ محفوظةً أولاً من نقاط الدوائر ثم اختبر نفسك بالأساليب الثلاثة"
-            } else {
-                "الأسئلة من آياتك المحفوظة كلها، والخيارات من نصوص المصحف نفسها"
-            },
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-            style = MaterialTheme.typography.labelSmall,
-            modifier = Modifier.padding(horizontal = 18.dp, vertical = 2.dp),
-        )
-
         val content = entries
-        if (quizType != null) {
-            // **vc50151 — البند ٧** — شاشة الاختبار تحلّ محل قائمة الآيات
-            // **vc50152 — البند ٧**: بغلافٍ مرجّحٍ فتُقاس شاشةُ الاختبار
-            // بباقي الارتفاع المضمون — كانت fillMaxSize بلا وزنٍ تُقاس
-            // صفراً حين تمتد ما قبلها في العمود ثابت الارتفاع فلا تظهر
-            // ولا تستجيب للضغط
-            androidx.compose.foundation.layout.Box(
-                modifier = Modifier.fillMaxWidth().weight(1f),
-            ) {
-                HifzQuizView(
-                type = quizType!!,
-                questions = quizQuestions,
-                building = quizBuilding,
-                index = quizIndex,
-                picked = quizPicked,
-                correctCount = quizCorrect,
-                accent = accent,
-                onPick = { pick ->
-                    if (quizPicked == -1 && pick in quizQuestions[quizIndex].options.indices) {
-                        quizPicked = pick
-                        if (pick == quizQuestions[quizIndex].correctIndex) quizCorrect += 1
-                    }
-                },
-                onNext = {
-                    if (quizIndex < quizQuestions.size) {
-                        quizIndex += 1
-                        quizPicked = -1
-                    }
-                },
-                onRestart = {
-                    quizIndex = 0
-                    quizPicked = -1
-                    quizCorrect = 0
-                },
-                    onFinish = { quizType = null },
-                )
-            }
-        } else if (content == null) {
+        if (content == null) {
             Box(
                 modifier = Modifier.fillMaxWidth().weight(1f),
                 contentAlignment = Alignment.Center,
@@ -2293,7 +2337,7 @@ private fun HifzPanel(
                         }
                         Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
                             Text(
-                                text = "آية ${MushafSurahs.arabicDigits(ayah)}" +
+                                text = "آية " + MushafSurahs.arabicDigits(ayah) +
                                     if (memorized) " · محفوظة" else "",
                                 color = if (memorized) accent else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                                 style = MaterialTheme.typography.labelSmall,
@@ -2332,6 +2376,133 @@ private fun HifzPanel(
         }
     }
 }
+
+/**
+ * **البند ٢ — كارت طريقة الحفظ** — أيقونةٌ كبيرةٌ في صندوقٍ ملوَّنٍ
+ * وعنوانٌ ووصفٌ واحدٌ واضحٌ — الكروت الثلاثة متطابقةُ الأبعادِ
+ * فتبدو «بشكل واضح ومتناسق» كما أمر المالك، والضغطة تفتح صفحة
+ * الاختبار الكاملة، والتعطيل (بلا آياتٍ محفوظةٍ بعد) يعتّم الكارت.
+ */
+@Composable
+private fun HifzMethodCard(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    accent: Color,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = if (selected) scheme.primaryContainer else scheme.surfaceVariant.copy(alpha = 0.35f),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            if (selected) accent else scheme.outline.copy(alpha = 0.28f),
+        ),
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 5.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(accent.copy(alpha = 0.15f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                androidx.compose.material3.Icon(
+                    imageVector = icon,
+                    contentDescription = title,
+                    tint = accent,
+                    modifier = Modifier.size(28.dp),
+                )
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = scheme.onSurface,
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = scheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * **البند ٢ — صفحة الاختبار بكامل الشاشة** — تُفتح بضغطة أي طريقةٍ
+ * من صفحة طرق الحفظ: ترويسةُ الأسلوب بآيته وعنوانه وزرُّ رجوعٍ يعود
+ * خطوةً واحدةً لصفحة الطرق، وشاشةُ السؤال [[HifzQuizView]] تملأ باقي
+ * الصفحة (weight 1f) — والأسئلة كلها من آيات المستخدم المحفوظة
+ * وخياراتها من نصوص المصحف الحقيقية.
+ */
+@Composable
+private fun HifzQuizScreen(
+    type: HifzQuizType,
+    questions: List<HifzQuizQuestion>,
+    building: Boolean,
+    index: Int,
+    picked: Int,
+    correctCount: Int,
+    rootSize: IntSize,
+    onPick: (Int) -> Unit,
+    onNext: () -> Unit,
+    onRestart: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val accent = MaterialTheme.colorScheme.primary
+    BottomSheet(
+        rootSize = rootSize,
+        fraction = 1f,
+        fullScreen = true,
+        clearNavBar = false,
+        onDismiss = onDismiss,
+    ) {
+        SheetHeader(
+            icon = when (type) {
+                HifzQuizType.COMPLETE -> Icons.Filled.Edit
+                HifzQuizType.NEXT -> Icons.Filled.ArrowForward
+                HifzQuizType.SURAH -> NoorIcons.Mushaf
+            },
+            accent = accent,
+            title = type.label,
+            subtitle = "مراجعة المحفوظ — الأسئلة من آياتك المحفوظة كلها",
+            onClose = onDismiss,
+        )
+        androidx.compose.foundation.layout.Box(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+        ) {
+            HifzQuizView(
+                type = type,
+                questions = questions,
+                building = building,
+                index = index,
+                picked = picked,
+                correctCount = correctCount,
+                accent = accent,
+                onPick = onPick,
+                onNext = onNext,
+                onRestart = onRestart,
+                onFinish = onDismiss,
+            )
+        }
+    }
+}
+
 
 /**
  * **vc50151 — البند ٧** — شاشة اختبار مراجعة المحفوظ داخل لوحة الحفظ
@@ -2610,6 +2781,11 @@ private fun SurahChooserPanel(
     bookmarkAyah: Int,
     bookmarkPage: Int,
     lastPage: Int,
+    /** **البند ٥** — حالات القوائم مرفوعةٌ فتموضع التمرير يُستعاد */
+    surahListState: LazyListState,
+    juzListState: LazyListState,
+    hizbListState: LazyListState,
+    searchListState: LazyListState,
     onJump: (Int) -> Unit,
     /** إبراز الآية المطلوبة عند الوصول إلى صفحتها (بلاغ 2026-11-11) */
     onHighlightAyah: (Int, Int) -> Unit,
@@ -3012,6 +3188,7 @@ private fun SurahChooserPanel(
                             )
                         }
                         LazyColumn(
+                            state = searchListState,
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = LIST_BOTTOM_CLEAR),
                         ) {
@@ -3100,6 +3277,7 @@ private fun SurahChooserPanel(
                     // السور ال١١٤ بترتيبها المعتمد
                     val counts = surahCounts
                     LazyColumn(
+                        state = surahListState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = LIST_BOTTOM_CLEAR),
                     ) {
@@ -3118,6 +3296,7 @@ private fun SurahChooserPanel(
                 } else if (tab == 1) {
                     // الأجزاء الثلاثون من المصحف المدني
                     LazyColumn(
+                        state = juzListState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = LIST_BOTTOM_CLEAR),
                     ) {
@@ -3136,6 +3315,7 @@ private fun SurahChooserPanel(
                 } else {
                     // **v2.1.9 — الأحزاب الستون** بجانب الأجزاء (بلاغ المالك)
                     LazyColumn(
+                        state = hizbListState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = LIST_BOTTOM_CLEAR),
                     ) {
@@ -4350,9 +4530,13 @@ private fun MushafPageInfoBar(context: android.content.Context, page: Int) {
                         WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal,
                     ),
                 )
-                .padding(horizontal = 8.dp, vertical = 1.dp),
+                // **البند ٣** (توجيه المالك 2027-01-02): هامشٌ أفقيٌّ أكبر
+                // (٨ ← ١٦dp فوق حواف Safe Insets) للنص بعيداً عن الحواف
+                // المنحنية للشاشات العالية
+                .padding(horizontal = 16.dp, vertical = 1.dp),
         ) {
-            // المنتصف تماماً: رقم الصفحة
+            // المنتصف تماماً ورُفع لأعلى الصندوق (محاذاة علوية داخل
+            // الشريط بأمر المالك بلا تكبيرٍ للنص أو الشريط)
             Text(
                 text = MushafSurahs.arabicDigits(page),
                 style = MaterialTheme.typography.labelMedium.copy(
@@ -4363,9 +4547,9 @@ private fun MushafPageInfoBar(context: android.content.Context, page: Int) {
                 color = Color(0xFF3E3118),
                 textAlign = TextAlign.Center,
                 maxLines = 1,
-                modifier = Modifier.align(Alignment.Center),
+                modifier = Modifier.align(Alignment.TopCenter),
             )
-            // أقصى اليمين (بداية الصف في RTL): اسم السورة — بهامش الحافة
+            // أقصى اليمين (بداية الصف في RTL): اسم السورة — بهامش الحافة وعالياً
             Text(
                 text = "سورة ${MushafSurahs.name(sura)}",
                 style = MaterialTheme.typography.labelSmall.copy(
@@ -4375,9 +4559,9 @@ private fun MushafPageInfoBar(context: android.content.Context, page: Int) {
                 fontWeight = FontWeight.Bold,
                 color = Color(0xFF6B5738),
                 maxLines = 1,
-                modifier = Modifier.align(Alignment.CenterStart),
+                modifier = Modifier.align(Alignment.TopStart),
             )
-            // أقصى اليسار (نهاية الصف في RTL): الجزء + الحزب — بهامش الحافة
+            // أقصى اليسار (نهاية الصف في RTL): الجزء + الحزب — بهامش الحافة وعالياً
             Text(
                 text = "جزء ${MushafSurahs.arabicDigits(juz)} · حزب ${MushafSurahs.arabicDigits(hizb)}",
                 style = MaterialTheme.typography.labelSmall.copy(
@@ -4387,7 +4571,7 @@ private fun MushafPageInfoBar(context: android.content.Context, page: Int) {
                 color = Color(0xFF6B5738),
                 maxLines = 1,
                 textAlign = TextAlign.End,
-                modifier = Modifier.align(Alignment.CenterEnd),
+                modifier = Modifier.align(Alignment.TopEnd),
             )
         }
     }
